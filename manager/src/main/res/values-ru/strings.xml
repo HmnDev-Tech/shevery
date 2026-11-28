@@ -754,4 +754,23 @@
     <string name="permission_manager_retry">Повторить</string>
     <string name="app_detail_runtime_permissions">Разрешения Android</string>
     <string name="app_detail_runtime_permissions_empty">Приложение не запрашивает управляемые разрешения</string>
+    <string name="chatgpt_continue">Продолжить с ChatGPT</string>
+    <string name="chatgpt_disconnect">Отключить ChatGPT</string>
+    <string name="chatgpt_plan_description">Использовать план ChatGPT для поддерживаемых запросов ИИ.</string>
+    <string name="chatgpt_connection_wait">Завершите вход в браузере…</string>
+    <string name="chatgpt_connection_failed">Не удалось подключить ChatGPT. Проверьте вход в браузере и согласие на использование плана, затем попробуйте снова.</string>
+    <string name="chatgpt_revoke_failed">Вы вышли на этом устройстве. Отозвать доступ можно в настройках ChatGPT.</string>
+    <string name="github_sign_in">Войти через GitHub</string>
+    <string name="github_oauth_description">Подключите GitHub для просмотра публичных репозиториев и проверки обновлений.</string>
+    <string name="github_oauth_browser_instructions">Откройте GitHub и введите этот одноразовый код, чтобы подключить Shevery.</string>
+    <string name="github_oauth_unavailable">Вход через GitHub недоступен в этой сборке.</string>
+    <string name="github_oauth_copy_code">Скопировать код</string>
+    <string name="github_oauth_open_browser">Открыть GitHub</string>
+    <string name="github_oauth_get_code">Получить код входа</string>
+    <string name="github_oauth_failed">Не удалось войти в GitHub. Попробуйте снова.</string>
+    <string name="github_oauth_denied">Авторизация GitHub отклонена.</string>
+    <string name="github_oauth_expired">Срок действия кода GitHub истёк. Получите новый код.</string>
+    <string name="github_oauth_legacy">Используются сохранённые данные GitHub</string>
+    <string name="github_oauth_disconnect">Отключить GitHub</string>
+    <string name="github_oauth_disconnect_description">Удаляет данные доступа с устройства. Отозвать доступ можно в настройках GitHub.</string>
 </resources>

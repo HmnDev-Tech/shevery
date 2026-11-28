@@ -2377,7 +2377,7 @@ private fun RecommendationsScreen(onNavigateUp: () -> Unit) {
                     text = if (isLive) {
                         "Shizuku-powered apps from GitHub. Tap Refresh to reload the list."
                     } else {
-                        "Shizuku-powered apps (offline list). Add a GitHub token in Settings for a live GitHub list. Tap Refresh to retry."
+                        "Shizuku-powered apps (offline list). Sign in with GitHub in Settings for a live GitHub list. Tap Refresh to retry."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

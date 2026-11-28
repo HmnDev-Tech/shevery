@@ -1190,4 +1190,23 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="permission_manager_load_failed">Could not load installed apps</string>
     <string name="permission_manager_change_failed">Android did not confirm the permission change. Check that Shevery is running and that Android allows this change.</string>
     <string name="permission_manager_retry">Retry</string>
+    <string name="chatgpt_continue">Continue with ChatGPT</string>
+    <string name="chatgpt_disconnect">Disconnect ChatGPT</string>
+    <string name="chatgpt_plan_description">Use eligible AI requests from your ChatGPT plan.</string>
+    <string name="chatgpt_connection_wait">Complete sign-in in your browser…</string>
+    <string name="chatgpt_connection_failed">Could not complete the ChatGPT connection. Check your browser and plan consent, then try again.</string>
+    <string name="chatgpt_revoke_failed">Signed out on this device. You can revoke access in ChatGPT settings.</string>
+    <string name="github_sign_in">Sign in with GitHub</string>
+    <string name="github_oauth_description">Connect GitHub to browse public repositories and check for updates.</string>
+    <string name="github_oauth_browser_instructions">Open GitHub and enter this one-time code to connect Shevery.</string>
+    <string name="github_oauth_unavailable">GitHub sign-in is unavailable in this build.</string>
+    <string name="github_oauth_copy_code">Copy code</string>
+    <string name="github_oauth_open_browser">Open GitHub</string>
+    <string name="github_oauth_get_code">Get sign-in code</string>
+    <string name="github_oauth_failed">GitHub sign-in failed. Try again.</string>
+    <string name="github_oauth_denied">GitHub authorization was declined.</string>
+    <string name="github_oauth_expired">The GitHub code expired. Request a new code.</string>
+    <string name="github_oauth_legacy">Using saved GitHub credentials</string>
+    <string name="github_oauth_disconnect">Disconnect GitHub</string>
+    <string name="github_oauth_disconnect_description">Removes saved access from this device. You can revoke it in GitHub settings.</string>
 </resources>

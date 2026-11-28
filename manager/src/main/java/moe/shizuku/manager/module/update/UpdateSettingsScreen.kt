@@ -5,38 +5,24 @@
 
 package moe.shizuku.manager.module.update
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.R
 import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.module.catalog.GitHubSignInDialog
 import moe.shizuku.manager.module.catalog.TokenStore
 import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.SettingsGroup
@@ -55,8 +41,9 @@ fun UpdateSettingsScreen(
     var catalogEnabled by remember { mutableStateOf(ModuleSettings.isCatalogEnabled()) }
     var updateFrequency by remember { mutableStateOf(ModuleSettings.getUpdateFrequency()) }
     var installMode by remember { mutableStateOf(ModuleSettings.getInstallMode()) }
-    var githubPat by remember { mutableStateOf(TokenStore.getToken(context) ?: "") }
-    var showPatDialog by remember { mutableStateOf(false) }
+    var githubConnected by remember { mutableStateOf(!TokenStore.getToken(context).isNullOrBlank()) }
+    var githubLogin by remember { mutableStateOf(TokenStore.getLogin(context)) }
+    var showGitHubDialog by remember { mutableStateOf(false) }
 
     ShizukuExpressiveTheme {
         ShizukuLazyScaffold(
@@ -95,23 +82,22 @@ fun UpdateSettingsScreen(
                     GroupDivider()
                     SettingsRow(
                         icon = R.drawable.ic_baseline_link_24,
-                        title = stringResource(R.string.update_settings_github_pat),
-                        summary = if (githubPat.isNotBlank()) {
-                            stringResource(R.string.update_settings_github_pat_set)
-                        } else {
-                            stringResource(R.string.update_settings_github_pat_unset)
-                        },
-                        onClick = { showPatDialog = true }
+                        title = stringResource(R.string.github_sign_in),
+                        summary = githubLogin ?: stringResource(
+                            if (githubConnected) R.string.github_oauth_legacy else R.string.github_oauth_description
+                        ),
+                        onClick = { showGitHubDialog = true }
                     )
-                    if (githubPat.isNotBlank()) {
+                    if (githubConnected) {
                         GroupDivider()
                         SettingsRow(
                             icon = R.drawable.ic_close_24,
-                            title = stringResource(R.string.update_settings_github_pat_delete),
-                            summary = stringResource(R.string.update_settings_github_pat_delete_summary),
+                            title = stringResource(R.string.github_oauth_disconnect),
+                            summary = stringResource(R.string.github_oauth_disconnect_description),
                             onClick = {
-                                githubPat = ""
                                 TokenStore.clearToken(context)
+                                githubConnected = false
+                                githubLogin = null
                             }
                         )
                     }
@@ -119,18 +105,13 @@ fun UpdateSettingsScreen(
             }
         }
 
-        if (showPatDialog) {
-            PatInputDialog(
-                initialPat = githubPat,
-                onDismiss = { showPatDialog = false },
-                onConfirm = { pat ->
-                    githubPat = pat
-                    if (pat.isBlank()) {
-                        TokenStore.clearToken(context)
-                    } else {
-                        TokenStore.setToken(context, pat)
-                    }
-                    showPatDialog = false
+        if (showGitHubDialog) {
+            GitHubSignInDialog(
+                onDismiss = { showGitHubDialog = false },
+                onConnected = {
+                    githubConnected = !TokenStore.getToken(context).isNullOrBlank()
+                    githubLogin = TokenStore.getLogin(context)
+                    showGitHubDialog = false
                 }
             )
         }
@@ -238,78 +219,4 @@ private fun InstallModeDropdown(
         }
     }
 }
-
-@Composable
-private fun PatInputDialog(
-    initialPat: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var pat by remember { mutableStateOf(initialPat) }
-    var showPat by remember { mutableStateOf(false) }
-    val showWarning = pat.isNotBlank() && !TokenStore.isValidTokenFormat(pat)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.update_settings_github_pat_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.update_settings_github_pat_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = pat,
-                    onValueChange = { pat = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.update_settings_github_pat_label)) },
-                    visualTransformation = if (showPat) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    singleLine = true
-                )
-                if (showWarning) {
-                    Text(
-                        text = stringResource(R.string.modules_catalog_token_format_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TextButton(onClick = { showPat = !showPat }) {
-                        Text(
-                            text = stringResource(
-                                if (showPat) R.string.update_settings_github_pat_hide
-                                else R.string.update_settings_github_pat_show
-                            )
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { pat = "" }) {
-                        Text(stringResource(R.string.update_settings_github_pat_clear))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(pat) }) {
-                Text(stringResource(android.R.string.ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge
-    )
-}
-
 

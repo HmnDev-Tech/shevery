@@ -134,6 +134,10 @@ https://github.com/RikkaApps/Shizuku-API#migration-guide-for-existing-applicatio
 
 The `:manager:assembleDebug` task generates a debuggable server. You can attach a debugger to `shizuku_server` to debug the server. Be aware that, in Android Studio, "Run/Debug configurations" - "Always install with package manager" should be checked, so that the server will use the latest code.
 
+### GitHub sign-in in Android builds
+
+Register a dedicated [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) and enable Device Flow. Set its public Client ID as the repository Actions variable `GITHUB_OAUTH_CLIENT_ID` for the APK workflow, or export the same environment variable before running Gradle. Shevery requests public read access and the APK needs no client secret.
+
 ### CI builds
 
 Every push to `main`, `dev` and `nightly`, and every pull request, runs the [Build Android APK](https://github.com/HmnDev-Tech/shevery/actions/workflows/apk-build.yml) workflow. Each run **always uploads both artifacts** — there is no debug-or-release choice:

@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import moe.shizuku.manager.module.discovery.ContentItem
 import moe.shizuku.manager.module.discovery.RateLimitTracker
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
@@ -81,7 +82,9 @@ class SourceZipBuilder private constructor() {
             .url(url)
             .header("Accept", "application/vnd.github.v3.raw")
 
-        if (!githubPat.isNullOrBlank()) {
+        if (!githubPat.isNullOrBlank() &&
+            url.toHttpUrlOrNull()?.let { it.isHttps && it.host == "api.github.com" && it.port == 443 } == true
+        ) {
             builder.header("Authorization", "Bearer $githubPat")
         }
 

@@ -112,6 +112,17 @@ object AiProviderRepository {
         return provider
     }
 
+    internal fun selectChatGpt(model: String) {
+        val providers = getProviders()
+        val existing = providers.firstOrNull { it.id == ChatGptSession.PROVIDER_ID }
+        if (existing == null) {
+            saveProviders(providers + AiProvider(
+                ChatGptSession.PROVIDER_ID, "ChatGPT", ChatGptSession.PROVIDER_URL, model
+            ))
+        }
+        setActive(ChatGptSession.PROVIDER_ID)
+    }
+
     fun update(provider: AiProvider) {
         val current = getProviders()
         val oldBaseUrl = current.firstOrNull { it.id == provider.id }?.baseUrl
@@ -122,7 +133,7 @@ object AiProviderRepository {
     /** Removes a provider. Refuses to remove the last one; returns false then. */
     fun remove(id: String): Boolean {
         val providers = getProviders()
-        if (providers.size <= 1) return false
+        if (providers.size <= 1 && id != ChatGptSession.PROVIDER_ID) return false
         saveProviders(providers.filterNot { it.id == id })
         prefs().edit().remove(KEY_API_KEY_PREFIX + id).apply()
         removeModelCache(id)
@@ -211,6 +222,9 @@ object AiProviderRepository {
     // -- per-provider keys (Keystore-encrypted, same scheme as before) ---
 
     fun getKey(id: String): String {
+        if (id == ChatGptSession.PROVIDER_ID) {
+            return if (ChatGptSession.account() != null) ChatGptSession.PROVIDER_ID else ""
+        }
         val raw = prefs().getString(KEY_API_KEY_PREFIX + id, "") ?: ""
         if (raw.isEmpty()) return ""
         if (!raw.contains(":")) {
@@ -296,7 +310,7 @@ object AiProviderRepository {
         return keyGenerator.generateKey()
     }
 
-    private fun encrypt(plainText: String): String {
+    internal fun encrypt(plainText: String): String {
         if (plainText.isEmpty()) return ""
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getSecretKey())
@@ -307,7 +321,7 @@ object AiProviderRepository {
         return "$ivString:$encryptedString"
     }
 
-    private fun decrypt(cipherText: String): String {
+    internal fun decrypt(cipherText: String): String {
         if (cipherText.isEmpty()) return ""
         val parts = cipherText.split(":")
         if (parts.size != 2) return ""

@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.runtime.DisposableEffect
 import moe.shizuku.manager.ui.compose.LocalFloatingNavBarVisible
 import androidx.compose.foundation.BorderStroke
@@ -51,7 +50,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,7 +71,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -282,9 +279,9 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
         }
 
         if (showTokenDialog) {
-            TokenInputDialog(
+            GitHubSignInDialog(
                 onDismiss = { showTokenDialog = false; if (TokenStore.getToken(context).isNullOrBlank()) onNavigateUp() },
-                onTokenSet = { pat -> TokenStore.setToken(context, pat); token = pat; showTokenDialog = false }
+                onConnected = { token = TokenStore.getToken(context); showTokenDialog = false }
             )
         }
 
@@ -499,7 +496,7 @@ private fun CatalogListScreen(
                                 Text(stringResource(R.string.modules_catalog_empty_retry), style = MaterialTheme.typography.labelLarge)
                             }
                             OutlinedButton(onClick = onEditToken) {
-                                Text(stringResource(R.string.modules_catalog_empty_token), style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.github_sign_in), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -837,41 +834,6 @@ private fun CatalogAvatar(ownerAvatar: String, moduleName: String, modifier: Mod
             Text(initials, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
-@Composable
-private fun TokenInputDialog(onDismiss: () -> Unit, onTokenSet: (String) -> Unit) {
-    var tokenInput by remember { mutableStateOf("") }
-    val showWarning = tokenInput.isNotBlank() && !TokenStore.isValidTokenFormat(tokenInput)
-    val uriHandler = LocalUriHandler.current
-    val tokenUrl = "https://github.com/settings/tokens"
-    val descriptionWithLink = buildAnnotatedString {
-        append(stringResource(R.string.modules_catalog_token_description))
-        append("\n")
-        pushStringAnnotation(tag = "URL", annotation = tokenUrl)
-        withStyle(style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)) {
-            append(tokenUrl)
-        }
-        pop()
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.modules_catalog_token_required)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClickableText(text = descriptionWithLink, style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), onClick = { offset ->
-                    descriptionWithLink.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()?.let { uriHandler.openUri(it.item) }
-                })
-                OutlinedTextField(value = tokenInput, onValueChange = { tokenInput = it }, label = { Text(stringResource(R.string.modules_catalog_token_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (showWarning) Text(stringResource(R.string.modules_catalog_token_format_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
-        },
-        confirmButton = { TextButton(onClick = { onTokenSet(tokenInput) }, enabled = tokenInput.isNotBlank()) { Text(stringResource(android.R.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)

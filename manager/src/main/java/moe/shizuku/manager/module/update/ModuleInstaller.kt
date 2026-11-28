@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import moe.shizuku.manager.module.catalog.TokenStore
@@ -344,7 +345,9 @@ internal fun buildGitHubRequest(url: String, githubPat: String?): Request {
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
 
-    if (!githubPat.isNullOrBlank()) {
+    if (!githubPat.isNullOrBlank() &&
+        url.toHttpUrlOrNull()?.let { it.isHttps && it.host == "api.github.com" && it.port == 443 } == true
+    ) {
         builder.header("Authorization", "Bearer $githubPat")
     }
 

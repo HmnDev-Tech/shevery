@@ -110,6 +110,11 @@ object ShizukuSettings {
         }
     }
 
+    internal fun getChatGptPreferences(): SharedPreferences {
+        val appContext = checkNotNull(sAppContext)
+        return appContext.getSharedPreferences("chatgpt_oauth", Context.MODE_PRIVATE)
+    }
+
     private fun getAuthPreferences(): SharedPreferences {
         sAuthPreferencesOverride?.let { return it }
         val appContext = sAppContext ?: return EmptySharedPreferencesImpl()

@@ -24,14 +24,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.guide.GuideTopic
 import moe.shizuku.manager.guide.ShakeGuideHost
 import moe.shizuku.manager.commandium.AiProvider
 import moe.shizuku.manager.commandium.AiProviderRepository
+import moe.shizuku.manager.commandium.ChatGptSession
 import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
@@ -53,6 +56,10 @@ fun AiManagerScreen(
     onChanged: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var chatGptAccount by remember { mutableStateOf(ChatGptSession.account()) }
+    var chatGptBusy by remember { mutableStateOf(false) }
+    var chatGptStatus by remember { mutableStateOf<Int?>(null) }
     var providers by remember { mutableStateOf(AiProviderRepository.getProviders()) }
     var activeId by remember { mutableStateOf(AiProviderRepository.getActiveId()) }
     var showAdd by remember { mutableStateOf(false) }
@@ -96,6 +103,51 @@ fun AiManagerScreen(
             }
         ) {
             item {
+                SettingsGroup(title = "ChatGPT") {
+                    SettingsRow(
+                        icon = null,
+                        title = stringResource(if (chatGptAccount == null) R.string.chatgpt_continue else R.string.chatgpt_disconnect),
+                        summary = chatGptAccount ?: stringResource(R.string.chatgpt_plan_description),
+                        enabled = !chatGptBusy,
+                        onClick = {
+                            chatGptBusy = true
+                            chatGptStatus = null
+                            scope.launch {
+                                try {
+                                    if (chatGptAccount == null) {
+                                        ChatGptSession.signIn(context)
+                                    } else {
+                                        if (!ChatGptSession.signOut()) chatGptStatus = R.string.chatgpt_revoke_failed
+                                        AiProviderRepository.remove(ChatGptSession.PROVIDER_ID)
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    chatGptStatus = R.string.chatgpt_connection_failed
+                                } finally {
+                                    chatGptAccount = ChatGptSession.account()
+                                    chatGptBusy = false
+                                    refresh()
+                                }
+                                if (chatGptAccount != null) {
+                                    val models = AiClient.listModels(ChatGptSession.PROVIDER_URL, ChatGptSession.PROVIDER_ID)
+                                        .getOrDefault(emptyList())
+                                    AiProviderRepository.selectChatGpt(models.firstOrNull().orEmpty())
+                                    AiProviderRepository.setCachedModels(
+                                        ChatGptSession.PROVIDER_ID, ChatGptSession.PROVIDER_URL, models
+                                    )
+                                    refresh()
+                                }
+                            }
+                        }
+                    )
+                    val status = if (chatGptBusy) R.string.chatgpt_connection_wait else chatGptStatus
+                    if (status != null) {
+                        Text(stringResource(status), modifier = Modifier.padding(16.dp))
+                    }
+                }
+            }
+            item {
                 SettingsGroup(title = stringResource(R.string.comput_ai_manager_title)) {
                     if (providers.isEmpty()) {
                         Column(
@@ -134,7 +186,9 @@ fun AiManagerScreen(
                                                     if (provider.model.isNotBlank()) append(provider.model)
                                                     if (provider.model.isNotBlank()) append(" - ")
                                                     append(
-                                                        if (hasKey) stringResource(R.string.comput_ai_key_saved) else stringResource(R.string.comput_ai_key_missing)
+                                                        if (provider.id == ChatGptSession.PROVIDER_ID) chatGptAccount.orEmpty()
+                                                        else if (hasKey) stringResource(R.string.comput_ai_key_saved)
+                                                        else stringResource(R.string.comput_ai_key_missing)
                                                     )
                                                 }
                         SettingsRow(
@@ -160,13 +214,15 @@ fun AiManagerScreen(
                             TextButton(onClick = { runTest(provider) }) {
                                 Text(stringResource(R.string.comput_ai_test_connection))
                             }
-                            TextButton(onClick = {
-                                editing = provider
-                                editingKey = AiProviderRepository.getKey(provider.id)
-                            }) {
-                                Text(stringResource(R.string.comput_ai_edit_provider))
+                            if (provider.id != ChatGptSession.PROVIDER_ID) {
+                                TextButton(onClick = {
+                                    editing = provider
+                                    editingKey = AiProviderRepository.getKey(provider.id)
+                                }) {
+                                    Text(stringResource(R.string.comput_ai_edit_provider))
+                                }
                             }
-                            if (providers.size > 1) {
+                            if (provider.id != ChatGptSession.PROVIDER_ID && providers.size > 1) {
                                 TextButton(onClick = { deleteTarget = provider }) {
                                     Text(stringResource(R.string.comput_ai_delete_provider))
                                 }

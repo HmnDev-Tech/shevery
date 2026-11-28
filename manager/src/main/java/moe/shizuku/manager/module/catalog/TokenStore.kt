@@ -11,6 +11,8 @@ import java.security.GeneralSecurityException
 object TokenStore {
     private const val PREFS_NAME = "catalog_token_prefs"
     private const val KEY_GITHUB_PAT = "github_pat"
+    private const val KEY_OAUTH_TOKEN = "github_oauth_token"
+    private const val KEY_OAUTH_LOGIN = "github_oauth_login"
     private const val TAG = "TokenStore"
 
     @Volatile
@@ -87,20 +89,25 @@ object TokenStore {
     }
 
     fun getToken(context: Context): String? {
-        return getCachedPrefs(context).getString(KEY_GITHUB_PAT, null)
+        val prefs = getCachedPrefs(context)
+        return prefs.getString(KEY_OAUTH_TOKEN, null) ?: prefs.getString(KEY_GITHUB_PAT, null)
     }
 
-    fun setToken(context: Context, token: String) {
-        getCachedPrefs(context).edit().putString(KEY_GITHUB_PAT, token).apply()
+    fun getLogin(context: Context): String? = getCachedPrefs(context).getString(KEY_OAUTH_LOGIN, null)
+
+    fun setOAuthToken(context: Context, token: String, login: String) {
+        check(getCachedPrefs(context).edit()
+            .putString(KEY_OAUTH_TOKEN, token)
+            .putString(KEY_OAUTH_LOGIN, login)
+            .remove(KEY_GITHUB_PAT)
+            .commit())
     }
 
     fun clearToken(context: Context) {
-        getCachedPrefs(context).edit().remove(KEY_GITHUB_PAT).apply()
-    }
-
-    fun isValidTokenFormat(token: String): Boolean {
-        val trimmed = token.trim()
-        return trimmed.length >= 30 &&
-                (trimmed.startsWith("ghp_") || trimmed.startsWith("github_pat_"))
+        getCachedPrefs(context).edit()
+            .remove(KEY_OAUTH_TOKEN)
+            .remove(KEY_OAUTH_LOGIN)
+            .remove(KEY_GITHUB_PAT)
+            .apply()
     }
 }

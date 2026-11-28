@@ -2,6 +2,7 @@ package moe.shizuku.manager.utils
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.commandium.ChatGptSession
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -15,6 +16,8 @@ object AiClient {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
+
+    private val chatGptHttp = http.newBuilder().followRedirects(false).build()
 
     private fun httpError(code: Int, body: String): String {
         val detail = body.replace('\n', ' ').replace('\r', ' ').trim().take(160)
@@ -38,6 +41,9 @@ object AiClient {
         if (apiKey.isBlank()) return@withContext Result.failure(IllegalStateException("empty_key"))
         if (model.isBlank()) return@withContext Result.failure(IllegalStateException("empty_model"))
         try {
+            if (baseUrl == ChatGptSession.PROVIDER_URL) {
+                return@withContext Result.success(chatGptResponse(model, systemPrompt, userPrompt))
+            }
             val messages = JSONArray()
             if (!systemPrompt.isNullOrBlank()) {
                 messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
@@ -78,6 +84,9 @@ object AiClient {
     suspend fun listModels(baseUrl: String, apiKey: String): Result<List<String>> =
         withContext(Dispatchers.IO) {
             try {
+                if (baseUrl == ChatGptSession.PROVIDER_URL) {
+                    return@withContext Result.success(chatGptModels())
+                }
                 val url = baseUrl.trimEnd('/') + "/models"
                 val req = Request.Builder().url(url)
                     .header("Authorization", "Bearer $apiKey")
@@ -99,4 +108,51 @@ object AiClient {
                 Result.failure(e)
             }
         }
+
+    private suspend fun chatGptModels(): List<String> {
+        val request = Request.Builder().url("${ChatGptSession.API}/models")
+            .header("Authorization", "Bearer ${ChatGptSession.accessToken()}").build()
+        return chatGptHttp.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "ChatGPT models unavailable (HTTP ${response.code})" }
+            val models = JSONObject(response.body?.string().orEmpty()).getJSONArray("models")
+            (0 until models.length()).map { models.getJSONObject(it) }
+                .filter { it.optString("visibility") == "list" }
+                .map { it.getString("slug") }
+        }
+    }
+
+    private suspend fun chatGptResponse(model: String, systemPrompt: String?, userPrompt: String): String {
+        val input = JSONArray().put(JSONObject().put("role", "user").put("content", userPrompt))
+        val payload = JSONObject().put("model", model).put("input", input)
+            .put("store", false).put("stream", true)
+        if (!systemPrompt.isNullOrBlank()) payload.put("instructions", systemPrompt)
+        val request = Request.Builder().url("${ChatGptSession.API}/responses")
+            .header("Authorization", "Bearer ${ChatGptSession.accessToken()}")
+            .header("Accept", "text/event-stream")
+            .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+        return chatGptHttp.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "ChatGPT request failed (HTTP ${response.code})" }
+            val text = StringBuilder()
+            requireNotNull(response.body).charStream().buffered().use { reader ->
+                var completed = false
+                while (!completed) {
+                    val line = reader.readLine() ?: error("ChatGPT stream ended before completion")
+                    if (!line.startsWith("data:")) continue
+                    val data = line.removePrefix("data:").trim()
+                    if (data == "[DONE]") error("ChatGPT stream ended before completion")
+                    val event = JSONObject(data)
+                    when (event.optString("type")) {
+                        "response.output_text.delta" -> text.append(event.getString("delta"))
+                        "response.completed" -> completed = true
+                        "response.incomplete", "response.failed", "error" -> {
+                            val reason = event.optJSONObject("response")?.optJSONObject("error")?.optString("code")
+                                ?: event.optString("code")
+                            error(if (reason.isBlank()) "ChatGPT could not complete the request" else "ChatGPT: $reason")
+                        }
+                    }
+                }
+            }
+            text.toString().trim()
+        }
+    }
 }
