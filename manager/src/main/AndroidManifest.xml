@@ -127,6 +127,10 @@
             android:name=".management.ApplicationManagementActivity"
             android:label="@string/home_app_management_title" />
         <activity
+            android:name=".management.PermissionManagerActivity"
+            android:exported="false"
+            android:label="@string/permission_manager_title" />
+        <activity
             android:name=".management.AppDetailActivity"
             android:exported="false"
             android:label="@string/home_app_management_title" />

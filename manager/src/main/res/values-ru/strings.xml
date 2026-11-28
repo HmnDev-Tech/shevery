@@ -747,4 +747,11 @@
     <string name="settings_recommendations_summary">Подборка приложений, использующих Shizuku</string>
     <string name="settings_contributors">Авторы</string>
     <string name="settings_loading">Загрузка…</string>
+    <string name="permission_manager_title">Управление разрешениями</string>
+    <string name="permission_manager_no_results">Приложения не найдены</string>
+    <string name="permission_manager_load_failed">Не удалось загрузить установленные приложения</string>
+    <string name="permission_manager_change_failed">Android не подтвердил изменение разрешения. Проверьте, что Shevery запущен и Android допускает это изменение.</string>
+    <string name="permission_manager_retry">Повторить</string>
+    <string name="app_detail_runtime_permissions">Разрешения Android</string>
+    <string name="app_detail_runtime_permissions_empty">Приложение не запрашивает управляемые разрешения</string>
 </resources>

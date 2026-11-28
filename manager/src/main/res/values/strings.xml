@@ -1185,4 +1185,9 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="settings_recommendations_summary">Selected apps that use Shizuku</string>
     <string name="settings_contributors">Contributors</string>
     <string name="settings_loading">Loading…</string>
+    <string name="permission_manager_title">Permission Manager</string>
+    <string name="permission_manager_no_results">No apps found</string>
+    <string name="permission_manager_load_failed">Could not load installed apps</string>
+    <string name="permission_manager_change_failed">Android did not confirm the permission change. Check that Shevery is running and that Android allows this change.</string>
+    <string name="permission_manager_retry">Retry</string>
 </resources>
