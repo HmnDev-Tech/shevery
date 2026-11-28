@@ -45,6 +45,8 @@ private object GitHubSignIn {
         val deadline: Long,
     )
 
+    class Session(val token: String, val login: String, val expiresAt: Long?)
+
     class Denied : IOException()
     class Expired : IOException()
 
@@ -60,7 +62,7 @@ private object GitHubSignIn {
         )
     }
 
-    suspend fun complete(challenge: Challenge): Pair<String, String> {
+    suspend fun complete(challenge: Challenge): Session {
         val form = FormBody.Builder().add("client_id", BuildConfig.GITHUB_OAUTH_CLIENT_ID)
             .add("device_code", challenge.deviceCode)
             .add("grant_type", "urn:ietf:params:oauth:grant-type:device_code").build()
@@ -76,9 +78,11 @@ private object GitHubSignIn {
                 "" -> {
                     val token = result.getString("access_token")
                     check(token.isNotBlank() && result.optString("scope").isBlank())
+                    val expiresAt = result.optLong("expires_in").takeIf { it in 1..86400 }
+                        ?.let { System.currentTimeMillis() + it * 1000 }
                     val user = request(Request.Builder().url("https://api.github.com/user")
                         .header("Authorization", "Bearer $token").build())
-                    return token to user.getString("login")
+                    return Session(token, user.getString("login"), expiresAt)
                 }
                 else -> throw IOException("GitHub authorization failed")
             }
@@ -146,8 +150,10 @@ internal fun GitHubSignInDialog(onDismiss: () -> Unit, onConnected: () -> Unit) 
                             try {
                                 val pending = GitHubSignIn.start()
                                 challenge = pending
-                                val (token, login) = GitHubSignIn.complete(pending)
-                                withContext(Dispatchers.IO) { TokenStore.setOAuthToken(context, token, login) }
+                                val session = GitHubSignIn.complete(pending)
+                                withContext(Dispatchers.IO) {
+                                    TokenStore.setOAuthToken(context, session.token, session.login, session.expiresAt)
+                                }
                                 onConnected()
                             } catch (e: CancellationException) {
                                 throw e

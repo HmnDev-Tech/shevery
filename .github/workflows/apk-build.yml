@@ -14,7 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      GITHUB_OAUTH_CLIENT_ID: ${{ vars.GITHUB_OAUTH_CLIENT_ID }}
+      SHEVERY_GITHUB_OAUTH_CLIENT_ID: ${{ vars.SHEVERY_GITHUB_OAUTH_CLIENT_ID }}
       HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
       TRUSTED_CONTEXT: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 

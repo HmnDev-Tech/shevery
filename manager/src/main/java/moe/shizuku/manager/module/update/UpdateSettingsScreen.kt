@@ -83,12 +83,12 @@ fun UpdateSettingsScreen(
                     SettingsRow(
                         icon = R.drawable.ic_baseline_link_24,
                         title = stringResource(R.string.github_sign_in),
-                        summary = githubLogin ?: stringResource(
+                        summary = githubLogin.takeIf { githubConnected } ?: stringResource(
                             if (githubConnected) R.string.github_oauth_legacy else R.string.github_oauth_description
                         ),
                         onClick = { showGitHubDialog = true }
                     )
-                    if (githubConnected) {
+                    if (githubConnected || githubLogin != null) {
                         GroupDivider()
                         SettingsRow(
                             icon = R.drawable.ic_close_24,

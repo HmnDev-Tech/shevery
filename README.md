@@ -136,7 +136,7 @@ The `:manager:assembleDebug` task generates a debuggable server. You can attach 
 
 ### GitHub sign-in in Android builds
 
-Register a dedicated [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) and enable Device Flow. Set its public Client ID as the repository Actions variable `GITHUB_OAUTH_CLIENT_ID` for the APK workflow, or export the same environment variable before running Gradle. Shevery requests public read access and the APK needs no client secret.
+Register a dedicated [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) and enable Device Flow. Set its public Client ID as the repository Actions variable `SHEVERY_GITHUB_OAUTH_CLIENT_ID` for the APK workflow, or export the same environment variable before running Gradle. Shevery requests public read access and the APK needs no client secret.
 
 ### CI builds
 

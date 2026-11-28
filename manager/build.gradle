@@ -28,7 +28,7 @@ def findCargo = {
     return "cargo"
 }
 
-def githubOAuthClientId = providers.environmentVariable("GITHUB_OAUTH_CLIENT_ID").orElse("").get().trim()
+def githubOAuthClientId = providers.environmentVariable("SHEVERY_GITHUB_OAUTH_CLIENT_ID").orElse("").get().trim()
 if (!githubOAuthClientId.isEmpty() && !(githubOAuthClientId ==~ /[A-Za-z0-9_]+/)) {
     throw new GradleException("Invalid GitHub OAuth client ID")
 }

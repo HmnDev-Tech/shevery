@@ -12,6 +12,7 @@ object TokenStore {
     private const val PREFS_NAME = "catalog_token_prefs"
     private const val KEY_GITHUB_PAT = "github_pat"
     private const val KEY_OAUTH_TOKEN = "github_oauth_token"
+    private const val KEY_OAUTH_EXPIRY = "github_oauth_expires_at"
     private const val KEY_OAUTH_LOGIN = "github_oauth_login"
     private const val TAG = "TokenStore"
 
@@ -90,15 +91,18 @@ object TokenStore {
 
     fun getToken(context: Context): String? {
         val prefs = getCachedPrefs(context)
-        return prefs.getString(KEY_OAUTH_TOKEN, null) ?: prefs.getString(KEY_GITHUB_PAT, null)
+        val oauth = prefs.getString(KEY_OAUTH_TOKEN, null)
+        if (oauth == null) return prefs.getString(KEY_GITHUB_PAT, null)
+        return oauth.takeIf { prefs.getLong(KEY_OAUTH_EXPIRY, Long.MAX_VALUE) > System.currentTimeMillis() }
     }
 
     fun getLogin(context: Context): String? = getCachedPrefs(context).getString(KEY_OAUTH_LOGIN, null)
 
-    fun setOAuthToken(context: Context, token: String, login: String) {
+    fun setOAuthToken(context: Context, token: String, login: String, expiresAt: Long?) {
         check(getCachedPrefs(context).edit()
             .putString(KEY_OAUTH_TOKEN, token)
             .putString(KEY_OAUTH_LOGIN, login)
+            .putLong(KEY_OAUTH_EXPIRY, expiresAt ?: Long.MAX_VALUE)
             .remove(KEY_GITHUB_PAT)
             .commit())
     }
@@ -107,6 +111,7 @@ object TokenStore {
         getCachedPrefs(context).edit()
             .remove(KEY_OAUTH_TOKEN)
             .remove(KEY_OAUTH_LOGIN)
+            .remove(KEY_OAUTH_EXPIRY)
             .remove(KEY_GITHUB_PAT)
             .apply()
     }
