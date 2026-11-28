@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ui.compose.GroupDivider
+import moe.shizuku.manager.ui.compose.SettingsGroup
+import moe.shizuku.manager.ui.compose.SettingsRow
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -174,4 +177,47 @@ internal fun GitHubSignInDialog(onDismiss: () -> Unit, onConnected: () -> Unit) 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } }
     )
+}
+
+@Composable
+internal fun GitHubAccountSettings() {
+    val context = LocalContext.current
+    var connected by remember { mutableStateOf(!TokenStore.getToken(context).isNullOrBlank()) }
+    var login by remember { mutableStateOf(TokenStore.getLogin(context)) }
+    var showDialog by remember { mutableStateOf(false) }
+
+    SettingsGroup(title = "GitHub") {
+        SettingsRow(
+            icon = R.drawable.ic_baseline_link_24,
+            title = stringResource(R.string.github_sign_in),
+            summary = login.takeIf { connected } ?: stringResource(
+                if (connected) R.string.github_oauth_legacy else R.string.github_oauth_description
+            ),
+            onClick = { showDialog = true }
+        )
+        if (connected || login != null) {
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_close_24,
+                title = stringResource(R.string.github_oauth_disconnect),
+                summary = stringResource(R.string.github_oauth_disconnect_description),
+                onClick = {
+                    TokenStore.clearToken(context)
+                    connected = false
+                    login = null
+                }
+            )
+        }
+    }
+
+    if (showDialog) {
+        GitHubSignInDialog(
+            onDismiss = { showDialog = false },
+            onConnected = {
+                connected = !TokenStore.getToken(context).isNullOrBlank()
+                login = TokenStore.getLogin(context)
+                showDialog = false
+            }
+        )
+    }
 }

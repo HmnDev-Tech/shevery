@@ -92,6 +92,7 @@ import moe.shizuku.manager.accessibility.AccessibilityManagerActivity
 import androidx.compose.material3.TextField
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.comput.agent.AgentSafetyMode
+import moe.shizuku.manager.module.catalog.GitHubAccountSettings
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.stealth.StealthApkGenerator
 import moe.shizuku.manager.commandium.AiProviderRepository
@@ -1739,6 +1740,7 @@ private fun LazyListScope.modulesSectionContent(
     onRecommandWebUiChange: (Boolean) -> Unit,
     onRecommandActionChange: (Boolean) -> Unit
 ) {
+    item { GitHubAccountSettings() }
     item {
         ExpressiveSegmentedSection(title = stringResource(R.string.modules_settings_title)) {
             val custom = moduleAccessMode == ModuleSettings.AccessMode.CUSTOM

@@ -18,12 +18,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import moe.shizuku.manager.R
 import moe.shizuku.manager.module.ModuleSettings
-import moe.shizuku.manager.module.catalog.GitHubSignInDialog
-import moe.shizuku.manager.module.catalog.TokenStore
+import moe.shizuku.manager.module.catalog.GitHubAccountSettings
 import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
@@ -35,16 +33,10 @@ import moe.shizuku.manager.ui.compose.SwitchSettingsRow
 fun UpdateSettingsScreen(
     onNavigateUp: () -> Unit
 ) {
-    val context = LocalContext.current
-
     // Module Update state
     var catalogEnabled by remember { mutableStateOf(ModuleSettings.isCatalogEnabled()) }
     var updateFrequency by remember { mutableStateOf(ModuleSettings.getUpdateFrequency()) }
     var installMode by remember { mutableStateOf(ModuleSettings.getInstallMode()) }
-    var githubConnected by remember { mutableStateOf(!TokenStore.getToken(context).isNullOrBlank()) }
-    var githubLogin by remember { mutableStateOf(TokenStore.getLogin(context)) }
-    var showGitHubDialog by remember { mutableStateOf(false) }
-
     ShizukuExpressiveTheme {
         ShizukuLazyScaffold(
             title = stringResource(R.string.update_settings_title),
@@ -79,41 +71,9 @@ fun UpdateSettingsScreen(
                             ModuleSettings.setInstallMode(it)
                         }
                     )
-                    GroupDivider()
-                    SettingsRow(
-                        icon = R.drawable.ic_baseline_link_24,
-                        title = stringResource(R.string.github_sign_in),
-                        summary = githubLogin.takeIf { githubConnected } ?: stringResource(
-                            if (githubConnected) R.string.github_oauth_legacy else R.string.github_oauth_description
-                        ),
-                        onClick = { showGitHubDialog = true }
-                    )
-                    if (githubConnected || githubLogin != null) {
-                        GroupDivider()
-                        SettingsRow(
-                            icon = R.drawable.ic_close_24,
-                            title = stringResource(R.string.github_oauth_disconnect),
-                            summary = stringResource(R.string.github_oauth_disconnect_description),
-                            onClick = {
-                                TokenStore.clearToken(context)
-                                githubConnected = false
-                                githubLogin = null
-                            }
-                        )
-                    }
                 }
             }
-        }
-
-        if (showGitHubDialog) {
-            GitHubSignInDialog(
-                onDismiss = { showGitHubDialog = false },
-                onConnected = {
-                    githubConnected = !TokenStore.getToken(context).isNullOrBlank()
-                    githubLogin = TokenStore.getLogin(context)
-                    showGitHubDialog = false
-                }
-            )
+            item { GitHubAccountSettings() }
         }
     }
 }
