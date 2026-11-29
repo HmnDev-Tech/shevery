@@ -71,15 +71,6 @@ internal enum class GuideTopic(
         R.string.guide_commandium_caution,
         Helps.wiki("Commandium")
     ),
-    COMPUT_AGENT(
-        GuideCategory.TERMINAL_AI,
-        R.drawable.ic_symbol_wysiwyg_24,
-        R.string.guide_comput_agent_title,
-        R.string.guide_comput_agent_overview,
-        R.string.guide_comput_agent_instructions,
-        R.string.guide_comput_agent_caution,
-        "$DOCS_BASE/comput-agent.md"
-    ),
     MODULES(
         GuideCategory.MODULES,
         R.drawable.ic_adb_24dp,

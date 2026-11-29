@@ -30,7 +30,6 @@
 ## Документация
 
 - [Shevery Wiki](https://github.com/HmnDev-Tech/shevery/wiki)
-- [Руководство по ИИ-агенту Comput](docs/comput-agent.md)
 - [Руководство по Device Owner и Profile Owner](docs/device-owner.md)
 - [Stealth-версия и заглушки совместимости (Stubs)](docs/stealth-and-stubs.md)
 - [Менеджер спец. возможностей, скрытие отладки по USB и сетевой экран](docs/lab-and-extras.md)

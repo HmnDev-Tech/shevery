@@ -898,43 +898,6 @@
     <string name="settings_motion_blur_strength_summary"><![CDATA[模糊随滑动速度增长的快慢：%1$d%%]]></string>
 
     <!-- Comput Agent -->
-    <string name="comput_agent_title"><![CDATA[Comput 智能体]]></string>
-    <string name="comput_agent_open"><![CDATA[Comput 智能体]]></string>
-    <string name="comput_agent_description"><![CDATA[描述目标。智能体会在 AI 提供商上规划 Shell 命令和模块服务，对每个操作进行说明、展示进度并反馈结果。]]></string>
-    <string name="comput_agent_goal_label"><![CDATA[希望智能体做什么？]]></string>
-    <string name="comput_agent_goal_placeholder"><![CDATA[例如：检查电池健康和可用空间]]></string>
-    <string name="comput_agent_run"><![CDATA[运行智能体]]></string>
-    <string name="comput_agent_stop"><![CDATA[停止]]></string>
-    <string name="comput_agent_planning"><![CDATA[正在使用 AI 规划…]]></string>
-    <string name="comput_agent_plan_empty"><![CDATA[智能体无法为此目标制定计划。]]></string>
-    <string name="comput_agent_executing"><![CDATA[第 %1$d 步，共 %2$d 步]]></string>
-    <string name="comput_agent_final_answer"><![CDATA[结果]]></string>
-    <string name="comput_agent_executed"><![CDATA[已执行的操作]]></string>
-    <string name="comput_agent_step_shell"><![CDATA[Shell]]></string>
-    <string name="comput_agent_step_service"><![CDATA[模块服务]]></string>
-    <string name="comput_agent_approve_title"><![CDATA[运行此操作？]]></string>
-    <string name="comput_agent_allow"><![CDATA[允许]]></string>
-    <string name="comput_agent_deny"><![CDATA[拒绝]]></string>
-    <string name="comput_agent_custom"><![CDATA[自行提议]]></string>
-    <string name="comput_agent_allow_always"><![CDATA[总是允许]]></string>
-    <string name="comput_agent_custom_hint"><![CDATA[编辑命令，然后运行]]></string>
-    <string name="comput_agent_denied"><![CDATA[已被用户拒绝]]></string>
-    <string name="comput_agent_stopped"><![CDATA[已被用户停止]]></string>
-    <string name="comput_agent_no_output"><![CDATA[无输出。]]></string>
-    <string name="comput_agent_summarizing"><![CDATA[正在总结…]]></string>
-    <string name="comput_agent_safety_title"><![CDATA[智能体安全模式]]></string>
-    <string name="comput_agent_mode_secure"><![CDATA[安全 — 每次询问]]></string>
-    <string name="comput_agent_mode_secure_summary"><![CDATA[智能体在执行每条命令前都会询问]]></string>
-    <string name="comput_agent_mode_turbo"><![CDATA[极速 — 无需询问直接运行]]></string>
-    <string name="comput_agent_mode_turbo_summary"><![CDATA[智能体会立即执行每个规划的操作]]></string>
-    <string name="comput_agent_mode_custom"><![CDATA[自定义]]></string>
-    <string name="comput_agent_mode_custom_summary"><![CDATA[逐项操作设置见下方]]></string>
-    <string name="comput_agent_max_steps"><![CDATA[每个任务的最大步数]]></string>
-    <string name="comput_agent_max_steps_value"><![CDATA[%1$d 步]]></string>
-    <string name="comput_agent_ask_shell_title"><![CDATA[执行 Shell 命令前询问]]></string>
-    <string name="comput_agent_ask_shell_summary"><![CDATA[在自定义模式下，对每条 Shell 命令显示批准对话框]]></string>
-    <string name="comput_agent_ask_module_title"><![CDATA[运行模块服务前询问]]></string>
-    <string name="comput_agent_ask_module_summary"><![CDATA[在自定义模式下，运行模块服务前显示批准对话框]]></string>
 
     <!-- Stealth version -->
     <string name="settings_stealth_version"><![CDATA[隐身版本]]></string>
@@ -974,13 +937,6 @@
     <string name="modules_webui_not_found"><![CDATA[未找到模块或 WebUI]]></string>
 
     <!-- Comput Agent - Chat history -->
-    <string name="comput_agent_history"><![CDATA[聊天记录]]></string>
-    <string name="comput_agent_history_empty"><![CDATA[暂无聊天记录，运行智能体以开始。]]></string>
-    <string name="comput_agent_new_chat"><![CDATA[新建聊天]]></string>
-    <string name="comput_agent_delete_chat"><![CDATA[删除聊天]]></string>
-    <string name="comput_agent_messages_count"><![CDATA[%1$d 条消息]]></string>
-    <string name="comput_agent_role_user"><![CDATA[你]]></string>
-    <string name="comput_agent_role_agent"><![CDATA[智能体]]></string>
 
     <!-- Strings for Shevery features, synced with values/strings.xml -->
 

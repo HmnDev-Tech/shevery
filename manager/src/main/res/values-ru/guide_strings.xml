@@ -40,10 +40,6 @@
     <string name="guide_commandium_instructions">В «Настройки → ИИ → Провайдер ИИ» выберите один из 11 пресетов (Gemini, OpenRouter, OpenAI, DeepSeek, Groq и др.) или свой OpenAI-совместимый URL. Открывайте Commandium из Comput или жмите «Объяснить с ИИ» при сбоях.</string>
     <string name="guide_commandium_caution">API-ключи шифруются в AndroidKeyStore (AES/GCM), но запросы и вывод команд отправляются выбранному провайдеру. Не передавайте секреты и держите ReCommand включённым.</string>
 
-    <string name="guide_comput_agent_title">ИИ-агент Comput</string>
-    <string name="guide_comput_agent_overview">Пошаговый ассистент в Comput: строит план до 10 шагов (shell-команды и сервисы модулей), выполняет их с подтверждением, хранит историю чатов и подводит итог.</string>
-    <string name="guide_comput_agent_instructions">Откройте Comput → Агент, опишите цель и выберите режим в «Настройки → ИИ»: Безопасный (подтверждать каждый шаг), Турбо (автозапуск) или Выборочный (3/5/10 шагов). История позволяет продолжить любой диалог.</string>
-    <string name="guide_comput_agent_caution">Десктопные утилиты (apt, systemctl, iptables) запрещены в пользу команд Android toybox. Всегда проверяйте или редактируйте шаг через «Разрешить / Изменить» в безопасном режиме.</string>
 
     <string name="guide_modules_title">ADB-модули</string>
     <string name="guide_modules_overview">ZIP-расширения со скриптами и WebUI, распаковываемые в приватное хранилище adb_modules и запускаемые через активный ADB/root сервер (без mount-хуков Magisk).</string>

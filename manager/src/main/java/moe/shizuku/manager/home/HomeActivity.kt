@@ -37,7 +37,6 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -230,7 +229,6 @@ abstract class HomeActivity : AppActivity() {
     }
 
     private var onNavigateAutomationSettings: (() -> Unit)? = null
-    private var onNavigateAiSettings: (() -> Unit)? = null
 
     private val incomingZipPath = mutableStateOf<String?>(null)
 
@@ -247,9 +245,6 @@ abstract class HomeActivity : AppActivity() {
             PluginContract.TARGET_SECTION_AUTOMATION
         ) {
             onNavigateAutomationSettings?.invoke()
-        }
-        if (intent.getBooleanExtra(HomeAgentActivity.EXTRA_OPEN_AI_SETTINGS, false)) {
-            onNavigateAiSettings?.invoke()
         }
     }
 
@@ -392,29 +387,9 @@ abstract class HomeActivity : AppActivity() {
                 intent?.getStringExtra(PluginContract.EXTRA_TARGET_SECTION) ==
                     PluginContract.TARGET_SECTION_AUTOMATION
             }
-            val openAiSettings = remember(intent) {
-                intent?.getBooleanExtra(HomeAgentActivity.EXTRA_OPEN_AI_SETTINGS, false) == true
-            }
-            var selectedTab by rememberSaveable {
-                mutableIntStateOf(if (isTargetAutomation || openAiSettings) 3 else 0)
-            }
-            val agentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-                if (result.resultCode == RESULT_OK) {
-                    when (result.data?.getStringExtra(HomeAgentActivity.EXTRA_DESTINATION)) {
-                        HomeAgentActivity.DESTINATION_MODULES -> selectedTab = 1
-                        HomeAgentActivity.DESTINATION_CONSOLE -> selectedTab = 2
-                        else -> Unit
-                    }
-                }
-            }
+            var selectedTab by rememberSaveable { mutableIntStateOf(if (isTargetAutomation) 3 else 0) }
             var settingsTargetSection by remember {
-                mutableStateOf(
-                    when {
-                        isTargetAutomation -> SettingsSection.AUTOMATION
-                        openAiSettings -> SettingsSection.AI
-                        else -> null
-                    }
-                )
+                mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
             }
             var settingsTargetNav by remember {
                 mutableStateOf<moe.shizuku.manager.settings.SettingsNav?>(null)
@@ -425,13 +400,8 @@ abstract class HomeActivity : AppActivity() {
                     settingsTargetSection = SettingsSection.AUTOMATION
                     selectedTab = 3
                 }
-                onNavigateAiSettings = {
-                    settingsTargetSection = SettingsSection.AI
-                    selectedTab = 3
-                }
                 onDispose {
                     onNavigateAutomationSettings = null
-                    onNavigateAiSettings = null
                 }
             }
 
@@ -705,9 +675,6 @@ abstract class HomeActivity : AppActivity() {
                                         selectedTab = 3
                                     },
                                     onOpenModules = { selectedTab = 1 },
-                                    onOpenAgent = {
-                                        agentLauncher.launch(Intent(this@HomeActivity, HomeAgentActivity::class.java))
-                                    },
                                     onOpenAccessibility = {
                                         startActivity(Intent(this@HomeActivity, AccessibilityManagerActivity::class.java))
                                     },
@@ -1358,7 +1325,6 @@ private fun HomeScreen(
     onOpenAutomationSettings: () -> Unit = {},
     onOpenCompatStubs: () -> Unit = {},
     onOpenModules: () -> Unit,
-    onOpenAgent: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenDeviceOwner: () -> Unit,
     listState: LazyListState = rememberLazyListState()
@@ -1561,15 +1527,6 @@ private fun HomeScreen(
                             onStartWirelessAdb = onStartWirelessAdb,
                             onPairWirelessAdb = onPairWirelessAdb,
                             onOpenWirelessGuide = onOpenWirelessGuide
-                        )
-                    }
-
-                    item(key = "agent") {
-                        HomeCard(
-                            icon = R.drawable.ic_learn_more_24dp,
-                            title = stringResource(R.string.home_agent_title),
-                            body = stringResource(R.string.home_agent_summary),
-                            onClick = onOpenAgent
                         )
                     }
 

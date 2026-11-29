@@ -22,7 +22,6 @@
 ## 文档
 
 - [Shevery Wiki](https://github.com/HmnDev-Tech/shevery/wiki)
-- [Comput AI 智能体指南](docs/comput-agent.md)
 - [Device Owner 与 Profile Owner 指南](docs/device-owner.md)
 - [隐身版本与兼容性存根 (Stubs)](docs/stealth-and-stubs.md)
 - [无障碍管理、隐藏 USB 调试与网络防火墙](docs/lab-and-extras.md)

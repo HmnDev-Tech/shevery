@@ -361,10 +361,6 @@ fun SettingsScreen(
     var computRecommand by remember {
         mutableStateOf(ModuleSettings.isComputRecommandEnabled())
     }
-    var agentMaxSteps by remember {
-        mutableStateOf(ModuleSettings.getAgentMaxSteps())
-    }
-    var showAgentStepsDialog by remember { mutableStateOf(false) }
     var showAiManager by remember { mutableStateOf(false) }
     var aiProvidersVersion by remember { mutableStateOf(0) }
     var showMissingPermissionDialog by remember { mutableStateOf(false) }
@@ -535,7 +531,6 @@ fun SettingsScreen(
                 tcpMode = ShizukuSettings.isTcpMode()
                 tcpModePort = ShizukuSettings.getTcpModePort()
                 tcpPortRandomized = ShizukuSettings.isTcpPortRandomized()
-                agentMaxSteps = ModuleSettings.getAgentMaxSteps()
                 recreateTick++
             }.onFailure {
                 Toast.makeText(context, context.getString(R.string.settings_restore_error, it.localizedMessage.orEmpty()), Toast.LENGTH_LONG).show()
@@ -842,10 +837,7 @@ fun SettingsScreen(
                             onComputRecommandChange = { enabled ->
                                 ModuleSettings.setComputRecommandEnabled(enabled)
                                 computRecommand = enabled
-                            },
-                            agentMaxSteps = agentMaxSteps,
-                            onAgentStepsClick = { showAgentStepsDialog = true },
-
+                            }
                         )
                         SettingsSection.BACKUPS -> backupsSectionContent(
                             onBackup = {
@@ -1269,31 +1261,6 @@ fun SettingsScreen(
                 ModuleSettings.setCustomPermissions(value)
                 customPermissions = value
                 showCustomPermissionsDialog = false
-            }
-        )
-    }
-
-    if (showAgentStepsDialog) {
-        val stepOptions = listOf(ModuleSettings.AGENT_STEPS_UNLIMITED, 10, 25, 50, 100)
-        ChoiceDialog(
-            title = stringResource(R.string.comput_agent_max_steps),
-            choices = stepOptions.map { steps ->
-                ChoiceOption(
-                    title = if (steps == ModuleSettings.AGENT_STEPS_UNLIMITED) {
-                        stringResource(R.string.comput_agent_max_steps_unlimited)
-                    } else {
-                        stringResource(R.string.comput_agent_max_steps_value, steps)
-                    },
-                    icon = R.drawable.ic_outline_play_arrow_24
-                )
-            },
-            selectedIndex = stepOptions.indexOf(agentMaxSteps).takeIf { it >= 0 } ?: 0,
-            onDismiss = { showAgentStepsDialog = false },
-            onSelect = { index ->
-                val steps = stepOptions[index]
-                ModuleSettings.setAgentMaxSteps(steps)
-                agentMaxSteps = steps
-                showAgentStepsDialog = false
             }
         )
     }
@@ -1754,9 +1721,7 @@ private fun LazyListScope.aiSectionContent(
     computAiBaseUrl: String?,
     computRecommand: Boolean,
     onOpenAiManager: () -> Unit,
-    onComputRecommandChange: (Boolean) -> Unit,
-    agentMaxSteps: Int,
-    onAgentStepsClick: () -> Unit,
+    onComputRecommandChange: (Boolean) -> Unit
 ) {
     item {
         ExpressiveSegmentedSection(title = stringResource(R.string.comput_settings)) {
@@ -1782,21 +1747,6 @@ private fun LazyListScope.aiSectionContent(
                 checked = computRecommand,
                 onCheckedChange = onComputRecommandChange
             )
-        }
-    }
-    item {
-        SettingsGroup(title = stringResource(R.string.comput_agent_title)) {
-            SettingsRow(
-                icon = R.drawable.ic_outline_play_arrow_24,
-                title = stringResource(R.string.comput_agent_max_steps),
-                summary = if (agentMaxSteps == ModuleSettings.AGENT_STEPS_UNLIMITED) {
-                    stringResource(R.string.comput_agent_max_steps_unlimited)
-                } else {
-                    stringResource(R.string.comput_agent_max_steps_value, agentMaxSteps)
-                },
-                onClick = onAgentStepsClick
-            )
-
         }
     }
 }

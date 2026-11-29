@@ -68,7 +68,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
@@ -197,7 +196,6 @@ fun ComputScreen(
     var cmdHistory by remember { mutableStateOf(listOf<String>()) }
 
     var showCommandiumSheet by remember { mutableStateOf(false) }
-    var showAgentSheet by remember { mutableStateOf(false) }
     var showAiManager by remember { mutableStateOf(false) }
     var showMacrosSheet by remember { mutableStateOf(false) }
     var showPresetsSheet by remember { mutableStateOf(false) }
@@ -695,11 +693,6 @@ fun ComputScreen(
                         onClick = { showAiManager = true }
                     )
                     ComputUtilityButton(
-                        icon = Icons.Rounded.SmartToy,
-                        contentDescription = stringResource(R.string.comput_agent_open),
-                        onClick = { showAgentSheet = true }
-                    )
-                    ComputUtilityButton(
                         icon = Icons.Rounded.AutoAwesome,
                         contentDescription = stringResource(R.string.comput_tab_commandium),
                         onClick = { showCommandiumSheet = true }
@@ -1117,21 +1110,6 @@ fun ComputScreen(
                 showAiManager = true
             },
             history = commandiumHistory,
-        )
-    }
-
-    // AI agent: autonomous loop over privileged ADB shell, connected apps and modules.
-    if (showAgentSheet) {
-        ComputAgentSheet(
-            onDismiss = { showAgentSheet = false },
-            onConfigureProvider = {
-                showAgentSheet = false
-                showAiManager = true
-            },
-            onCopy = { text ->
-                copyToClipboard("Agent", text,
-                    context.getString(R.string.comput_copied_to_clipboard))
-            },
         )
     }
 

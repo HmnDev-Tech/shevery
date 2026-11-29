@@ -15,7 +15,6 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -141,8 +140,7 @@ object AdbModuleManager {
         onLog: (String) -> Unit = {},
         onProgress: (Float?) -> Unit = {},
         expectedModuleId: String? = null,
-        expectedVersionCode: Long? = null,
-        replaceExisting: Boolean = true,
+        expectedVersionCode: Long? = null
     ): AdbModule = withContext(Dispatchers.IO) {
         val temp = File.createTempFile("adb_module_", ".zip", context.cacheDir)
         try {
@@ -201,7 +199,6 @@ object AdbModuleManager {
                 val installedModule = storageMutex.withLock {
                     val modulesDir = modulesRoot(context)
                     val target = File(modulesDir, id)
-                    check(replaceExisting || !target.exists()) { "Module $id is already installed." }
                     val staging = File(modulesDir, ".$id.installing")
                     val backup = File(modulesDir, ".$id.old")
                     if (!target.exists() && backup.exists()) {
@@ -322,28 +319,6 @@ object AdbModuleManager {
         check(ModuleSettings.canRunAction(module)) { "actionScript is blocked by module access policy." }
         val script = module.actionScript?.takeIf { it.isFile } ?: error("This module has no action script.")
         runModuleScript(module, script, module.lastActionLog)
-    }
-
-    internal fun readAgentScript(module: AdbModule, action: Boolean): String {
-        val script = if (action) module.actionScript else module.serviceScript
-        return readScript(checkNotNull(script) { "Module script is missing." })
-    }
-
-    internal suspend fun runApprovedScript(
-        module: AdbModule,
-        action: Boolean,
-        approved: String,
-    ): ModuleActionResult = withContext(Dispatchers.IO) {
-        val job = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
-        val allowed = if (action) ModuleSettings.canRunAction(module)
-            else ModuleSettings.canRunService(module) && ModuleSettings.canRunBackground(module)
-        check(allowed) { "Module script is blocked by module access policy." }
-        val script = checkNotNull(if (action) module.actionScript else module.serviceScript)
-        val log = if (action) module.lastActionLog else module.lastServiceLog
-        val kind = if (action) ConsoleKind.ACTION else ConsoleKind.SERVICE
-        runModuleScriptStreaming(module, script, log, kind = kind, approved = approved) {
-            job?.ensureActive()
-        }
     }
 
     suspend fun runActionStreaming(module: AdbModule): ModuleActionResult = withContext(Dispatchers.IO) {
@@ -701,29 +676,24 @@ object AdbModuleManager {
     private fun runModuleScript(module: AdbModule, script: File, logFile: File): ModuleActionResult =
         runModuleScriptStreaming(module, script, logFile, live = false, kind = ConsoleKind.ACTION)
 
-    private fun readScript(script: File): String =
-        script.readText(Charsets.UTF_8).removePrefix("\uFEFF")
-            .replace("\r\n", "\n").replace("\r", "\n")
-
     private fun runModuleScriptStreaming(
         module: AdbModule,
         script: File,
         logFile: File,
         live: Boolean = false,
-        kind: ConsoleKind = ConsoleKind.ACTION,
-        approved: String? = null,
-        checkActive: (() -> Unit)? = null,
+        kind: ConsoleKind = ConsoleKind.ACTION
     ): ModuleActionResult {
         check(module.enabled) { "Module is disabled." }
         module.logsDir.mkdirs()
 
         val scriptContent = try {
-            readScript(script)
+            val bytes = script.readBytes()
+            var text = String(bytes, Charsets.UTF_8)
+            if (text.startsWith("\uFEFF")) text = text.substring(1)
+            text.replace("\r\n", "\n").replace("\r", "\n")
         } catch (e: Exception) {
             return ModuleActionResult(exitCode = -1, stdout = "", stderr = "Cannot read script: ${e.message}")
         }
-
-        check(approved == null || approved == scriptContent) { "Module script changed after approval." }
 
         val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
         val streamingBuffer = StringBuilder()
@@ -772,7 +742,6 @@ object AdbModuleManager {
         }
         fun startProcess() = service.newProcess(arrayOf("sh", "-c", wrappedScript), env, "/data/local/tmp")
         val isService = kind == ConsoleKind.SERVICE
-        checkActive?.invoke()
         val remote = if (isService) synchronized(serviceProcesses) {
             check(module.id !in serviceProcesses) { "Module service is already running." }
             startProcess().also {
@@ -864,18 +833,7 @@ object AdbModuleManager {
             }
             stdoutThread.start()
             stderrThread.start()
-            val finished = if (checkActive == null) {
-                remote.waitForTimeout(SCRIPT_TIMEOUT_SECONDS, TimeUnit.SECONDS.name)
-            } else {
-                val deadline = android.os.SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(SCRIPT_TIMEOUT_SECONDS)
-                var finished = false
-                while (!finished && android.os.SystemClock.elapsedRealtime() < deadline) {
-                    checkActive()
-                    finished = remote.waitForTimeout(1, TimeUnit.SECONDS.name)
-                }
-                checkActive()
-                finished
-            }
+            val finished = remote.waitForTimeout(SCRIPT_TIMEOUT_SECONDS, TimeUnit.SECONDS.name)
             val exitCode = if (finished) {
                 remote.exitValue()
             } else {

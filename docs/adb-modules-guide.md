@@ -143,7 +143,6 @@ expand/collapse control is shown only for long commands.
 AI settings are directly accessible under **Settings → AI** (supporting Google Gemini,
 OpenAI-compatible endpoints, and custom models via `AiManagerScreen`). API keys are
 stored encrypted with Android Keystore. In addition to command verification, AI powers
-the interactive multi-step **Comput Agent** (see [comput-agent.md](comput-agent.md)),
 natural-language command creation in Commandium, and real-time AI error explanations
 in the Comput console.
 

@@ -40,10 +40,6 @@
     <string name="guide_commandium_instructions">Open Settings → AI → AI provider to pick one of 11 presets (Gemini, OpenRouter, OpenAI, DeepSeek, Groq, etc.) or a custom OpenAI-compatible URL. Open Commandium from Comput or tap Explain with AI on errors.</string>
     <string name="guide_commandium_caution">API keys are encrypted in AndroidKeyStore (AES/GCM), but prompts and failed command outputs are sent to your active provider. Keep secrets out of prompts and keep ReCommand enabled.</string>
 
-    <string name="guide_comput_agent_title">Comput AI Agent</string>
-    <string name="guide_comput_agent_overview">Interactive multi-step assistant in Comput that plans up to 10 shell or ADB module service steps, runs them with approval gates, saves chat history, and summarizes findings.</string>
-    <string name="guide_comput_agent_instructions">Open Comput → Agent, describe your goal, and choose Secure (approve every step), Turbo (auto-run), or Custom (3/5/10 max steps and per-type prompts) in Settings → AI. Use History to resume any saved chat.</string>
-    <string name="guide_comput_agent_caution">Desktop tools (apt, systemctl, iptables) are blocked in favor of Android toybox commands. Always review or edit commands with Allow / Edit &amp; Allow before running in Secure or Custom mode.</string>
 
     <string name="guide_modules_title">ADB modules</string>
     <string name="guide_modules_overview">ZIP-packaged shell and WebUI extensions unpacked into Shevery’s private adb_modules storage and executed via the active ADB or root server (no Magisk mount hooks).</string>

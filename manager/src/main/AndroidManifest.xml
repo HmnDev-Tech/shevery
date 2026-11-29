@@ -89,11 +89,6 @@
     <uses-permission
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
 
-    <permission
-        android:name="com.hamondev.shevery.permission.AGENT_APP_ACTION"
-        android:protectionLevel="signature" />
-    <uses-permission android:name="com.hamondev.shevery.permission.AGENT_APP_ACTION" />
-
     <application
         android:name=".ShizukuApplication"
         android:allowBackup="true"
@@ -128,10 +123,6 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".home.HomeAgentActivity"
-            android:exported="false"
-            android:label="@string/home_agent_title" />
         <activity
             android:name=".management.ApplicationManagementActivity"
             android:label="@string/home_app_management_title" />
@@ -279,15 +270,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-
-        <service
-            android:name=".comput.agent.AgentTaskService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Runs user-started Shevery tasks, with per-action approval and stop controls." />
-        </service>
 
         <service
             android:name=".adb.AdbPairingService"

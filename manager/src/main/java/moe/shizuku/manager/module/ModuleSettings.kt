@@ -436,40 +436,6 @@ object ModuleSettings {
         ShizukuSettings.getPreferences().edit().putString(KEY_COMPUT_MACROS, value).apply()
     }
 
-    // Comput Agent: autonomous loop over privileged ADB shell, apps and modules.
-    private const val KEY_AGENT_MAX_STEPS = "comput_agent_max_steps"
-    private const val KEY_AGENT_CHATS = "comput_agent_chats"
-
-    /** Step budget value that means "keep going until the goal is done". */
-    const val AGENT_STEPS_UNLIMITED = 0
-
-    /** JSON-encoded chat history of the Comput agent, see AgentChats. */
-    fun getAgentChats(): String {
-        return ShizukuSettings.getPreferences().getString(KEY_AGENT_CHATS, "[]") ?: "[]"
-    }
-
-    fun setAgentChats(value: String) {
-        ShizukuSettings.getPreferences().edit().putString(KEY_AGENT_CHATS, value).apply()
-    }
-
-    /**
-     * Maximum actions per run, chosen by the user. [AGENT_STEPS_UNLIMITED] means
-     * the loop keeps going until the model returns a final answer or the user stops it.
-     */
-    fun getAgentMaxSteps(): Int {
-        return ShizukuSettings.getPreferences()
-            .getInt(KEY_AGENT_MAX_STEPS, AGENT_STEPS_UNLIMITED)
-            .coerceAtLeast(AGENT_STEPS_UNLIMITED)
-    }
-
-    fun setAgentMaxSteps(value: Int) {
-        ShizukuSettings.getPreferences().edit()
-            .putInt(KEY_AGENT_MAX_STEPS, value.coerceAtLeast(AGENT_STEPS_UNLIMITED))
-            .apply()
-    }
-
-
-
     enum class UpdateFrequency(val value: String) {
         MANUAL("manual"),
         DAILY("daily"),
