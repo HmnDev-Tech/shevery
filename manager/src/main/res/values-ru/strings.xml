@@ -772,4 +772,7 @@
     <string name="home_agent_module_details_summary">Число установленных и включённых модулей и модулей со службой</string>
     <string name="home_agent_console_summary">Открыть консоль для запуска команды</string>
     <string name="home_agent_modules_summary">Открыть установленные модули и их действия</string>
+    <string name="home_agent_action_output">Результат действия</string>
+    <string name="home_agent_run_action">Выполнить</string>
+    <string name="home_agent_action_failed">Не удалось выполнить действие. Проверьте, запущена ли Shevery.</string>
 </resources>

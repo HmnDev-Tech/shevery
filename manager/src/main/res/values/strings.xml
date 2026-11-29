@@ -1207,4 +1207,7 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="home_agent_module_details_summary">Counts of installed and enabled modules and service scripts</string>
     <string name="home_agent_console_summary">Open the shell console to run a command</string>
     <string name="home_agent_modules_summary">Open installed modules and their actions</string>
+    <string name="home_agent_action_output">Action result</string>
+    <string name="home_agent_run_action">Run</string>
+    <string name="home_agent_action_failed">Could not run the action. Check that Shevery is running.</string>
 </resources>

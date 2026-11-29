@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import java.util.concurrent.TimeUnit
+import moe.shizuku.server.IShizukuService
 import androidx.activity.compose.setContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -143,6 +148,15 @@ class HomeAgentActivity : AppActivity() {
                             }
                         }
                     }
+                    state.actionOutput?.let { output ->
+                        item {
+                            SettingsGroup(title = stringResource(R.string.home_agent_action_output)) {
+                                SelectionContainer {
+                                    Text(output, modifier = Modifier.padding(16.dp))
+                                }
+                            }
+                        }
+                    }
                     item {
                         ExpressiveSegmentedSection(stringResource(R.string.home_tool_actions)) {
                             ExpressiveSegmentedItem(
@@ -158,6 +172,25 @@ class HomeAgentActivity : AppActivity() {
                         }
                     }
                 }
+                val action = state.pendingAction
+                if (action != null) {
+                    AlertDialog(
+                        onDismissRequest = HomeAgentSession::decline,
+                        title = { Text(stringResource(R.string.comput_agent_approve_title)) },
+                        text = { Text(action.argv?.joinToString(" ") ?: stringResource(R.string.home_agent_module_details)) },
+                        confirmButton = {
+                            TextButton(onClick = { HomeAgentSession.approve(applicationContext, action) }) {
+                                Text(stringResource(R.string.home_agent_run_action))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = HomeAgentSession::decline) {
+                                Text(stringResource(android.R.string.cancel))
+                            }
+                        }
+                    )
+                }
+
             }
         }
     }
@@ -174,6 +207,12 @@ class HomeAgentActivity : AppActivity() {
     }
 }
 
+private enum class AgentAction(val argv: List<String>?) {
+    UPTIME(listOf("/system/bin/uptime")),
+    STORAGE(listOf("/system/bin/df", "-k", "/data")),
+    MODULE_SUMMARY(null)
+}
+
 private object HomeAgentSession {
     data class State(
         val prompt: String = "",
@@ -181,6 +220,8 @@ private object HomeAgentSession {
         val includeModules: Boolean = false,
         val running: Boolean = false,
         val answer: String = "",
+        val pendingAction: AgentAction? = null,
+        val actionOutput: String? = null,
         val failed: Boolean = false
     )
 
@@ -201,7 +242,7 @@ private object HomeAgentSession {
         val provider = AiProviderRepository.getActive() ?: return
         val credential = AiProviderRepository.getKey(provider.id)
         if (provider.model.isBlank() || credential.isBlank()) return
-        state.value = current.copy(running = true, answer = "", failed = false)
+        state.value = current.copy(running = true, answer = "", pendingAction = null, actionOutput = null, failed = false)
         scope.launch {
             try {
                 val contextSummary = collectDiagnostics(context, current)
@@ -212,17 +253,65 @@ private object HomeAgentSession {
                     baseUrl = provider.baseUrl,
                     apiKey = credential,
                     model = provider.model,
-                    systemPrompt = "Help diagnose Shevery on Android using the user's question and any provided diagnostics. " +
-                        "You can explain the evidence and suggest next steps. Do not claim to have executed actions.",
+                    systemPrompt = "You help with Shevery on Android. If the user needs a device tool, " +
+                        "respond with exactly one line: ACTION:UPTIME for device uptime, ACTION:STORAGE for /data space, " +
+                        "or ACTION:MODULE_SUMMARY for installed module counts. Otherwise answer normally.",
                     userPrompt = request
                 )
-                state.value = current.copy(answer = result.getOrDefault(""), failed = result.isFailure)
+                val response = result.getOrDefault("").trim()
+                val action = AgentAction.entries.firstOrNull { response == "ACTION:${it.name}" }
+                state.value = current.copy(
+                    answer = if (action == null) response else "",
+                    pendingAction = action,
+                    actionOutput = null,
+                    failed = result.isFailure
+                )
             } catch (e: CancellationException) {
                 state.value = current
                 throw e
             } catch (_: Exception) {
                 state.value = current.copy(answer = "", failed = true)
             }
+        }
+    }
+
+    fun decline() = editState { it.copy(pendingAction = null) }
+
+    fun approve(context: Context, action: AgentAction) {
+        val current = state.value
+        if (current.running || current.pendingAction != action) return
+        state.value = current.copy(pendingAction = null, running = true)
+        scope.launch {
+            val output = try {
+                val argv = action.argv
+                if (argv == null) {
+                    collectDiagnostics(context, State(includeModules = true))
+                } else {
+                    runDeviceCheck(argv)
+                }
+            } catch (e: CancellationException) {
+                state.value = current.copy(pendingAction = null)
+                throw e
+            } catch (_: Exception) {
+                context.getString(R.string.home_agent_action_failed)
+            }
+            state.value = current.copy(pendingAction = null, actionOutput = output)
+        }
+    }
+
+    private suspend fun runDeviceCheck(argv: List<String>): String = withContext(Dispatchers.IO) {
+        val binder = checkNotNull(Shizuku.getBinder())
+        val process = IShizukuService.Stub.asInterface(binder).newProcess(argv.toTypedArray(), null, null)
+        try {
+            check(process.waitForTimeout(3, TimeUnit.SECONDS.name) && process.exitValue() == 0)
+            ParcelFileDescriptor.AutoCloseInputStream(process.inputStream).use { input ->
+                val buffer = ByteArray(4096)
+                val size = input.read(buffer)
+                check(size > 0)
+                String(buffer, 0, size, Charsets.UTF_8).trim()
+            }
+        } finally {
+            runCatching { process.destroy() }
         }
     }
 
