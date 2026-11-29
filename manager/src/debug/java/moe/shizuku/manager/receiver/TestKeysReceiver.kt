@@ -70,8 +70,15 @@ class TestKeysReceiver : BroadcastReceiver() {
                         if (name.isEmpty() || baseUrl.isEmpty() || model.isEmpty() || key.isEmpty()) return@forEach
                         val existing = AiProviderRepository.getProviders()
                             .firstOrNull { it.name == name && it.baseUrl == baseUrl }
-                        val provider = existing ?: AiProviderRepository.add(name, baseUrl, model)
-                        AiProviderRepository.setKey(provider.id, key)
+                        val saved = if (existing == null) {
+                            AiProviderRepository.add(name, baseUrl, model, key) != null
+                        } else {
+                            AiProviderRepository.setKey(existing.id, key)
+                        }
+                        if (!saved) {
+                            Log.w(TAG, "could not save provider key securely")
+                            return@forEach
+                        }
                         count++
                     }
                 Log.i(TAG, "injected $count providers from $path")
