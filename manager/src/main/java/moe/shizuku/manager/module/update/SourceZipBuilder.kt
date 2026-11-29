@@ -27,7 +27,7 @@ class SourceZipBuilder private constructor() {
         context: Context,
         moduleId: String,
         files: List<ContentItem>,
-        githubPat: String? = null,
+        githubToken: String? = null,
         subPath: String? = null,
         onLog: (String) -> Unit = {},
         onProgress: (Float?) -> Unit = {}
@@ -47,7 +47,7 @@ class SourceZipBuilder private constructor() {
                     require(packed.add(entryName)) { "Duplicate module file: $entryName" }
                     onLog("- [${index + 1}/$totalFiles] Downloading $entryName...")
                     onProgress((index.toFloat() / totalFiles.toFloat()) * 0.65f + 0.10f)
-                    val content = downloadFile(downloadUrl, githubPat)
+                    val content = downloadFile(downloadUrl, githubToken)
                     onLog("  ✓ $entryName (${formatBytes(content.size.toLong())})")
                     zip.putNextEntry(ZipEntry(entryName))
                     zip.write(content)
@@ -77,15 +77,15 @@ class SourceZipBuilder private constructor() {
         return String.format(java.util.Locale.US, "%.2f MB", kb / 1024.0)
     }
 
-    private fun downloadFile(url: String, githubPat: String?): ByteArray {
+    private fun downloadFile(url: String, githubToken: String?): ByteArray {
         val builder = Request.Builder()
             .url(url)
             .header("Accept", "application/vnd.github.v3.raw")
 
-        if (!githubPat.isNullOrBlank() &&
+        if (!githubToken.isNullOrBlank() &&
             url.toHttpUrlOrNull()?.let { it.isHttps && it.host == "api.github.com" && it.port == 443 } == true
         ) {
-            builder.header("Authorization", "Bearer $githubPat")
+            builder.header("Authorization", "Bearer $githubToken")
         }
 
         val request = builder.build()

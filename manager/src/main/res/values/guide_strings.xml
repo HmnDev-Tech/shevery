@@ -52,8 +52,8 @@
 
     <string name="guide_catalog_title">Module catalog</string>
     <string name="guide_catalog_overview">Discovers GitHub repositories tagged shevery-modules (cached 6h, max 4 per author except HmnDev-Tech) and installs modules from Sources or Release ZIPs.</string>
-    <string name="guide_catalog_instructions">Open Catalog from ADB Modules, filter by stars or recency, and inspect details before installing. Configure Sources vs Release ZIP mode and an optional GitHub PAT in Settings → Updates → Module updates.</string>
-    <string name="guide_catalog_caution">Anonymous GitHub search is capped at 60 req/h; a ghp_ or github_pat_ token raises it to 5000 req/h and is stored in EncryptedSharedPreferences, sent only to api.github.com.</string>
+    <string name="guide_catalog_instructions">Open Catalog from ADB Modules and inspect module details before installing. Sign in with GitHub in Settings → Modules.</string>
+    <string name="guide_catalog_caution">Shevery uses the GitHub account to read the public catalog.</string>
 
     <string name="guide_updates_title">App and module updates</string>
     <string name="guide_updates_overview">Checks GitHub Releases for Shevery self-updates (Stable or Beta) and resolves module updates across updateJson, catalog metadata, and GitHub releases.</string>

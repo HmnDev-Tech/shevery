@@ -44,11 +44,11 @@ class SheveryUpdateChecker private constructor() {
     ): SheveryAppUpdateResult = withContext(Dispatchers.IO) {
         val currentVersion = BuildConfig.VERSION_NAME
         val channel = forceChannel ?: ModuleSettings.getAppUpdateChannel()
-        val githubPat = TokenStore.getToken(context)
+        val githubToken = TokenStore.getToken(context)
 
         try {
             val url = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases"
-            val request = buildGitHubRequest(url, githubPat)
+            val request = buildGitHubRequest(url, githubToken)
             val response = client.newCall(request).execute()
 
             response.use { resp ->

@@ -294,17 +294,6 @@ se ha copiado al portapapeles.]]></string>
     <string name="update_settings_install_mode_sources"><![CDATA[Compilar desde fuentes]]></string>
     <string name="update_settings_install_mode_release"><![CDATA[Descargar ZIP de release]]></string>
     <string name="update_settings_github"><![CDATA[GitHub]]></string>
-    <string name="update_settings_github_pat"><![CDATA[Token de acceso personal]]></string>
-    <string name="update_settings_github_pat_set"><![CDATA[Token configurado]]></string>
-    <string name="update_settings_github_pat_unset"><![CDATA[Sin configurar (60 peticiones/hora)]]></string>
-    <string name="update_settings_github_pat_title"><![CDATA[Token de acceso personal de GitHub]]></string>
-    <string name="update_settings_github_pat_description"><![CDATA[Opcional. Un token de GitHub aumenta el límite de API de 60 a 5000 peticiones/hora. Solo requiere alcance public_repo.]]></string>
-    <string name="update_settings_github_pat_label"><![CDATA[Simbólico]]></string>
-    <string name="update_settings_github_pat_show"><![CDATA[Mostrar]]></string>
-    <string name="update_settings_github_pat_hide"><![CDATA[Ocultar]]></string>
-    <string name="update_settings_github_pat_clear"><![CDATA[Limpiar]]></string>
-    <string name="update_settings_github_pat_delete"><![CDATA[Eliminar token]]></string>
-    <string name="update_settings_github_pat_delete_summary"><![CDATA[Eliminar el token de GitHub guardado]]></string>
     <string name="modules_catalog"><![CDATA[Catálogo]]></string>
     <string name="modules_catalog_title"><![CDATA[Catálogo de módulos]]></string>
     <string name="modules_catalog_empty"><![CDATA[No se encontraron módulos]]></string>
@@ -317,10 +306,6 @@ se ha copiado al portapapeles.]]></string>
     <string name="modules_catalog_install_description"><![CDATA[Seleccione cómo instalar este módulo:]]></string>
     <string name="modules_catalog_install_success"><![CDATA[Módulo instalado con éxito]]></string>
     <string name="modules_catalog_install_failed"><![CDATA[Error de instalación: %s]]></string>
-    <string name="modules_catalog_token_required"><![CDATA[Token de GitHub requerido]]></string>
-    <string name="modules_catalog_token_hint"><![CDATA[Token de acceso personal de GitHub]]></string>
-    <string name="modules_catalog_token_description"><![CDATA[Se requiere un token para buscar módulos en GitHub. Puede crear uno en github.com/settings/tokens]]></string>
-    <string name="modules_catalog_token_format_warning"><![CDATA[El token debe comenzar por ghp_ o github_pat_ y tener al menos 30 caracteres]]></string>
     <string name="modules_catalog_loading"><![CDATA[Cargando catálogo…]]></string>
     <string name="modules_catalog_error"><![CDATA[Error al cargar el catálogo]]></string>
     <string name="modules_catalog_install"><![CDATA[Instalar]]></string>
@@ -699,7 +684,6 @@ Listo para comandos.]]></string>
     <string name="shevery_update_download_manual"><![CDATA[Descargar manualmente]]></string>
     <string name="shevery_update_install_success"><![CDATA[Actualización instalada]]></string>
     <string name="modules_catalog_empty_retry"><![CDATA[Intentar de nuevo]]></string>
-    <string name="modules_catalog_empty_token"><![CDATA[Editar token]]></string>
     <string name="comput_ai_provider_title"><![CDATA[Proveedor de IA]]></string>
     <string name="comput_ai_preset_label"><![CDATA[Preajuste]]></string>
     <string name="comput_ai_preset_custom"><![CDATA[Personalizado]]></string>

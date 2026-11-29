@@ -190,9 +190,7 @@ internal fun GitHubAccountSettings() {
         SettingsRow(
             icon = R.drawable.ic_baseline_link_24,
             title = stringResource(R.string.github_sign_in),
-            summary = login.takeIf { connected } ?: stringResource(
-                if (connected) R.string.github_oauth_legacy else R.string.github_oauth_description
-            ),
+            summary = login.takeIf { connected } ?: stringResource(R.string.github_oauth_description),
             onClick = { showDialog = true }
         )
         if (connected || login != null) {

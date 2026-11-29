@@ -298,17 +298,6 @@
     <string name="update_settings_install_mode_sources"><![CDATA[從原始碼建置]]></string>
     <string name="update_settings_install_mode_release"><![CDATA[下載 Release ZIP]]></string>
     <string name="update_settings_github"><![CDATA[GitHub]]></string>
-    <string name="update_settings_github_pat"><![CDATA[個人存取權牌]]></string>
-    <string name="update_settings_github_pat_set"><![CDATA[已設定權牌]]></string>
-    <string name="update_settings_github_pat_unset"><![CDATA[未設定 (60 次請求/小時)]]></string>
-    <string name="update_settings_github_pat_title"><![CDATA[GitHub 個人存取權牌]]></string>
-    <string name="update_settings_github_pat_description"><![CDATA[可選。設定 GitHub 權牌可將 API 限制提升至 5000 次/小時。]]></string>
-    <string name="update_settings_github_pat_label"><![CDATA[權牌]]></string>
-    <string name="update_settings_github_pat_show"><![CDATA[顯示]]></string>
-    <string name="update_settings_github_pat_hide"><![CDATA[隱藏]]></string>
-    <string name="update_settings_github_pat_clear"><![CDATA[清除]]></string>
-    <string name="update_settings_github_pat_delete"><![CDATA[刪除權牌]]></string>
-    <string name="update_settings_github_pat_delete_summary"><![CDATA[刪除已儲存的 GitHub 權牌]]></string>
     <string name="modules_catalog"><![CDATA[目錄]]></string>
     <string name="modules_catalog_title"><![CDATA[模組目錄]]></string>
     <string name="modules_catalog_empty"><![CDATA[未找到模組]]></string>
@@ -321,10 +310,6 @@
     <string name="modules_catalog_install_description"><![CDATA[選擇安裝此模組的方式：]]></string>
     <string name="modules_catalog_install_success"><![CDATA[模組安裝成功]]></string>
     <string name="modules_catalog_install_failed"><![CDATA[安裝失敗：%s]]></string>
-    <string name="modules_catalog_token_required"><![CDATA[需要 GitHub 權牌]]></string>
-    <string name="modules_catalog_token_hint"><![CDATA[GitHub 個人存取權牌]]></string>
-    <string name="modules_catalog_token_description"><![CDATA[在 GitHub 搜尋模組需要權牌。您可以在 github.com/settings/tokens 建立。]]></string>
-    <string name="modules_catalog_token_format_warning"><![CDATA[權牌必須以 ghp_ 或 github_pat_ 開頭]]></string>
     <string name="modules_catalog_loading"><![CDATA[正在載入目錄…]]></string>
     <string name="modules_catalog_error"><![CDATA[載入目錄失敗]]></string>
     <string name="modules_catalog_install"><![CDATA[安裝]]></string>
@@ -760,7 +745,6 @@
 
     <!-- Module Catalog -->
     <string name="modules_catalog_empty_retry"><![CDATA[重試]]></string>
-    <string name="modules_catalog_empty_token"><![CDATA[編輯權杖]]></string>
     <string name="modules_filter_most_starred"><![CDATA[星號最多]]></string>
     <string name="modules_filter_recently_updated"><![CDATA[最近更新]]></string>
     <string name="modules_filter_newest"><![CDATA[最新]]></string>

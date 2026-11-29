@@ -292,17 +292,6 @@
     <string name="update_settings_install_mode_sources"><![CDATA[Собрать из исходников]]></string>
     <string name="update_settings_install_mode_release"><![CDATA[Скачать ZIP-релиз]]></string>
     <string name="update_settings_github"><![CDATA[GitHub]]></string>
-    <string name="update_settings_github_pat"><![CDATA[Персональный токен доступа]]></string>
-    <string name="update_settings_github_pat_set"><![CDATA[Токен установлен]]></string>
-    <string name="update_settings_github_pat_unset"><![CDATA[Не установлен (60 запросов/час)]]></string>
-    <string name="update_settings_github_pat_title"><![CDATA[Токен личного доступа GitHub]]></string>
-    <string name="update_settings_github_pat_description"><![CDATA[Необязательно. GitHub PAT увеличивает лимит API с 60 до 5000 запросов/час. Нужен только scope public_repo для публичных репозиториев.]]></string>
-    <string name="update_settings_github_pat_label"><![CDATA[Токен]]></string>
-    <string name="update_settings_github_pat_show"><![CDATA[Показать]]></string>
-    <string name="update_settings_github_pat_hide"><![CDATA[Скрыть]]></string>
-    <string name="update_settings_github_pat_clear"><![CDATA[Очистить]]></string>
-    <string name="update_settings_github_pat_delete"><![CDATA[Удалить токен]]></string>
-    <string name="update_settings_github_pat_delete_summary"><![CDATA[Удалить сохранённый токен GitHub]]></string>
     <string name="shevery_update_check_title"><![CDATA[Проверить обновления Shevery]]></string>
     <string name="shevery_update_check_summary"><![CDATA[Проверить наличие новой версии менеджера Shevery]]></string>
     <string name="shevery_update_checking"><![CDATA[Проверка обновлений Shevery…]]></string>
@@ -332,9 +321,6 @@
     <string name="modules_catalog_install_description"><![CDATA[Выберите способ установки этого модуля:]]></string>
     <string name="modules_catalog_install_success"><![CDATA[Модуль успешно установлен]]></string>
     <string name="modules_catalog_install_failed"><![CDATA[Ошибка установки: %s]]></string>
-    <string name="modules_catalog_token_required"><![CDATA[Требуется токен GitHub]]></string>
-    <string name="modules_catalog_token_hint"><![CDATA[Токен личного доступа GitHub]]></string>
-    <string name="modules_catalog_token_description"><![CDATA[Токен нужен для поиска модулей на GitHub. Создать его можно на github.com/settings/tokens]]></string>
     <string name="modules_catalog_loading"><![CDATA[Загрузка каталога…]]></string>
     <string name="modules_catalog_error"><![CDATA[Не удалось загрузить каталог]]></string>
     <string name="modules_catalog_install"><![CDATA[Установить]]></string>
@@ -365,7 +351,6 @@
     <string name="starting_root_shell"><![CDATA[Запуск root-оболочки…]]></string>
     <string name="home_dhizuku_title"><![CDATA[Запуск (через Dhizuku)]]></string>
     <string name="home_dhizuku_description"><![CDATA[Для устройств под управлением Dhizuku вы можете запустить Shevery напрямую, используя привилегии владельца устройства.]]></string>
-    <string name="modules_catalog_token_format_warning"><![CDATA[Токен должен начинаться с ghp_ или github_pat_ и состоять как минимум из 30 символов]]></string>
     <string name="tv_status_active"><![CDATA[АКТИВНО]]></string>
     <string name="tv_status_disabled"><![CDATA[ОТКЛЮЧЕНО]]></string>
     <string name="tv_status_trusted"><![CDATA[ДОВЕРЕННОЕ]]></string>
@@ -770,7 +755,13 @@
     <string name="github_oauth_failed">Не удалось войти в GitHub. Попробуйте снова.</string>
     <string name="github_oauth_denied">Авторизация GitHub отклонена.</string>
     <string name="github_oauth_expired">Срок действия кода GitHub истёк. Получите новый код.</string>
-    <string name="github_oauth_legacy">Используются сохранённые данные GitHub</string>
     <string name="github_oauth_disconnect">Отключить GitHub</string>
     <string name="github_oauth_disconnect_description">Удаляет данные доступа с устройства. Отозвать доступ можно в настройках GitHub.</string>
+    <string name="home_agent_title">Агент</string>
+    <string name="home_agent_summary">Задавайте вопросы о Shevery и разбирайте неполадки через подключённого ИИ-провайдера.</string>
+    <string name="home_agent_prompt">Вопрос о Shevery</string>
+    <string name="home_agent_send">Спросить</string>
+    <string name="home_agent_running">Служба Shevery запущена</string>
+    <string name="home_agent_stopped">Служба Shevery остановлена</string>
+    <string name="home_agent_working">Ожидание ответа провайдера…</string>
 </resources>

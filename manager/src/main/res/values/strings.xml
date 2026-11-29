@@ -535,17 +535,6 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="update_settings_install_mode_sources">Build from sources</string>
     <string name="update_settings_install_mode_release">Download release ZIP</string>
     <string name="update_settings_github">GitHub</string>
-    <string name="update_settings_github_pat">Personal access token</string>
-    <string name="update_settings_github_pat_set">Token set</string>
-    <string name="update_settings_github_pat_unset">Not set (60 requests/hour)</string>
-    <string name="update_settings_github_pat_title">GitHub Personal Access Token</string>
-    <string name="update_settings_github_pat_description">Optional. A GitHub PAT increases API rate limits from 60 to 5000 requests/hour. Only needs public_repo scope for public repositories.</string>
-    <string name="update_settings_github_pat_label">Token</string>
-    <string name="update_settings_github_pat_show">Show</string>
-    <string name="update_settings_github_pat_hide">Hide</string>
-    <string name="update_settings_github_pat_clear">Clear</string>
-    <string name="update_settings_github_pat_delete">Delete token</string>
-    <string name="update_settings_github_pat_delete_summary">Remove stored GitHub token</string>
 
     <!-- Shevery App Updates -->
     <string name="shevery_update_check_title">Check for Shevery updates</string>
@@ -582,7 +571,6 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="modules_catalog_title">Module Catalog</string>
     <string name="modules_catalog_empty">No modules found — check your token and internet connection, then try again</string>
     <string name="modules_catalog_empty_retry">Try again</string>
-    <string name="modules_catalog_empty_token">Edit token</string>
     <string name="modules_catalog_sort_newest">Newest</string>
     <string name="modules_catalog_sort_oldest">Oldest</string>
     <string name="modules_catalog_sort_stars">Stars</string>
@@ -592,10 +580,6 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="modules_catalog_install_description">Choose how to install this module:</string>
     <string name="modules_catalog_install_success">Module installed successfully</string>
     <string name="modules_catalog_install_failed">Install failed: %s</string>
-    <string name="modules_catalog_token_required">GitHub token required</string>
-    <string name="modules_catalog_token_hint">GitHub Personal Access Token</string>
-    <string name="modules_catalog_token_description">A token is needed to search GitHub for modules. You can create one at github.com/settings/tokens</string>
-    <string name="modules_catalog_token_format_warning">Token should start with ghp_ or github_pat_ and be at least 30 characters</string>
     <string name="modules_catalog_loading">Loading catalog…</string>
     <string name="modules_catalog_error">Failed to load catalog</string>
     <string name="modules_catalog_install">Install</string>
@@ -1206,7 +1190,13 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="github_oauth_failed">GitHub sign-in failed. Try again.</string>
     <string name="github_oauth_denied">GitHub authorization was declined.</string>
     <string name="github_oauth_expired">The GitHub code expired. Request a new code.</string>
-    <string name="github_oauth_legacy">Using saved GitHub credentials</string>
     <string name="github_oauth_disconnect">Disconnect GitHub</string>
     <string name="github_oauth_disconnect_description">Removes saved access from this device. You can revoke it in GitHub settings.</string>
+    <string name="home_agent_title">Agent</string>
+    <string name="home_agent_summary">Ask about Shevery and diagnose issues with your AI provider.</string>
+    <string name="home_agent_prompt">Ask about Shevery</string>
+    <string name="home_agent_send">Ask</string>
+    <string name="home_agent_running">Shevery service is running</string>
+    <string name="home_agent_stopped">Shevery service is stopped</string>
+    <string name="home_agent_working">Waiting for the provider…</string>
 </resources>

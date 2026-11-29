@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.guide.GuideTopic
 import moe.shizuku.manager.guide.ShakeGuideHost
+import moe.shizuku.manager.commandium.AiModelPickerScreen
 import moe.shizuku.manager.commandium.AiProvider
 import moe.shizuku.manager.commandium.AiProviderRepository
 import moe.shizuku.manager.commandium.ChatGptSession
@@ -62,6 +63,8 @@ fun AiManagerScreen(
     var chatGptStatus by remember { mutableStateOf<Int?>(null) }
     var providers by remember { mutableStateOf(AiProviderRepository.getProviders()) }
     var activeId by remember { mutableStateOf(AiProviderRepository.getActiveId()) }
+    var chatGptModels by remember { mutableStateOf<List<String>?>(null) }
+    var loadingChatGptModels by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<AiProvider?>(null) }
     var editingKey by remember { mutableStateOf("") }
@@ -89,6 +92,25 @@ fun AiManagerScreen(
             }
             testingId = null
         }
+    }
+
+    val modelsToPick = chatGptModels
+    val chatGptProvider = providers.firstOrNull { it.id == ChatGptSession.PROVIDER_ID }
+    if (modelsToPick != null && chatGptProvider != null) {
+        ShizukuExpressiveTheme {
+            AiModelPickerScreen(
+                providerName = chatGptProvider.name,
+                modelOptions = modelsToPick,
+                currentModel = chatGptProvider.model,
+                onSelect = { model ->
+                    AiProviderRepository.update(chatGptProvider.copy(model = model))
+                    chatGptModels = null
+                    refresh()
+                },
+                onDismiss = { chatGptModels = null }
+            )
+        }
+        return
     }
 
     ShizukuExpressiveTheme {
@@ -214,7 +236,34 @@ fun AiManagerScreen(
                             TextButton(onClick = { runTest(provider) }) {
                                 Text(stringResource(R.string.comput_ai_test_connection))
                             }
-                            if (provider.id != ChatGptSession.PROVIDER_ID) {
+                            if (provider.id == ChatGptSession.PROVIDER_ID) {
+                                TextButton(
+                                    enabled = chatGptAccount != null && !chatGptBusy && !loadingChatGptModels,
+                                    onClick = {
+                                        loadingChatGptModels = true
+                                        testStatus = testStatus - provider.id
+                                        scope.launch {
+                                            try {
+                                                val fetched = AiClient.listModels(provider.baseUrl, ChatGptSession.PROVIDER_ID)
+                                                val fresh = AiProviderRepository.displayModels(provider.baseUrl, fetched.getOrDefault(emptyList()))
+                                                if (fresh.isNotEmpty()) {
+                                                    AiProviderRepository.setCachedModels(provider.id, provider.baseUrl, fresh)
+                                                }
+                                                val choices = fresh.ifEmpty { AiProviderRepository.getCachedModels(provider.id, provider.baseUrl) }
+                                                if (choices.isEmpty()) {
+                                                    testStatus = testStatus + (provider.id to "nomodels")
+                                                } else {
+                                                    chatGptModels = choices
+                                                }
+                                            } finally {
+                                                loadingChatGptModels = false
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text(stringResource(if (loadingChatGptModels) R.string.comput_ai_model_loading else R.string.comput_ai_pick_model))
+                                }
+                            } else {
                                 TextButton(onClick = {
                                     editing = provider
                                     editingKey = AiProviderRepository.getKey(provider.id)
@@ -235,6 +284,7 @@ fun AiManagerScreen(
                                 text = when {
                                     testing -> stringResource(R.string.comput_ai_test_testing)
                                     status == "nokey" -> stringResource(R.string.comput_ai_test_no_key)
+                                    status == "nomodels" -> stringResource(R.string.comput_ai_switch_fail)
                                     status != null && status.startsWith("ok:") ->
                                         stringResource(
                                             R.string.comput_ai_test_ok,

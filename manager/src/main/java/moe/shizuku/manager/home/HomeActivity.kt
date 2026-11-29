@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import moe.shizuku.manager.accessibility.AccessibilityManagerActivity
 import moe.shizuku.manager.ui.compose.ExpressiveSegmentedItem
 import moe.shizuku.manager.ui.compose.ExpressiveSegmentedSection
 import moe.shizuku.manager.ui.compose.LocalReducedMotion
@@ -674,7 +675,9 @@ abstract class HomeActivity : AppActivity() {
                                         selectedTab = 3
                                     },
                                     onOpenModules = { selectedTab = 1 },
-                                    onOpenComput = { selectedTab = 2 },
+                                    onOpenAccessibility = {
+                                        startActivity(Intent(this@HomeActivity, AccessibilityManagerActivity::class.java))
+                                    },
                                     onOpenDeviceOwner = {
                                         AuthManager.executeWithAuth(
                                             activity = this@HomeActivity,
@@ -1322,7 +1325,7 @@ private fun HomeScreen(
     onOpenAutomationSettings: () -> Unit = {},
     onOpenCompatStubs: () -> Unit = {},
     onOpenModules: () -> Unit,
-    onOpenComput: () -> Unit,
+    onOpenAccessibility: () -> Unit,
     onOpenDeviceOwner: () -> Unit,
     listState: LazyListState = rememberLazyListState()
 ) {
@@ -1347,6 +1350,7 @@ private fun HomeScreen(
             }
         }
     }
+    var showAgent by remember { mutableStateOf(false) }
     var showSmartLogsDialog by remember { mutableStateOf(false) }
 
     // Experimental (Extras > Experimental): uptime itself is recorded by the
@@ -1517,14 +1521,22 @@ private fun HomeScreen(
                             grantedCount = grantedResource?.takeIf { it.status == Status.SUCCESS }?.data,
                             canManageApps = hasDetails && adbPermission,
                             onManageApps = onManageApps,
-                            onOpenModules = onOpenModules,
-                            onOpenComput = onOpenComput,
+                            onOpenAccessibility = onOpenAccessibility,
                             onOpenDeviceOwner = onOpenDeviceOwner,
                             onTerminal = onTerminal,
                             terminalEnabled = running,
                             onStartWirelessAdb = onStartWirelessAdb,
                             onPairWirelessAdb = onPairWirelessAdb,
                             onOpenWirelessGuide = onOpenWirelessGuide
+                        )
+                    }
+
+                    item(key = "agent") {
+                        HomeCard(
+                            icon = R.drawable.ic_learn_more_24,
+                            title = stringResource(R.string.home_agent_title),
+                            body = stringResource(R.string.home_agent_summary),
+                            onClick = { showAgent = true }
                         )
                     }
 
@@ -1619,6 +1631,10 @@ private fun HomeScreen(
                 )
             }
 
+            if (showAgent) {
+                HomeAgentDialog(serviceRunning = running, onDismiss = { showAgent = false })
+            }
+
             if (showSmartLogsDialog) {
                 SheverySmartLogsDialog(
                     onDismiss = { showSmartLogsDialog = false }
@@ -1635,8 +1651,7 @@ private fun HomeActionGroups(
     grantedCount: Int?,
     canManageApps: Boolean,
     onManageApps: () -> Unit,
-    onOpenModules: () -> Unit,
-    onOpenComput: () -> Unit,
+    onOpenAccessibility: () -> Unit,
     onOpenDeviceOwner: () -> Unit,
     onTerminal: () -> Unit,
     terminalEnabled: Boolean,
@@ -1688,9 +1703,9 @@ private fun HomeActionGroups(
                     }
                 }
             }
-            ExpressiveSegmentedItem(1, 4, R.drawable.ic_adb_24dp, stringResource(R.string.modules_title), onClick = onOpenModules)
-            ExpressiveSegmentedItem(2, 4, R.drawable.ic_code_24dp, stringResource(R.string.comput_title), onClick = onOpenComput)
-            ExpressiveSegmentedItem(3, 4, R.drawable.ic_device_owner_24dp,
+            ExpressiveSegmentedItem(1, 3, R.drawable.ic_system_icon,
+                stringResource(R.string.accessibility_manager_title), onClick = onOpenAccessibility)
+            ExpressiveSegmentedItem(2, 3, R.drawable.ic_device_owner_24dp,
                 stringResource(R.string.settings_device_owner_title), onClick = onOpenDeviceOwner)
         }
     }

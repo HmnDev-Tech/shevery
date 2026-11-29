@@ -343,17 +343,6 @@
     <string name="update_settings_install_mode_sources"><![CDATA[从源码构建]]></string>
     <string name="update_settings_install_mode_release"><![CDATA[下载 Release ZIP]]></string>
     <string name="update_settings_github"><![CDATA[GitHub]]></string>
-    <string name="update_settings_github_pat"><![CDATA[个人访问令牌]]></string>
-    <string name="update_settings_github_pat_set"><![CDATA[已设置令牌]]></string>
-    <string name="update_settings_github_pat_unset"><![CDATA[未设置（60 次请求/小时）]]></string>
-    <string name="update_settings_github_pat_title"><![CDATA[GitHub 个人访问令牌]]></string>
-    <string name="update_settings_github_pat_description"><![CDATA[可选。GitHub 令牌可将 API 速率限制从 60 次/小时提升至 5000 次/小时。公开仓库仅需 public_repo 范围。]]></string>
-    <string name="update_settings_github_pat_label"><![CDATA[令牌]]></string>
-    <string name="update_settings_github_pat_show"><![CDATA[显示]]></string>
-    <string name="update_settings_github_pat_hide"><![CDATA[隐藏]]></string>
-    <string name="update_settings_github_pat_clear"><![CDATA[清除]]></string>
-    <string name="update_settings_github_pat_delete"><![CDATA[删除令牌]]></string>
-    <string name="update_settings_github_pat_delete_summary"><![CDATA[删除已保存的 GitHub 令牌]]></string>
     <string name="modules_catalog"><![CDATA[目录]]></string>
     <string name="modules_catalog_title"><![CDATA[模块目录]]></string>
     <string name="modules_catalog_empty"><![CDATA[未找到模块 —— 请检查令牌和网络连接，然后重试]]></string>
@@ -366,10 +355,6 @@
     <string name="modules_catalog_install_description"><![CDATA[选择安装此模块的方式：]]></string>
     <string name="modules_catalog_install_success"><![CDATA[模块安装成功]]></string>
     <string name="modules_catalog_install_failed"><![CDATA[安装失败：%s]]></string>
-    <string name="modules_catalog_token_required"><![CDATA[需要 GitHub 令牌]]></string>
-    <string name="modules_catalog_token_hint"><![CDATA[GitHub 个人访问令牌]]></string>
-    <string name="modules_catalog_token_description"><![CDATA[在 GitHub 搜索模块需要令牌，您可以在 github.com/settings/tokens 创建。]]></string>
-    <string name="modules_catalog_token_format_warning"><![CDATA[令牌必须以 ghp_ 或 github_pat_ 开头，且至少 30 个字符]]></string>
     <string name="modules_catalog_loading"><![CDATA[正在加载目录…]]></string>
     <string name="modules_catalog_error"><![CDATA[加载目录失败]]></string>
     <string name="modules_catalog_install"><![CDATA[安装]]></string>
@@ -678,7 +663,6 @@
 
     <!-- Module Catalog -->
     <string name="modules_catalog_empty_retry"><![CDATA[重试]]></string>
-    <string name="modules_catalog_empty_token"><![CDATA[编辑令牌]]></string>
 
     <!-- Notifications -->
     <string name="notification_channel_watchdog_death"><![CDATA[看门狗警报]]></string>

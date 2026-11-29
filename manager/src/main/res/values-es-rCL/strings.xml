@@ -285,17 +285,6 @@ copiado al portapapeles.]]></string>
     <string name="update_settings_install_mode_sources"><![CDATA[Compilar desde fuentes]]></string>
     <string name="update_settings_install_mode_release"><![CDATA[Descargar ZIP release]]></string>
     <string name="update_settings_github"><![CDATA[GitHub]]></string>
-    <string name="update_settings_github_pat"><![CDATA[Token de acceso personal]]></string>
-    <string name="update_settings_github_pat_set"><![CDATA[Token configurado]]></string>
-    <string name="update_settings_github_pat_unset"><![CDATA[Sin configurar (60 req/h)]]></string>
-    <string name="update_settings_github_pat_title"><![CDATA[Token de acceso personal GitHub]]></string>
-    <string name="update_settings_github_pat_description"><![CDATA[Aumenta el límite a 5000 req/h.]]></string>
-    <string name="update_settings_github_pat_label"><![CDATA[Token]]></string>
-    <string name="update_settings_github_pat_show"><![CDATA[Mostrar]]></string>
-    <string name="update_settings_github_pat_hide"><![CDATA[Ocultar]]></string>
-    <string name="update_settings_github_pat_clear"><![CDATA[Limpiar]]></string>
-    <string name="update_settings_github_pat_delete"><![CDATA[Eliminar token]]></string>
-    <string name="update_settings_github_pat_delete_summary"><![CDATA[Eliminar el token guardado]]></string>
     <string name="modules_catalog"><![CDATA[Catálogo]]></string>
     <string name="modules_catalog_title"><![CDATA[Catálogo de módulos]]></string>
     <string name="modules_catalog_empty"><![CDATA[No se encontraron módulos]]></string>
@@ -308,10 +297,6 @@ copiado al portapapeles.]]></string>
     <string name="modules_catalog_install_description"><![CDATA[Seleccione método de instalación:]]></string>
     <string name="modules_catalog_install_success"><![CDATA[Módulo instalado con éxito]]></string>
     <string name="modules_catalog_install_failed"><![CDATA[Fallo de instalación: %s]]></string>
-    <string name="modules_catalog_token_required"><![CDATA[Token de GitHub requerido]]></string>
-    <string name="modules_catalog_token_hint"><![CDATA[Token de acceso personal]]></string>
-    <string name="modules_catalog_token_description"><![CDATA[Token para buscar módulos en GitHub.]]></string>
-    <string name="modules_catalog_token_format_warning"><![CDATA[Token debe empezar por ghp_ o github_pat_]]></string>
     <string name="modules_catalog_loading"><![CDATA[Cargando catálogo…]]></string>
     <string name="modules_catalog_error"><![CDATA[Error al cargar catálogo]]></string>
     <string name="modules_catalog_install"><![CDATA[Instalar]]></string>
@@ -684,7 +669,6 @@ Listo.]]></string>
     <string name="shevery_update_download_manual"><![CDATA[Descargar manualmente]]></string>
     <string name="shevery_update_install_success"><![CDATA[Actualización instalada]]></string>
     <string name="modules_catalog_empty_retry"><![CDATA[Intentar de nuevo]]></string>
-    <string name="modules_catalog_empty_token"><![CDATA[Editar token]]></string>
     <string name="comput_ai_provider_title"><![CDATA[Proveedor de IA]]></string>
     <string name="comput_ai_preset_label"><![CDATA[Preajuste]]></string>
     <string name="comput_ai_preset_custom"><![CDATA[Personalizado]]></string>

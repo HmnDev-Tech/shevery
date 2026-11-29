@@ -52,8 +52,8 @@
 
     <string name="guide_catalog_title">Каталог модулей</string>
     <string name="guide_catalog_overview">Ищет репозитории GitHub с тегом shevery-modules (кэш 6 ч, до 4 модулей от автора кроме HmnDev-Tech) и ставит их из исходников или ZIP-релиза.</string>
-    <string name="guide_catalog_instructions">Откройте «Каталог» в разделе ADB-модулей, сортируйте по звёздам или новизне и изучайте описание до установки. Режим установки и GitHub PAT настраиваются в «Настройки → Обновления → Обновления модулей».</string>
-    <string name="guide_catalog_caution">Анонимный лимит GitHub — 60 запросов/ч; токен ghp_ или github_pat_ поднимает его до 5000 запросов/ч, хранится в EncryptedSharedPreferences и отправляется только на api.github.com.</string>
+    <string name="guide_catalog_instructions">Откройте «Каталог» в разделе ADB-модулей и изучите описание перед установкой. Вход в GitHub доступен в разделе «Настройки → Модули».</string>
+    <string name="guide_catalog_caution">Shevery использует аккаунт GitHub для чтения публичного каталога.</string>
 
     <string name="guide_updates_title">Обновления приложения и модулей</string>
     <string name="guide_updates_overview">Проверяет релизы Shevery на GitHub (Stable или Beta) и ищет обновления модулей по цепочке: updateJson → каталог → последний релиз GitHub.</string>

@@ -170,10 +170,10 @@ fun ModulesScreen(
             val checker = UpdateChecker.getInstance()
             val discoveryManager = ModuleDiscoveryManager.getInstance(context)
             val catalogModules = runCatching { discoveryManager.getModules(forceRefresh = false) }.getOrDefault(emptyList())
-            val githubPat = TokenStore.getToken(context)
+            val githubToken = TokenStore.getToken(context)
             var foundUpdates = 0
             val updated = modules.map { m ->
-                val result = checker.checkUpdate(m, catalogModules, githubPat)
+                val result = checker.checkUpdate(m, catalogModules, githubToken)
                 val info = if (result.hasUpdate && result.latestVersion != null) {
                     foundUpdates++
                     ModuleUpdateInfo(
