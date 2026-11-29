@@ -14,6 +14,7 @@ import kotlinx.coroutines.ensureActive
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.R
 import moe.shizuku.manager.authorization.AuthorizationManager
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.module.AdbModuleManager
@@ -101,12 +102,12 @@ object AgentTools {
     }
 
     private suspend fun findModule(context: Context, id: String): AdbModule =
-        AdbModuleManager.listModules(context).firstOrNull { it.id == id } ?: error("Module not found: $id")
+        AdbModuleManager.listModules(context).firstOrNull { it.id == id } ?: error(context.getString(R.string.agent_module_missing, id))
 
     private suspend fun findCatalogModule(context: Context, id: String): DiscoveredModule =
         ModuleDiscoveryManager.getInstance(context).loadCached()
             .filter { it.isValid && it.moduleId == id }.singleOrNull()
-            ?: error("No unique catalog module for $id. Search the catalog again or use Modules to resolve duplicates.")
+            ?: error(context.getString(R.string.agent_catalog_ambiguous, id))
 
     private fun source(module: DiscoveredModule): String = buildString {
         append("https://github.com/").append(module.repoFullName)
@@ -117,26 +118,26 @@ object AgentTools {
         when (step.kind) {
             AgentStepKind.SHELL -> {
                 val command = normalizeAdb(step.target)
-                require(command.isNotBlank() && '\u0000' !in command) { "Invalid shell command." }
+                require(command.isNotBlank() && '\u0000' !in command) { context.getString(R.string.agent_command_invalid) }
                 step.copy(target = command)
             }
             AgentStepKind.MODULE_SERVICE, AgentStepKind.MODULE_ACTION -> {
                 val module = findModule(context, step.target)
-                check(module.enabled) { "Module ${module.id} is disabled. Enable it in Shevery → Modules." }
+                check(module.enabled) { context.getString(R.string.agent_module_disabled, module.id) }
                 val action = step.kind == AgentStepKind.MODULE_ACTION &&
                     (step.appOperation != "auto" || module.hasAction)
                 if (action) {
-                    check(module.hasAction) { "Module ${module.id} has no action.sh script." }
+                    check(module.hasAction) { context.getString(R.string.agent_module_script_missing, module.id, "action.sh") }
                     check(ModuleSettings.canRunAction(module)) {
-                        "action.sh is blocked. Check the access mode for this module in Shevery → Modules."
+                        context.getString(R.string.agent_module_action_blocked)
                     }
                 } else {
-                    check(module.hasService) { "Module ${module.id} has no service.sh script." }
+                    check(module.hasService) { context.getString(R.string.agent_module_script_missing, module.id, "service.sh") }
                     check(ModuleSettings.canRunService(module)) {
-                        "service.sh is blocked. Check the access mode for this module in Shevery → Modules."
+                        context.getString(R.string.agent_module_service_blocked)
                     }
                     check(ModuleSettings.canRunBackground(module)) {
-                        "service.sh needs background actions enabled or a trusted module in Shevery → Modules."
+                        context.getString(R.string.agent_module_background)
                     }
                 }
                 step.copy(kind = if (action) AgentStepKind.MODULE_ACTION else AgentStepKind.MODULE_SERVICE,
@@ -146,7 +147,7 @@ object AgentTools {
             AgentStepKind.MODULE_INSTALL -> {
                 val module = findCatalogModule(context, step.target)
                 check(AdbModuleManager.listModules(context).none { it.id == module.moduleId }) {
-                    "${module.moduleId} is already installed. Manage updates in Shevery → Modules."
+                    context.getString(R.string.agent_module_already_installed, module.moduleId)
                 }
                 step.copy(script = source(module))
             }
@@ -156,25 +157,25 @@ object AgentTools {
             }
             AgentStepKind.TERMUX_RUN, AgentStepKind.TERMUX_TYPE -> {
                 check(context.packageManager.getLaunchIntentForPackage(AgentTermux.PACKAGE) != null) {
-                    "Termux (com.termux) is not installed in this profile."
+                    context.getString(R.string.agent_termux_missing)
                 }
-                require(step.target.isNotBlank() && '\u0000' !in step.target) { "Invalid Termux command." }
+                require(step.target.isNotBlank() && '\u0000' !in step.target) { context.getString(R.string.agent_command_invalid) }
                 if (step.kind == AgentStepKind.TERMUX_TYPE) {
-                    require(step.target.none(Char::isISOControl)) { "Termux input accepts one line with no control characters." }
+                    require(step.target.none(Char::isISOControl)) { context.getString(R.string.agent_termux_one_line) }
                 }
                 step
             }
             AgentStepKind.APP_ACTION -> {
                 val app = loadConnectedApps(context).firstOrNull { it.granted && it.packageName == step.target }
                 check(app != null && step.appOperation in app.agentActions) {
-                    "The app must have an active Shevery grant and explicitly advertise this Agent action."
+                    context.getString(R.string.agent_app_action_unavailable)
                 }
                 step
             }
             AgentStepKind.APP -> {
                 val pkg = step.target
                 require(pkg.matches(Regex("[A-Za-z0-9_.]+")) &&
-                    loadConnectedApps(context).any { it.packageName == pkg }) { "Unknown connected app: $pkg" }
+                    loadConnectedApps(context).any { it.packageName == pkg }) { context.getString(R.string.agent_app_unknown, pkg) }
                 val command = appCommand(pkg, step.appOperation.orEmpty())
                 step.copy(kind = AgentStepKind.SHELL, target = command, appOperation = null)
             }
@@ -183,7 +184,7 @@ object AgentTools {
 
     suspend fun run(context: Context, step: AgentStep): Output = try {
         when (step.kind) {
-            AgentStepKind.SHELL -> runShell(step.target)
+            AgentStepKind.SHELL -> runShell(context, step.target)
             AgentStepKind.TERMUX_RUN -> AgentTermux.run(context, step.target)
             AgentStepKind.TERMUX_TYPE -> AgentTermux.type(context, step.target)
             AgentStepKind.MODULE_SEARCH -> {
@@ -195,46 +196,46 @@ object AgentTools {
                 }.take(15)
                 Output(matches.joinToString("\n") {
                     "${it.moduleId} · ${it.moduleName} · ${source(it)}"
-                }.ifBlank { catalog.error.value ?: "No catalog matches." }, matches.isEmpty())
+                }.ifBlank { catalog.error.value ?: context.getString(R.string.agent_catalog_empty) }, matches.isEmpty())
             }
             AgentStepKind.MODULE_INSTALL -> {
                 val module = findCatalogModule(context, step.target)
-                check(source(module) == step.script) { "Catalog source changed after approval." }
+                check(source(module) == step.script) { context.getString(R.string.agent_catalog_changed) }
                 check(AdbModuleManager.listModules(context).none { it.id == module.moduleId }) {
-                    "${module.moduleId} is already installed."
+                    context.getString(R.string.agent_module_already_installed, module.moduleId)
                 }
                 val (owner, repo) = module.repoFullName.split('/', limit = 2)
                 val result = ModuleInstaller.getInstance().installModule(
                     context, module.moduleId, owner, repo, module.subPath,
                     expectedModuleId = module.moduleId, replaceExisting = false,
                 ).getOrThrow()
-                Output("Installed ${result.id} · ${result.version.orEmpty()}", false)
+                Output(context.getString(R.string.agent_module_installed, result.id, result.version.orEmpty()), false)
             }
             AgentStepKind.MODULE_DELETE -> {
                 val module = findModule(context, step.target)
                 check(step.script == "${module.name} · ${module.version.orEmpty()} · ${module.directory.absolutePath}") {
-                    "The installed module changed after approval."
+                    context.getString(R.string.agent_module_changed)
                 }
                 AdbModuleManager.delete(module)
-                check(!module.directory.exists()) { "Could not remove ${module.id}." }
-                Output("Removed ${module.id}", false)
+                check(!module.directory.exists()) { context.getString(R.string.agent_module_remove_failed, module.id) }
+                Output(context.getString(R.string.agent_module_removed, module.id), false)
             }
             AgentStepKind.APP_ACTION -> withContext(Dispatchers.IO) {
                 val app = loadConnectedApps(context).firstOrNull { it.granted && it.packageName == step.target }
-                check(app != null && step.appOperation in app.agentActions) { "App grant or action is no longer available." }
+                check(app != null && step.appOperation in app.agentActions) { context.getString(R.string.agent_app_action_unavailable) }
                 val uri = Uri.Builder().scheme("content").authority("${step.target}.shevery.agent").build()
                 val result = context.contentResolver.call(uri, "run", step.appOperation, Bundle.EMPTY)
-                    ?: error("The app returned no result.")
+                    ?: error(context.getString(R.string.agent_app_no_result))
                 Output(result.getString("output").orEmpty().take(MAX_OUTPUT_CHARS), !result.getBoolean("success"))
             }
             AgentStepKind.MODULE_SERVICE, AgentStepKind.MODULE_ACTION -> {
                 val module = AdbModuleManager.listModules(context).firstOrNull { it.id == step.target }
-                    ?: error("Module no longer installed: ${step.target}")
+                    ?: error(context.getString(R.string.agent_module_missing, step.target))
                 val result = AdbModuleManager.runApprovedScript(
                     module, step.kind == AgentStepKind.MODULE_ACTION, checkNotNull(step.script),
                 )
                 val output = buildString {
-                    append("Exit code: ").append(result.exitCode)
+                    append(context.getString(R.string.agent_exit_code, result.exitCode))
                     if (result.stdout.isNotBlank()) append("\n").append(result.stdout.takeLast(MAX_OUTPUT_CHARS / 2))
                     if (result.stderr.isNotBlank()) append("\n[stderr] ").append(result.stderr.takeLast(MAX_OUTPUT_CHARS / 2))
                 }
@@ -245,7 +246,7 @@ object AgentTools {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Output("Execution failed: ${e.message ?: e.javaClass.simpleName}", true)
+        Output(context.getString(R.string.agent_execution_error, e.localizedMessage ?: e.javaClass.simpleName), true)
     }
 
     private fun appCommand(pkg: String, operation: String): String {
@@ -264,9 +265,9 @@ object AgentTools {
         }
     }
 
-    private suspend fun runShell(command: String): Output = withContext(Dispatchers.IO) {
+    private suspend fun runShell(context: Context, command: String): Output = withContext(Dispatchers.IO) {
         val binder = SheveryPrivilege.getBinder() ?: Shizuku.getBinder()
-        check(binder != null && binder.pingBinder()) { "Shevery service is not running." }
+        check(binder != null && binder.pingBinder()) { context.getString(R.string.agent_service_off) }
         val service = IShizukuService.Stub.asInterface(binder)
         ensureActive()
 
@@ -312,8 +313,8 @@ object AgentTools {
 
             ensureActive()
             val text = buildString {
-                append("Exit code: ").append(exitCode)
-                if (!finished) append("\nCommand timed out after $SHELL_TIMEOUT_SECONDS s.")
+                append(context.getString(R.string.agent_exit_code, exitCode))
+                if (!finished) append("\n").append(context.getString(R.string.agent_shell_timeout, SHELL_TIMEOUT_SECONDS))
                 if (stdout.isNotBlank()) append("\n").append(stdout.takeLast(MAX_OUTPUT_CHARS / 2))
                 if (stderr.isNotBlank()) append("\n[stderr] ").append(stderr.takeLast(MAX_OUTPUT_CHARS / 2))
             }
@@ -357,14 +358,16 @@ object AgentTools {
     }
 }
 
-internal fun stepTarget(step: AgentStep): String = when (step.kind) {
+internal fun stepTarget(context: Context, step: AgentStep): String = when (step.kind) {
     AgentStepKind.SHELL -> step.target
-    AgentStepKind.MODULE_SERVICE -> "service.sh · ${step.target}"
-    AgentStepKind.MODULE_ACTION -> "action.sh · ${step.target}"
-    AgentStepKind.APP, AgentStepKind.APP_ACTION -> "${step.target} · ${step.appOperation.orEmpty()}"
-    AgentStepKind.MODULE_SEARCH -> "Search module catalog · ${step.target}"
-    AgentStepKind.MODULE_INSTALL -> "Download and install module · ${step.target}"
-    AgentStepKind.MODULE_DELETE -> "Delete module · ${step.target}"
-    AgentStepKind.TERMUX_RUN -> "Termux sh -c\n${step.target}"
-    AgentStepKind.TERMUX_TYPE -> "Type in Termux (manual Enter)\n${step.target}"
+    AgentStepKind.MODULE_SERVICE -> context.getString(R.string.agent_action_service, step.target)
+    AgentStepKind.MODULE_ACTION -> context.getString(R.string.agent_action_script, step.target)
+    AgentStepKind.APP, AgentStepKind.APP_ACTION ->
+        context.getString(R.string.agent_action_app, step.target, step.appOperation.orEmpty())
+    AgentStepKind.MODULE_SEARCH -> if (step.target.isBlank()) context.getString(R.string.agent_action_browse)
+        else context.getString(R.string.agent_action_search, step.target)
+    AgentStepKind.MODULE_INSTALL -> context.getString(R.string.agent_action_install, step.target)
+    AgentStepKind.MODULE_DELETE -> context.getString(R.string.agent_action_delete, step.target)
+    AgentStepKind.TERMUX_RUN -> context.getString(R.string.agent_action_termux_run, step.target)
+    AgentStepKind.TERMUX_TYPE -> context.getString(R.string.agent_action_termux_type, step.target)
 }

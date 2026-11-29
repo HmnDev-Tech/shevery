@@ -129,7 +129,7 @@ fun AgentWorkspace(
             ) {
                 if (onClose != null) {
                     IconButton(onClick = onClose) {
-                        Icon(painterResource(R.drawable.ic_arrow_back_24), stringResource(android.R.string.cancel))
+                        Icon(painterResource(R.drawable.ic_arrow_back_24), stringResource(R.string.agent_back))
                     }
                 }
                 Text(
@@ -163,7 +163,7 @@ fun AgentWorkspace(
                         Text(
                             if (task.active) task.model.ifBlank { provider?.name.orEmpty() }
                             else provider?.let { listOf(it.name, it.model).filter(String::isNotBlank).joinToString(" · ") }
-                                ?: stringResource(R.string.comput_ai_no_provider_title),
+                                ?: stringResource(R.string.agent_provider_missing),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         AnimatedVisibility(task.phase == AgentPhase.THINKING || task.phase == AgentPhase.RUNNING) {
@@ -251,7 +251,7 @@ fun AgentWorkspace(
                         FilterChip(
                             selected = false,
                             onClick = { editingLimit = true },
-                            label = { Text(stringResource(R.string.comput_agent_max_steps) + " · " + limitLabel) },
+                            label = { Text(limitLabel) },
                         )
                         if (ready) {
                             Button(
@@ -267,7 +267,7 @@ fun AgentWorkspace(
                             ) { Text(stringResource(R.string.comput_agent_run)) }
                         } else {
                             Button(onClick = onConfigureProvider, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.comput_ai_configure_provider))
+                                Text(stringResource(R.string.agent_choose_provider))
                             }
                         }
                     }
@@ -283,7 +283,7 @@ fun AgentWorkspace(
                         AgentStepStatus.SKIPPED -> R.string.comput_agent_stopped
                         AgentStepStatus.PENDING -> R.string.comput_agent_approve_title
                     }
-                    Text(stringResource(R.string.agent_step_count, run.id.toInt()) + " · " + stringResource(status),
+                    Text(stringResource(R.string.agent_step_status, run.id.toInt(), stringResource(status)),
                         style = MaterialTheme.typography.titleMedium)
                     ActionPreview(run.step, showScript = false)
                     if (run.output.isNotBlank() && run.status != AgentStepStatus.DENIED) {
@@ -379,11 +379,12 @@ private fun AgentPanel(
 
 @Composable
 private fun ActionPreview(step: AgentStep, showScript: Boolean = true) {
+    val target = stepTarget(LocalContext.current, step)
     if (step.comment.isNotBlank()) Text(step.comment)
     SelectionContainer {
         Text(
-            if (showScript && step.script != null) stepTarget(step) + "\n\n" + step.script
-            else stepTarget(step),
+            if (showScript && step.script != null) target + "\n\n" + step.script
+            else target,
             fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.bodyMedium,
         )

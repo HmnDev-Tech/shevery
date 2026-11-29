@@ -54,20 +54,20 @@ internal object AgentTermux {
         }
     }
 
-    fun receive(intent: Intent) {
+    fun receive(context: Context, intent: Intent) {
         val token = intent.data?.lastPathSegment ?: return
         val result = results[token] ?: return
         val bundle = intent.getBundleExtra("result") ?: return
         val err = bundle.getInt("err", Activity.RESULT_OK)
         val exitCode = bundle.getInt("exitCode", -1)
         val text = buildString {
-            if (bundle.containsKey("exitCode")) appendLine("Exit code: $exitCode")
+            if (bundle.containsKey("exitCode")) appendLine(context.getString(R.string.agent_exit_code, exitCode))
             bundle.getString("stdout")?.takeLast(10_000)?.takeIf(String::isNotBlank)?.let { appendLine(it) }
             bundle.getString("stderr")?.takeLast(10_000)?.takeIf(String::isNotBlank)
                 ?.let { append("[stderr] ").appendLine(it) }
             bundle.getString("errmsg")?.take(2_000)?.takeIf(String::isNotBlank)?.let { appendLine(it) }
         }
-        result.complete(AgentTools.Output(text.trim().ifBlank { "Termux returned no output." },
+        result.complete(AgentTools.Output(text.trim().ifBlank { context.getString(R.string.comput_agent_no_output) },
             err != Activity.RESULT_OK || exitCode != 0))
     }
 
@@ -84,7 +84,7 @@ internal object AgentTermux {
 }
 
 class AgentTermuxResultReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = AgentTermux.receive(intent)
+    override fun onReceive(context: Context, intent: Intent) = AgentTermux.receive(context, intent)
 }
 
 /** Only the active Termux terminal may receive input. No screen content is collected. */

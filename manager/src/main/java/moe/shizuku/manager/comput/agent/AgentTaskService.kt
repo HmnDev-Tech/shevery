@@ -265,7 +265,7 @@ class AgentTaskService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, HomeAgentActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), IMMUTABLE)
         val step = task.runs.lastOrNull()?.step
-        val target = step?.let(::stepTarget).orEmpty()
+        val target = step?.let { stepTarget(this, it) }.orEmpty()
         val canApproveHere = step?.kind == AgentStepKind.SHELL &&
             target.length in 1..72 && target.all { it in ' '..'~' }
         val text = when (task.phase) {
