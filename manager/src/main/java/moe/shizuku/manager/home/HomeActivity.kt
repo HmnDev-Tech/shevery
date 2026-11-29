@@ -1532,7 +1532,7 @@ private fun HomeScreen(
 
                     item(key = "agent") {
                         HomeCard(
-                            icon = R.drawable.ic_learn_more_24,
+                            icon = R.drawable.ic_learn_more_24dp,
                             title = stringResource(R.string.home_agent_title),
                             body = stringResource(R.string.home_agent_summary),
                             onClick = { context.startActivity(Intent(context, HomeAgentActivity::class.java)) }
