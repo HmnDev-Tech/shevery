@@ -1,8 +1,10 @@
 package com.rosan.dhizuku
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 
 class ForwardDhizukuActivity : Activity() {
@@ -18,7 +20,7 @@ class ForwardDhizukuActivity : Activity() {
                 intent.extras?.let { putExtras(it) }
             }
 
-            var callingPackage = this.callingPackage
+            var callingPackage: String? = null
             var uid = -1
             try {
                 val m = Activity::class.java.getMethod("getLaunchedFromUid")
@@ -34,38 +36,22 @@ class ForwardDhizukuActivity : Activity() {
                 } catch (_: Throwable) {
                 }
             }
-            if (callingPackage == null) {
-                try {
-                    val currentReferrer = this.referrer
-                    if (currentReferrer != null && "android-app" == currentReferrer.scheme) {
-                        callingPackage = currentReferrer.authority
-                    }
-                } catch (_: Throwable) {
-                }
-            }
-            if (uid == -1 && callingPackage != null) {
-                try {
-                    uid = packageManager.getPackageUid(callingPackage, 0)
-                } catch (_: Throwable) {
-                }
-            }
+            val clientPackage = callingPackage ?: this.callingPackage ?: return finish()
+            val packageUid = uid.takeIf { it >= 0 } ?: runCatching {
+                packageManager.getPackageUid(clientPackage, 0)
+            }.getOrNull() ?: return finish()
 
-            if (callingPackage != null) {
-                forward.putExtra("callingPackage", callingPackage)
-                forward.putExtra("packageName", callingPackage)
-                forward.putExtra("client_package_name", callingPackage)
-            }
-            if (uid != -1) {
-                forward.putExtra("uid", uid)
-                forward.putExtra("client_uid", uid)
-            }
-
+            forward.putExtra("packageName", clientPackage)
+            forward.putExtra("uid", packageUid)
             if (callingActivity != null) {
                 forward.addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
             } else {
                 forward.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            startActivity(forward)
+            val options = if (Build.VERSION.SDK_INT >= 34) {
+                ActivityOptions.makeBasic().setShareIdentityEnabled(true).toBundle()
+            } else null
+            startActivity(forward, options)
             overridePendingTransition(0, 0)
         } catch (t: Throwable) {
             t.printStackTrace()

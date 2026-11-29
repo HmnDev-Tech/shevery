@@ -4,12 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.sync.withLock
 import moe.shizuku.manager.ShizukuSettings
-import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.commandium.AiProviderRepository
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleSettings
 import org.json.JSONArray
 import org.json.JSONObject
-import rikka.shizuku.Shizuku
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -73,21 +72,7 @@ object BackupRestoreUtil {
             zipOutputStream.write(settingsJson.toString(2).toByteArray(Charsets.UTF_8))
             zipOutputStream.closeEntry()
 
-            // 2. Backup Allowed Apps
-            if (Shizuku.pingBinder()) {
-                val allowedAppsJson = JSONArray()
-                for (pi in AuthorizationManager.getPackages()) {
-                    val uid = pi.applicationInfo?.uid ?: continue
-                    if (!AuthorizationManager.isOneTime(uid) && AuthorizationManager.granted(pi.packageName, uid)) {
-                        allowedAppsJson.put(pi.packageName)
-                    }
-                }
-                zipOutputStream.putNextEntry(ZipEntry("allowed_apps.json"))
-                zipOutputStream.write(allowedAppsJson.toString(2).toByteArray(Charsets.UTF_8))
-                zipOutputStream.closeEntry()
-            }
-
-            // 3. Backup Modules
+            // 2. Backup modules
             val modulesRoot = AdbModuleManager.modulesRoot(context)
             if (modulesRoot.exists() && modulesRoot.isDirectory) {
                 modulesRoot.walkTopDown()
@@ -130,7 +115,6 @@ object BackupRestoreUtil {
         val extractedPaths = mutableSetOf<String>()
         var hasModules = false
         var settings: SharedPreferences.Editor? = null
-        var allowedApps: Set<String>? = null
 
         try {
             ZipFile(archive).use { zip ->
@@ -145,10 +129,7 @@ object BackupRestoreUtil {
                         cleanName == "settings.json" -> {
                             settings = prepareSettings(JSONObject(readEntryText(zip, entry)))
                         }
-                        cleanName == "allowed_apps.json" -> {
-                            val apps = JSONArray(readEntryText(zip, entry))
-                            allowedApps = (0 until apps.length()).map { apps.getString(it) }.toSet()
-                        }
+                        // App grants in older archives are intentionally ignored.
                         cleanName.startsWith("modules/") -> {
                             val relativePath = cleanName.removePrefix("modules/")
                             // Older backups could include leftover installation directories.
@@ -169,10 +150,7 @@ object BackupRestoreUtil {
                     }
                 }
             }
-            require(settings != null || allowedApps != null || hasModules) { "No Shevery backup data found." }
-            check(allowedApps == null || Shizuku.pingBinder()) {
-                "Start the Shevery service before restoring app permissions."
-            }
+            require(settings != null || hasModules) { "No Shevery settings or modules found." }
 
             if (hasModules) {
                 staging.listFiles().orEmpty().forEach { directory ->
@@ -203,7 +181,6 @@ object BackupRestoreUtil {
             }
 
             settings?.let { check(it.commit()) { "Unable to save restored settings." } }
-            allowedApps?.let { applyAllowedApps(it) }
         } finally {
             staging.deleteRecursively()
         }
@@ -216,7 +193,8 @@ object BackupRestoreUtil {
     }
 
     private fun isLocalOnlySetting(key: String): Boolean =
-        key == ShizukuSettings.AUTH_TOKEN || key == ModuleSettings.KEY_TRUSTED_MODULES
+        key == ShizukuSettings.AUTH_TOKEN || key == ModuleSettings.KEY_TRUSTED_MODULES ||
+            AiProviderRepository.isLocalOnlyPreference(key)
 
     private fun ensureInside(root: File, file: File) {
         val rootPath = root.canonicalFile.toPath()
@@ -225,8 +203,11 @@ object BackupRestoreUtil {
     }
 
     private fun prepareSettings(json: JSONObject): SharedPreferences.Editor {
-        val editor = ShizukuSettings.getPreferences().edit()
-        editor.clear()
+        val preferences = ShizukuSettings.getPreferences()
+        val editor = preferences.edit()
+        for (key in preferences.all.keys) {
+            if (!isLocalOnlySetting(key)) editor.remove(key)
+        }
         val keys = json.keys()
         while (keys.hasNext()) {
             val key = keys.next()
@@ -250,16 +231,5 @@ object BackupRestoreUtil {
             }
         }
         return editor
-    }
-
-    private fun applyAllowedApps(allowedSet: Set<String>) {
-        for (pi in AuthorizationManager.getPackages()) {
-            val uid = pi.applicationInfo?.uid ?: continue
-            if (allowedSet.contains(pi.packageName)) {
-                AuthorizationManager.grant(pi.packageName, uid)
-            } else {
-                AuthorizationManager.revoke(pi.packageName, uid)
-            }
-        }
     }
 }

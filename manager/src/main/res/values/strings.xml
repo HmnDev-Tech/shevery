@@ -643,6 +643,7 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="comput_gemini_model_title">AI Model</string>
     <string name="comput_gemini_explain">AI Explain</string>
     <string name="comput_api_key_label">API Key</string>
+    <string name="comput_ai_key_save_failed">Could not save the API key securely.</string>
     <string name="comput_show_api_key">Show API key</string>
     <string name="comput_hide_api_key">Hide API key</string>
     <string name="comput_gemini_model_performance">High performance coding &amp; agentic (Recommended)</string>

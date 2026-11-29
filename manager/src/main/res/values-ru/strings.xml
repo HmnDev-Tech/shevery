@@ -425,6 +425,7 @@
     <string name="comput_gemini_model_title"><![CDATA[Модель Gemini AI]]></string>
     <string name="comput_gemini_explain"><![CDATA[Объяснить через Gemini]]></string>
     <string name="comput_api_key_label"><![CDATA[Ключ API]]></string>
+    <string name="comput_ai_key_save_failed">Не удалось безопасно сохранить ключ API.</string>
     <string name="comput_show_api_key"><![CDATA[Показать ключ API]]></string>
     <string name="comput_hide_api_key"><![CDATA[Скрыть ключ API]]></string>
     <string name="comput_gemini_model_performance"><![CDATA[Высокопроизводительная модель для кода и агентов (рекомендуется)]]></string>

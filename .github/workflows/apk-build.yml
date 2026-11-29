@@ -80,6 +80,12 @@ jobs:
       - name: Build release APK
         run: ./gradlew :manager:assembleRelease
 
+      - name: Run security regression tests
+        run: >-
+          ./gradlew :manager:testDebugUnitTest
+          --tests moe.shizuku.manager.ShizukuManagerProviderRobolectricTest
+          --tests moe.shizuku.manager.BackupAndCredentialsRobolectricTest
+
       - name: Verify APK signature
         run: |
           APK=$(ls manager/build/outputs/apk/release/*.apk | head -n1)

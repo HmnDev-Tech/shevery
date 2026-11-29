@@ -47,6 +47,7 @@ import moe.shizuku.manager.utils.Logger.Companion.LOGGER
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuApiConstants.REQUEST_PERMISSION_REPLY_ALLOWED
 import rikka.shizuku.ShizukuApiConstants.REQUEST_PERMISSION_REPLY_IS_ONETIME
+import rikka.shizuku.server.ServerConstants
 import rikka.shizuku.server.ktx.workerHandler
 
 class RequestPermissionActivity : AppActivity() {
@@ -65,7 +66,12 @@ class RequestPermissionActivity : AppActivity() {
         }
     }
 
-    private var callerTrusted = false
+    private var serverRequest: Bundle? = null
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        serverRequest?.let { outState.putBundle(ServerConstants.EXTRA_PERMISSION_REQUEST_TOKEN, it) }
+    }
 
     private fun launchedFromUid(): Int {
         return runCatching {
@@ -115,13 +121,6 @@ class RequestPermissionActivity : AppActivity() {
         return signatures?.map { it.toCharsString() }?.toSet().orEmpty()
     }
 
-    private fun checkSelfPermission(): Boolean {
-        if (DeviceOwnerManager.isOwner(this)) {
-            return true
-        }
-        return callerTrusted
-    }
-
     private var binderListener: Shizuku.OnBinderReceivedListener? = null
     private val timeoutRunnable = Runnable {
         binderListener?.let {
@@ -146,62 +145,39 @@ class RequestPermissionActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val bundles = listOfNotNull(
-            intent.extras,
-            intent.getBundleExtra("bundle")
-        )
+        val tokenKey = ServerConstants.EXTRA_PERMISSION_REQUEST_TOKEN
+        val requestToken = intent.getStringExtra(tokenKey)
+        val registered = savedInstanceState?.getBundle(tokenKey) ?: PermissionRequests.consume(requestToken)
+        serverRequest = registered
 
-        val myUid = Process.myUid()
-        val launchedUid = launchedFromUid()
-        val launchedPackage = launchedFromPackage() ?: callingPackage
-        val callerUid = when {
-            launchedUid > 0 -> launchedUid
-            !launchedPackage.isNullOrEmpty() -> runCatching {
-                packageManager.getPackageUid(launchedPackage, 0)
-            }.getOrDefault(-1)
-            else -> -1
+        val callerPackage = launchedFromPackage() ?: callingPackage
+        val callerUid = launchedFromUid().takeIf { it >= 0 } ?: callerPackage?.let { pkg ->
+            runCatching { packageManager.getPackageUid(pkg, 0) }.getOrNull()
         }
-        val callerPackage = launchedPackage
-            ?: if (callerUid > 0) {
-                runCatching { packageManager.getPackagesForUid(callerUid)?.firstOrNull() }.getOrNull()
-            } else {
-                null
-            }
         val callerIsOwner = callerPackage?.let { pkg ->
             runCatching {
                 val dpm = getSystemService(android.app.admin.DevicePolicyManager::class.java)
                 dpm?.isDeviceOwnerApp(pkg) == true || dpm?.isProfileOwnerApp(pkg) == true
             }.getOrDefault(false)
         } ?: false
+        val callerIsForwarder = callerPackage != null && isTrustedForwarder(callerPackage)
         val callerIsDhizuku = callerPackage == "com.rosan.dhizuku" &&
-            (callerIsOwner || isTrustedForwarder(callerPackage.orEmpty()))
-        val callerIsForwarder = callerIsDhizuku || isTrustedForwarder(callerPackage ?: "")
-        // Only the Shizuku server, Dhizuku, system/root and our own process may supply
-        // client identity through the intent. Any other app is identified by the system.
-        val extrasTrusted = callerUid > 0 && (
-            callerUid == myUid ||
-                callerUid < Process.FIRST_APPLICATION_UID ||
-                callerIsForwarder ||
-                callerIsOwner
-            )
-        // When the launching UID is hidden (e.g. ROMs where getLaunchedFromUid() returns -1,
-        // such as Termux via rish), accept the Shizuku server's own request only if the claimed
-        // app UID really owns the claimed package and the request carries pid/requestCode.
-        val callerUnknown = callerUid <= 0
-        val serverRequest = callerUnknown &&
-            intent.getIntExtra("uid", -1) >= Process.FIRST_APPLICATION_UID &&
-            intent.getIntExtra("pid", -1) > 0 &&
-            intent.getIntExtra("requestCode", -1) != -1 &&
-            !intent.getStringExtra("packageName").isNullOrEmpty() &&
-            runCatching {
-                packageManager.getPackagesForUid(intent.getIntExtra("uid", -1))
-                    ?.contains(intent.getStringExtra("packageName")) == true
-            }.getOrDefault(false)
-        callerTrusted = extrasTrusted || serverRequest
+            (callerIsOwner || callerIsForwarder)
+        val trustedCaller = callerUid != null && (
+            callerUid == Process.myUid() || callerIsForwarder || callerIsDhizuku
+        )
+        if (registered == null && (requestToken != null || !trustedCaller)) {
+            LOGGER.w("Permission request has no authenticated sender")
+            finish()
+            return
+        }
 
-        var uid = intent.getIntExtra("uid", -1)
-        if (uid == -1) uid = intent.getIntExtra("client_uid", -1)
-        if (uid == -1) uid = intent.getIntExtra(Intent.EXTRA_UID, -1)
+        val request = registered ?: intent.extras ?: Bundle()
+        val bundles = listOfNotNull(request, if (registered == null) request.getBundle("bundle") else null)
+
+        var uid = request.getInt("uid", -1)
+        if (uid == -1) uid = request.getInt("client_uid", -1)
+        if (uid == -1) uid = request.getInt(Intent.EXTRA_UID, -1)
         if (uid == -1) {
             val candidateKeys = listOf(
                 DhizukuVariables.PARAM_CLIENT_UID,
@@ -226,11 +202,10 @@ class RequestPermissionActivity : AppActivity() {
             }
         }
 
-        var callingPkg = intent.getStringExtra("packageName")
-            ?: intent.getStringExtra("callingPackage")
-            ?: intent.getStringExtra("client_package_name")
-            ?: intent.getStringExtra("clientPackageName")
-            ?: callingPackage
+        var callingPkg = request.getString("packageName")
+            ?: request.getString("callingPackage")
+            ?: request.getString("client_package_name")
+            ?: request.getString("clientPackageName")
 
         if (callingPkg.isNullOrEmpty()) {
             val pkgKeys = listOf("packageName", "callingPackage", "client_package_name", "clientPackageName", "package_name")
@@ -246,28 +221,6 @@ class RequestPermissionActivity : AppActivity() {
             }
         }
 
-        if (uid == -1) {
-            uid = runCatching {
-                android.app.Activity::class.java.getMethod("getLaunchedFromUid").invoke(this) as? Int
-            }.getOrNull() ?: -1
-        }
-        if (callingPkg.isNullOrEmpty()) {
-            callingPkg = runCatching {
-                android.app.Activity::class.java.getMethod("getLaunchedFromPackage").invoke(this) as? String
-            }.getOrNull()
-        }
-
-        if (callingPkg.isNullOrEmpty()) {
-            callingPkg = runCatching {
-                val ref = referrer
-                if (ref != null && ref.scheme == "android-app") ref.authority else null
-            }.getOrNull()
-        }
-
-        if (uid == -1 && !callingPkg.isNullOrEmpty()) {
-            uid = runCatching { packageManager.getPackageUid(callingPkg, 0) }.getOrDefault(-1)
-        }
-
         var dhizukuListener: IDhizukuRequestPermissionListener? = null
         val listenerKeys = listOf(
             DhizukuVariables.PARAM_CLIENT_REQUEST_PERMISSION_BINDER,
@@ -276,7 +229,10 @@ class RequestPermissionActivity : AppActivity() {
             "binder",
             "listener"
         )
-        for (b in bundles) {
+        val callbackBundles = if (registered == null && (callerIsDhizuku || callerUid == Process.myUid())) {
+            bundles
+        } else emptyList()
+        for (b in callbackBundles) {
             for (key in listenerKeys) {
                 val binder = b.getBinder(key)
                 if (binder != null) {
@@ -289,38 +245,27 @@ class RequestPermissionActivity : AppActivity() {
             if (dhizukuListener != null) break
         }
 
-        // When the caller is trusted OR when getLaunchedFromUid() failed (callerUid == -1) but
-        // the intent carries a valid app uid (server-initiated rish request), we still need the
-        // pid/requestCode from the intent so dispatchPermissionConfirmationResult can reply.
-        val serverInitiated = callerUid <= 0 && uid > 0
-        val pid = if (extrasTrusted || serverInitiated) intent.getIntExtra("pid", -1) else -1
-        val requestCode = if (extrasTrusted || serverInitiated) intent.getIntExtra("requestCode", -1) else -1
-
-        if (!extrasTrusted) {
-            // Only replace uid/package with the system-identified caller when we have a real
-            // positive uid. If getLaunchedFromUid() failed (e.g. hidden-API reflection returned
-            // null/0 on this ROM), callerUid is -1 and we must NOT discard the uid the Shevery
-            // server placed in the intent — the server is the only entity that starts this
-            // activity (it is not exported to arbitrary apps) and it already supplied the
-            // correct client uid via the "uid" extra.
-            if (callerUid > 0) {
-                uid = callerUid
-                callingPkg = callerPackage
-            }
-            dhizukuListener = null
+        val pid = registered?.getInt("pid", -1) ?: -1
+        val requestCode = registered?.getInt("requestCode", -1) ?: -1
+        if (registered == null && (callingPkg.isNullOrEmpty() || runCatching {
+                packageManager.getPackageUid(requireNotNull(callingPkg), 0)
+            }.getOrDefault(-1) != uid)
+        ) {
+            LOGGER.w("Forwarded permission request has a mismatched client UID and package")
+            finish()
+            return
         }
-
-        if (uid == -1) {
-            LOGGER.w("RequestPermissionActivity: No valid UID passed in intent, finishing")
+        if (uid < 0) {
             finish()
             return
         }
 
-        var ai: ApplicationInfo? = null
+        @Suppress("DEPRECATION")
+        var ai = registered?.getParcelable<ApplicationInfo>("applicationInfo")
         if (ai == null && !callingPkg.isNullOrEmpty()) {
             ai = kotlin.runCatching {
-                packageManager.getApplicationInfo(callingPkg, 0)
-            }.getOrNull()
+                packageManager.getApplicationInfo(requireNotNull(callingPkg), 0)
+            }.getOrNull()?.takeIf { it.uid == uid }
         }
         if (ai == null) {
             val pkg = packageManager.getPackagesForUid(uid)?.firstOrNull()
@@ -339,8 +284,7 @@ class RequestPermissionActivity : AppActivity() {
             }
         }
 
-        val isDhizuku = dhizukuListener != null ||
-            (callerIsDhizuku && intent.action?.contains("dhizuku", ignoreCase = true) == true)
+        val isDhizuku = registered == null && (dhizukuListener != null || callerIsDhizuku)
         val isOwner = DeviceOwnerManager.isOwner(this)
 
         if (isDhizuku && DhizukuAuthManager.isGranted(this, uid)) {
@@ -414,12 +358,6 @@ class RequestPermissionActivity : AppActivity() {
         dhizukuListener: IDhizukuRequestPermissionListener?,
         isDhizuku: Boolean
     ) {
-        if (!isDhizuku && !checkSelfPermission()) {
-            setShizukuResult(uid, pid, requestCode, allowed = false, onetime = true)
-            finish()
-            return
-        }
-
         val isOwner = DeviceOwnerManager.isOwner(this)
 
         val pm = packageManager

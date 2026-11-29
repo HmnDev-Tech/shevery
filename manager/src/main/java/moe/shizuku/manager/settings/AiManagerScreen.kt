@@ -1,5 +1,6 @@
 package moe.shizuku.manager.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -318,10 +319,12 @@ fun AiManagerScreen(
             currentApiKey = "",
             onDismiss = { showAdd = false },
             onSave = { name, baseUrl, model, apiKey ->
-                val created = AiProviderRepository.add(name, baseUrl, model)
-                AiProviderRepository.setKey(created.id, apiKey)
-                showAdd = false
-                refresh()
+                if (AiProviderRepository.add(name, baseUrl, model, apiKey) == null) {
+                    Toast.makeText(context, R.string.comput_ai_key_save_failed, Toast.LENGTH_LONG).show()
+                } else {
+                    showAdd = false
+                    refresh()
+                }
             }
         )
     }
@@ -336,11 +339,14 @@ fun AiManagerScreen(
             currentApiKey = editingKey,
             onDismiss = { editing = null },
             onSave = { name, baseUrl, model, apiKey ->
-                AiProviderRepository.update(target.copy(name = name, baseUrl = baseUrl, model = model))
-                                AiProviderRepository.setKey(target.id, apiKey)
-                                if (apiKey != editingKey) AiProviderRepository.removeModelCache(target.id)
-                                editing = null
-                refresh()
+                if (apiKey != editingKey && !AiProviderRepository.setKey(target.id, apiKey)) {
+                    Toast.makeText(context, R.string.comput_ai_key_save_failed, Toast.LENGTH_LONG).show()
+                } else {
+                    AiProviderRepository.update(target.copy(name = name, baseUrl = baseUrl, model = model))
+                    if (apiKey != editingKey) AiProviderRepository.removeModelCache(target.id)
+                    editing = null
+                    refresh()
+                }
             }
         )
     }

@@ -48,6 +48,13 @@ object AiProviderRepository {
 
     private fun prefs() = ShizukuSettings.getPreferences()
 
+    // Provider addresses and IDs must stay with the credentials they route.
+    internal fun isLocalOnlyPreference(key: String): Boolean =
+        key == KEY_PROVIDERS || key == KEY_ACTIVE_ID ||
+            key == LEGACY_API_KEY || key == LEGACY_NAME || key == LEGACY_BASE_URL ||
+            key == LEGACY_MODEL || key.startsWith(KEY_API_KEY_PREFIX) ||
+            key.startsWith(KEY_MODELS_PREFIX)
+
     // -- provider list ---------------------------------------------------
 
     fun getProviders(): List<AiProvider> {
@@ -99,7 +106,7 @@ object AiProviderRepository {
         prefs().edit().putString(KEY_ACTIVE_ID, id).apply()
     }
 
-    fun add(name: String, baseUrl: String, model: String): AiProvider {
+    fun add(name: String, baseUrl: String, model: String, apiKey: String): AiProvider? {
         val provider = AiProvider(
             id = UUID.randomUUID().toString(),
             name = name,
@@ -107,6 +114,7 @@ object AiProviderRepository {
             model = model,
         )
         val updated = getProviders() + provider
+        if (!setKey(provider.id, apiKey)) return null
         saveProviders(updated)
         if (updated.size == 1) setActive(provider.id)
         return provider
@@ -221,36 +229,39 @@ object AiProviderRepository {
 
     // -- per-provider keys (Keystore-encrypted, same scheme as before) ---
 
+    @Synchronized
     fun getKey(id: String): String {
         if (id == ChatGptSession.PROVIDER_ID) {
             return if (ChatGptSession.account() != null) ChatGptSession.PROVIDER_ID else ""
         }
-        val raw = prefs().getString(KEY_API_KEY_PREFIX + id, "") ?: ""
-        if (raw.isEmpty()) return ""
-        if (!raw.contains(":")) {
-            // Plain text from a fresh save that failed to encrypt; re-encrypt now.
-            try {
-                val encrypted = encrypt(raw)
-                prefs().edit().putString(KEY_API_KEY_PREFIX + id, encrypted).apply()
-                return raw
-            } catch (e: Throwable) {
-                return raw
-            }
-        }
-        return try {
-            decrypt(raw)
-        } catch (e: Throwable) {
-            ""
-        }
+        return readStoredKey(KEY_API_KEY_PREFIX + id)
     }
 
-    fun setKey(id: String, value: String) {
-        val encrypted = try {
-            encrypt(value)
-        } catch (e: Throwable) {
-            value
-        }
-        prefs().edit().putString(KEY_API_KEY_PREFIX + id, encrypted).apply()
+    private fun isEncryptedKey(raw: String): Boolean = runCatching {
+        val parts = raw.split(':', limit = 3)
+        parts.size == 2 && Base64.decode(parts[0], Base64.NO_WRAP).size == 12 &&
+            Base64.decode(parts[1], Base64.NO_WRAP).size >= 16
+    }.getOrDefault(false)
+
+    private fun readStoredKey(preference: String): String {
+        val raw = prefs().getString(preference, "").orEmpty()
+        if (raw.isEmpty()) return ""
+        if (isEncryptedKey(raw)) return runCatching { decrypt(raw) }.getOrDefault("")
+
+        // Old versions could write plaintext when the Keystore was unavailable.
+        val encrypted = runCatching { encrypt(raw) }.getOrNull()
+        val editor = prefs().edit()
+        if (encrypted == null) editor.remove(preference) else editor.putString(preference, encrypted)
+        return if (editor.commit() && encrypted != null) raw else ""
+    }
+
+    @Synchronized
+    fun setKey(id: String, value: String): Boolean {
+        val preference = KEY_API_KEY_PREFIX + id
+        val editor = prefs().edit()
+        if (value.isEmpty()) return editor.remove(preference).commit()
+        val encrypted = runCatching { encrypt(value) }.getOrNull() ?: return false
+        return editor.putString(preference, encrypted).commit()
     }
 
     fun getActiveKey(): String {
@@ -265,9 +276,13 @@ object AiProviderRepository {
 
     // -- legacy migration --------------------------------------------------
 
+    @Synchronized
     private fun migrateFromLegacyIfNeeded() {
         val prefs = prefs()
-        if (prefs.contains(KEY_PROVIDERS)) return
+        if (prefs.contains(KEY_PROVIDERS)) {
+            if (prefs.contains(LEGACY_API_KEY)) prefs.edit().remove(LEGACY_API_KEY).apply()
+            return
+        }
         val name = prefs.getString(LEGACY_NAME, "") ?: ""
         val baseUrl = prefs.getString(LEGACY_BASE_URL, LEGACY_DEFAULT_BASE_URL)
             ?: LEGACY_DEFAULT_BASE_URL
@@ -279,15 +294,19 @@ object AiProviderRepository {
             baseUrl = baseUrl,
             model = "",
         )
-        saveProviders(listOf(provider))
-        prefs.edit().putString(KEY_ACTIVE_ID, provider.id).apply()
-        // The old settings pref must not resurrect through ModuleSettings.
-        prefs.edit().remove(LEGACY_MODEL).apply()
-        // Carry the existing encrypted key onto the new entry untouched.
-        val legacyKey = prefs.getString(LEGACY_API_KEY, "") ?: ""
-        if (legacyKey.isNotEmpty()) {
-            prefs.edit().putString(KEY_API_KEY_PREFIX + provider.id, legacyKey).apply()
+        val legacyKey = prefs.getString(LEGACY_API_KEY, "").orEmpty()
+        val encryptedKey = when {
+            legacyKey.isEmpty() -> null
+            isEncryptedKey(legacyKey) -> legacyKey
+            else -> runCatching { encrypt(legacyKey) }.getOrNull()
         }
+        prefs.edit().apply {
+            putString(KEY_PROVIDERS, json.encodeToString(listOf(provider)))
+            putString(KEY_ACTIVE_ID, provider.id)
+            remove(LEGACY_MODEL)
+            if (encryptedKey != null) putString(KEY_API_KEY_PREFIX + provider.id, encryptedKey)
+            remove(LEGACY_API_KEY)
+        }.commit()
     }
 
     // -- keystore helpers (moved verbatim from ModuleSettings) -------------

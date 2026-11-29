@@ -19,6 +19,9 @@ object ServerConstants {
     const val LEGACY_SHIZUKU_PERMISSION = SheveryApiConstants.LEGACY_SHIZUKU_PERMISSION
     const val LEGACY_PERMISSION_MANAGER = SheveryApiConstants.LEGACY_SHIZUKU_MANAGER_PERMISSION
 
+    const val METHOD_REGISTER_PERMISSION_REQUEST = "registerPermissionRequest"
+    const val EXTRA_PERMISSION_REQUEST_TOKEN = "shevery.permissionRequestToken"
+
     const val REQUEST_PERMISSION_ACTION = "$MANAGER_APPLICATION_ID.intent.action.REQUEST_PERMISSION"
 
     const val SHEVERY_PROVIDER_SUFFIX = SheveryApiConstants.PROVIDER_SUFFIX

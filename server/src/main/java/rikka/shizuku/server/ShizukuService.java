@@ -414,13 +414,6 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
     @Override
     public void showPermissionConfirmation(int requestCode, @NonNull ClientRecord clientRecord, int callingUid, int callingPid, int userId) {
-        ApplicationInfo ai = Android17Compat.getApplicationInfo(clientRecord.packageName, 0, userId);
-        if (ai == null) {
-            ai = new ApplicationInfo();
-            ai.packageName = clientRecord.packageName;
-            ai.uid = callingUid;
-        }
-
         PackageInfo pi = Android17Compat.getPackageInfo(MANAGER_APPLICATION_ID, 0, userId);
         UserInfo userInfo = UserManagerApis.getUserInfo(userId);
         boolean isWorkProfileUser = BuildUtils.atLeast30() ?
@@ -430,15 +423,52 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             LOGGER.w("Manager package info not found for user %d via reflection, proceeding with start activity anyway", userId);
         }
 
+        int managerUserId = isWorkProfileUser ? 0 : userId;
+        Bundle request = new Bundle();
+        request.putInt("uid", callingUid);
+        request.putInt("pid", callingPid);
+        request.putInt("requestCode", requestCode);
+        request.putString("packageName", clientRecord.packageName);
+        ApplicationInfo clientInfo = Android17Compat.getApplicationInfo(clientRecord.packageName, 0, userId);
+        if (clientInfo != null && clientInfo.uid == callingUid) {
+            request.putParcelable("applicationInfo", clientInfo);
+        }
+        String token = registerPermissionRequest(managerUserId, request);
+        if (token == null) {
+            LOGGER.w("Unable to register permission confirmation in user %d", managerUserId);
+            clientRecord.dispatchRequestPermissionResult(requestCode, false, 0);
+            return;
+        }
+
         Intent intent = new Intent(ServerConstants.REQUEST_PERMISSION_ACTION)
                 .setComponent(new ComponentName(MANAGER_APPLICATION_ID, "moe.shizuku.manager.authorization.RequestPermissionActivity"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
-                .putExtra("uid", callingUid)
-                .putExtra("pid", callingPid)
-                .putExtra("requestCode", requestCode)
-                .putExtra("packageName", clientRecord.packageName)
-                .putExtra("applicationInfo", ai);
-        ActivityManagerApis.startActivityNoThrow(intent, null, isWorkProfileUser ? 0 : userId);
+                .putExtra(ServerConstants.EXTRA_PERMISSION_REQUEST_TOKEN, token);
+        ActivityManagerApis.startActivityNoThrow(intent, null, managerUserId);
+    }
+
+    private String registerPermissionRequest(int userId, Bundle request) {
+        String authority = MANAGER_APPLICATION_ID + ServerConstants.SHEVERY_PROVIDER_SUFFIX;
+        IContentProvider provider = null;
+        Binder token = new Binder();
+        try {
+            provider = ActivityManagerApis.getContentProviderExternal(authority, userId, token, authority);
+            if (provider == null) return null;
+            Bundle response = IContentProviderUtils.callCompat(provider, null, authority,
+                    ServerConstants.METHOD_REGISTER_PERMISSION_REQUEST, null, request);
+            return response == null ? null : response.getString(ServerConstants.EXTRA_PERMISSION_REQUEST_TOKEN);
+        } catch (Throwable e) {
+            LOGGER.w(e, "registerPermissionRequest");
+            return null;
+        } finally {
+            if (provider != null) {
+                try {
+                    ActivityManagerApis.removeContentProviderExternal(authority, token);
+                } catch (Throwable e) {
+                    LOGGER.w(e, "remove permission request provider");
+                }
+            }
+        }
     }
 
     @Override
