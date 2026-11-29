@@ -1350,7 +1350,6 @@ private fun HomeScreen(
             }
         }
     }
-    var showAgent by remember { mutableStateOf(false) }
     var showSmartLogsDialog by remember { mutableStateOf(false) }
 
     // Experimental (Extras > Experimental): uptime itself is recorded by the
@@ -1536,7 +1535,7 @@ private fun HomeScreen(
                             icon = R.drawable.ic_learn_more_24,
                             title = stringResource(R.string.home_agent_title),
                             body = stringResource(R.string.home_agent_summary),
-                            onClick = { showAgent = true }
+                            onClick = { context.startActivity(Intent(context, HomeAgentActivity::class.java)) }
                         )
                     }
 
@@ -1629,10 +1628,6 @@ private fun HomeScreen(
                         onOpenAutomationSettings()
                     }
                 )
-            }
-
-            if (showAgent) {
-                HomeAgentDialog(serviceRunning = running, onDismiss = { showAgent = false })
             }
 
             if (showSmartLogsDialog) {

@@ -124,6 +124,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".home.HomeAgentActivity"
+            android:exported="false"
+            android:label="@string/home_agent_title" />
+        <activity
             android:name=".management.ApplicationManagementActivity"
             android:label="@string/home_app_management_title" />
         <activity
