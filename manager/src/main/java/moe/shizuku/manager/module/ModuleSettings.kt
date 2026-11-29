@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.commandium.AiProviderRepository
-import moe.shizuku.manager.comput.agent.AgentSafetyMode
 
 object ModuleSettings {
 
@@ -437,12 +436,12 @@ object ModuleSettings {
         ShizukuSettings.getPreferences().edit().putString(KEY_COMPUT_MACROS, value).apply()
     }
 
-    // Comput Agent: agentic loop over shell + module services on the AI provider.
-    private const val KEY_AGENT_SAFETY_MODE = "comput_agent_safety_mode"
+    // Comput Agent: autonomous loop over privileged ADB shell, apps and modules.
     private const val KEY_AGENT_MAX_STEPS = "comput_agent_max_steps"
-    private const val KEY_AGENT_ASK_SHELL = "comput_agent_ask_shell"
-    private const val KEY_AGENT_ASK_MODULE = "comput_agent_ask_module"
     private const val KEY_AGENT_CHATS = "comput_agent_chats"
+
+    /** Step budget value that means "keep going until the goal is done". */
+    const val AGENT_STEPS_UNLIMITED = 0
 
     /** JSON-encoded chat history of the Comput agent, see AgentChats. */
     fun getAgentChats(): String {
@@ -453,43 +452,23 @@ object ModuleSettings {
         ShizukuSettings.getPreferences().edit().putString(KEY_AGENT_CHATS, value).apply()
     }
 
-    fun getAgentSafetyMode(): AgentSafetyMode {
-        return AgentSafetyMode.fromValue(
-            ShizukuSettings.getPreferences().getString(KEY_AGENT_SAFETY_MODE, AgentSafetyMode.SECURE.value)
-        )
-    }
-
-    fun setAgentSafetyMode(mode: AgentSafetyMode) {
-        ShizukuSettings.getPreferences().edit().putString(KEY_AGENT_SAFETY_MODE, mode.value).apply()
-    }
-
+    /**
+     * Maximum actions per run, chosen by the user. [AGENT_STEPS_UNLIMITED] means
+     * the loop keeps going until the model returns a final answer or the user stops it.
+     */
     fun getAgentMaxSteps(): Int {
         return ShizukuSettings.getPreferences()
-            .getInt(KEY_AGENT_MAX_STEPS, 5)
-            .coerceIn(1, moe.shizuku.manager.comput.agent.ComputAgent.MAX_STEPS_HARD)
+            .getInt(KEY_AGENT_MAX_STEPS, AGENT_STEPS_UNLIMITED)
+            .coerceAtLeast(AGENT_STEPS_UNLIMITED)
     }
 
     fun setAgentMaxSteps(value: Int) {
         ShizukuSettings.getPreferences().edit()
-            .putInt(KEY_AGENT_MAX_STEPS, value.coerceIn(1, moe.shizuku.manager.comput.agent.ComputAgent.MAX_STEPS_HARD))
+            .putInt(KEY_AGENT_MAX_STEPS, value.coerceAtLeast(AGENT_STEPS_UNLIMITED))
             .apply()
     }
 
-    fun isAgentAskShell(): Boolean {
-        return ShizukuSettings.getPreferences().getBoolean(KEY_AGENT_ASK_SHELL, true)
-    }
 
-    fun setAgentAskShell(value: Boolean) {
-        ShizukuSettings.getPreferences().edit().putBoolean(KEY_AGENT_ASK_SHELL, value).apply()
-    }
-
-    fun isAgentAskModuleService(): Boolean {
-        return ShizukuSettings.getPreferences().getBoolean(KEY_AGENT_ASK_MODULE, true)
-    }
-
-    fun setAgentAskModuleService(value: Boolean) {
-        ShizukuSettings.getPreferences().edit().putBoolean(KEY_AGENT_ASK_MODULE, value).apply()
-    }
 
     enum class UpdateFrequency(val value: String) {
         MANUAL("manual"),

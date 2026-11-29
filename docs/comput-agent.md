@@ -1,81 +1,17 @@
-# Comput AI Agent Guide
+# Shevery Agent
 
-The **Comput AI Agent** (`ComputAgent` / `ComputAgentSheet`) is an interactive, step-by-step assistant integrated into the **Comput** console. Unlike one-shot command generation in **Commandium**, the Agent plans a multi-step sequence of privileged shell commands and ADB module service executions, runs them with configurable approval gates, and summarizes the results in your language.
+Open Agent from Home or Comput. Select an API provider and model in AI settings, including a signed-in ChatGPT account, then enter a goal and start. Starting sends the goal and device context to the selected provider. Later requests include recent action results. The maximum number of proposed steps applies to each task, including declined steps. You can choose no fixed limit.
 
-Wiki mirror: https://github.com/HmnDev-Tech/shevery/wiki/Comput-Agent
+Agent asks the model for one action at a time. Review the actual device shell command or the selected module script before allowing it. The ADB syntax `adb shell …`, `adb install …` and `adb uninstall …` is translated to its on-device equivalent before review. The module runner enforces module permissions and checks that the script still matches the approved text. The model receives refusals and errors as observations and can adjust the next step.
 
----
+An Android foreground service owns the task. The Agent screen and notification provide Stop. The notification can approve a short shell command or open the full review for a longer command or script. Background controls require Agent notifications to be enabled. A restored pending action still requires approval. If Android ended the app while a command was running, the Agent records an unknown outcome and does not automatically replay that action.
 
-## How It Works
+## Device verification
 
-1. **Goal Input**: Open the **Comput** tab, tap the **Agent** button (robot icon), and describe your goal in natural language (for example: *"Check which apps wake up the device the most and list disabled system packages"*).
-2. **Planning Phase (`PLANNING`)**:
-   - The agent queries your active AI provider (configured in **Settings → AI → AI provider**).
-   - Installed ADB modules that include a `service.sh` script are passed as context (`AgentModuleInfo`), allowing the agent to trigger module services when relevant.
-   - The AI returns a structured JSON plan (`{"steps": [...]}`) containing up to **10 steps** (`MAX_STEPS_HARD = 10`).
-3. **Execution Phase (`EXECUTING`)**:
-   - Each step has a `kind` (`SHELL` or `MODULE_SERVICE`), a `target` (the shell command or module ID), and a localized one-sentence `comment` explaining what the step does.
-   - Depending on your **Safety Mode**, Shevery either executes the step immediately or pauses to show an interactive approval card.
-   - Live `stdout` / `stderr` output and step status (`PENDING`, `RUNNING`, `DONE`, `FAILED`, `DENIED`, `SKIPPED`) are displayed in real time.
-4. **Summary Phase (`DONE`)**:
-   - Once all steps finish (or if you stop the run early), the agent sends the execution transcript back to the active model to generate a concise verdict and key findings in your current device locale.
-
----
-
-## Step Types
-
-| Step Kind | JSON `type` | Target | Execution Path |
-|---|---|---|---|
-| **Shell Command** | `shell` | Raw Android `toybox` shell command (`pm`, `am`, `dumpsys`, `settings`, `cmd`, `service`, `getprop`, `wm`, `soc`, etc.) | Executed via `IShizukuService.newProcess(["sh", "-c", cmd])` |
-| **Module Service** | `module_service` | Installed ADB module `id` (must have `service.sh`) | Executed via `AdbModuleManager` service runner |
-
-> **On-device constraints**: The system prompt strictly forbids desktop Linux tools (`apt`, `dpkg`, `systemctl`, `journalctl`, `ifconfig`, `iptables`) that do not exist on Android's `toybox` environment, and restricts `module_service` steps to installed modules that actually provide a `service.sh` script.
-
----
-
-## Safety Modes & Approval Controls
-
-Configure the agent's behavior under **Settings → AI → Comput agent**:
-
-| Safety Mode | Behavior |
-|---|---|
-| **Secure** (`secure`, default) | Prompts for confirmation before **every** step (both shell commands and module services). |
-| **Turbo** (`turbo`) | Executes the entire plan automatically without pausing for confirmation. |
-| **Custom** (`custom`) | Lets you choose the maximum number of steps and toggle confirmation per step type. |
-
-### Custom Mode Options
-
-When **Safety mode** is set to **Custom**, three additional settings appear in **Settings → AI**:
-
-- **Max steps**: `3`, `5` (default), or `10` steps per plan.
-- **Ask before shell commands**: Require approval before running `SHELL` steps.
-- **Ask before module services**: Require approval before running `MODULE_SERVICE` steps.
-
-### Per-Step Approval Actions
-
-When a step requires approval, the Agent sheet displays an approval card with four choices:
-
-- **Allow**: Run this step once.
-- **Edit & Allow**: Edit the shell command or module ID inline before executing the step (`overrideTarget`).
-- **Deny**: Skip this step (`DENIED`) and move to the next step in the plan.
-- **Allow always**: Run this step and all remaining steps in the current plan without asking again.
-
----
-
-## Chat History
-
-The Agent sheet keeps a history of its chats so a task can be continued later:
-
-- The **history** button in the sheet header opens the list of saved chats (title, time, message count), with **New chat** to start over and a delete button per chat.
-- Opening a chat restores its transcript (your goals and the agent's answers) above the input; the next goal is sent with the previous turns as context, so the agent sees what was already discussed.
-- Chats are stored on device as one JSON string in the same `SharedPreferences` file as the Comput macros (`ModuleSettings.getAgentChats` / `setAgentChats`, key `comput_agent_chats`, handled by `AgentChats`). Up to 30 chats and 200 messages per chat are kept; the oldest are dropped.
-- A finished turn is committed to the chat when the next run starts, when you switch chats, or when the sheet is closed.
-
----
-
-## Source Files
-
-- `manager/src/main/java/moe/shizuku/manager/comput/agent/ComputAgent.kt`
-- `manager/src/main/java/moe/shizuku/manager/comput/agent/AgentChats.kt`
-- `manager/src/main/java/moe/shizuku/manager/logs/ComputAgentSheet.kt`
-- `manager/src/main/java/moe/shizuku/manager/logs/ComputScreen.kt`
+1. Start Shevery, choose an AI provider, and launch a small task that needs two commands. Confirm the first, check its exit code and output, then confirm the second.
+2. Decline a proposed action on screen and in a notification. Confirm that it is not executed and the model can continue.
+3. Background the app, approve a short command in the expanded notification, and reopen Agent. Check that the same task and output are visible.
+4. Approve a failing command, then repeat with the Shevery service stopped between review and approval. Verify that both failures appear as observations.
+5. Stop during approval and during a long-running command or module. Verify that there are no further actions.
+6. Recreate the activity and restart the manager process while an action awaits approval. Check that the same command still requires confirmation. Repeat during execution and check that the command is not replayed.
+7. With a finite limit selected, verify the result includes the last step outcome. Repeat without a fixed limit and confirm that every proposed action still requires approval.

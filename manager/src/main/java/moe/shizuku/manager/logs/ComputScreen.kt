@@ -140,8 +140,7 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.guide.GuideTopic
 import moe.shizuku.manager.guide.ShakeGuideHost
-import moe.shizuku.manager.comput.agent.AgentModuleInfo
-import moe.shizuku.manager.module.AdbModuleManager
+
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.ui.compose.LocalFloatingNavBarVisible
 import moe.shizuku.manager.ui.compose.ShizukuScaffold
@@ -1121,7 +1120,7 @@ fun ComputScreen(
         )
     }
 
-    // AI agent: plans + runs shell commands and module services with approvals.
+    // AI agent: autonomous loop over privileged ADB shell, connected apps and modules.
     if (showAgentSheet) {
         ComputAgentSheet(
             onDismiss = { showAgentSheet = false },
@@ -1132,31 +1131,6 @@ fun ComputScreen(
             onCopy = { text ->
                 copyToClipboard("Agent", text,
                     context.getString(R.string.comput_copied_to_clipboard))
-            },
-            modulesProvider = {
-                AdbModuleManager.listModules(context).map { module ->
-                    AgentModuleInfo(
-                        id = module.id,
-                        name = module.name,
-                        description = module.description.orEmpty(),
-                        hasService = module.hasService
-                    )
-                }
-            },
-            onRunShell = { cmd -> executeCommandInternal(cmd) },
-            onRunModuleService = { moduleId ->
-                try {
-                    val module = AdbModuleManager.listModules(context)
-                        .firstOrNull { it.id == moduleId }
-                    if (module == null) {
-                        Pair("[E] Module not found: $moduleId", true)
-                    } else {
-                        val result = AdbModuleManager.runService(module)
-                        Pair(result.combinedOutput, result.exitCode != 0)
-                    }
-                } catch (e: Exception) {
-                    Pair("[E] Module service failed: ${e.message}", true)
-                }
             },
         )
     }

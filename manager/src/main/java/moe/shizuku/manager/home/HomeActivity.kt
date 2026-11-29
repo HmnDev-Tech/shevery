@@ -230,6 +230,7 @@ abstract class HomeActivity : AppActivity() {
     }
 
     private var onNavigateAutomationSettings: (() -> Unit)? = null
+    private var onNavigateAiSettings: (() -> Unit)? = null
 
     private val incomingZipPath = mutableStateOf<String?>(null)
 
@@ -246,6 +247,9 @@ abstract class HomeActivity : AppActivity() {
             PluginContract.TARGET_SECTION_AUTOMATION
         ) {
             onNavigateAutomationSettings?.invoke()
+        }
+        if (intent.getBooleanExtra(HomeAgentActivity.EXTRA_OPEN_AI_SETTINGS, false)) {
+            onNavigateAiSettings?.invoke()
         }
     }
 
@@ -388,7 +392,12 @@ abstract class HomeActivity : AppActivity() {
                 intent?.getStringExtra(PluginContract.EXTRA_TARGET_SECTION) ==
                     PluginContract.TARGET_SECTION_AUTOMATION
             }
-            var selectedTab by rememberSaveable { mutableIntStateOf(if (isTargetAutomation) 3 else 0) }
+            val openAiSettings = remember(intent) {
+                intent?.getBooleanExtra(HomeAgentActivity.EXTRA_OPEN_AI_SETTINGS, false) == true
+            }
+            var selectedTab by rememberSaveable {
+                mutableIntStateOf(if (isTargetAutomation || openAiSettings) 3 else 0)
+            }
             val agentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 if (result.resultCode == RESULT_OK) {
                     when (result.data?.getStringExtra(HomeAgentActivity.EXTRA_DESTINATION)) {
@@ -399,7 +408,13 @@ abstract class HomeActivity : AppActivity() {
                 }
             }
             var settingsTargetSection by remember {
-                mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
+                mutableStateOf(
+                    when {
+                        isTargetAutomation -> SettingsSection.AUTOMATION
+                        openAiSettings -> SettingsSection.AI
+                        else -> null
+                    }
+                )
             }
             var settingsTargetNav by remember {
                 mutableStateOf<moe.shizuku.manager.settings.SettingsNav?>(null)
@@ -410,8 +425,13 @@ abstract class HomeActivity : AppActivity() {
                     settingsTargetSection = SettingsSection.AUTOMATION
                     selectedTab = 3
                 }
+                onNavigateAiSettings = {
+                    settingsTargetSection = SettingsSection.AI
+                    selectedTab = 3
+                }
                 onDispose {
                     onNavigateAutomationSettings = null
+                    onNavigateAiSettings = null
                 }
             }
 

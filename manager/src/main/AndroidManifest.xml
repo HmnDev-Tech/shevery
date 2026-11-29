@@ -276,6 +276,15 @@
         </activity>
 
         <service
+            android:name=".comput.agent.AgentTaskService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Runs user-started Shevery tasks, with per-action approval and stop controls." />
+        </service>
+
+        <service
             android:name=".adb.AdbPairingService"
             android:enabled="true"
             android:exported="false"
