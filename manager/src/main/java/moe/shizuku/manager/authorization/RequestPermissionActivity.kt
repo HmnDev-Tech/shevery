@@ -36,6 +36,7 @@ import moe.shizuku.manager.guide.GuideTopic
 import moe.shizuku.manager.guide.ShakeGuideHost
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.app.AppActivity
+import moe.shizuku.manager.compat.StubManager
 import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.dhizuku.DhizukuAuthManager
 import moe.shizuku.manager.security.AuthManager
@@ -104,7 +105,8 @@ class RequestPermissionActivity : AppActivity() {
             }
             val theirs = packageManager.getPackageInfo(packageName, flags)
             val ours = packageManager.getPackageInfo(this.packageName, flags)
-            signatureSet(theirs, api28).isNotEmpty() &&
+            StubManager.supportsVerifiedPermissionRequests(theirs) &&
+                signatureSet(theirs, api28).isNotEmpty() &&
                 signatureSet(theirs, api28) == signatureSet(ours, api28)
         } catch (_: Throwable) {
             false

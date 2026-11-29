@@ -5,8 +5,8 @@ plugins {
 android {
     namespace 'shevery.compat.stub'
     defaultConfig {
-        versionCode 2000000000
-        versionName "14.6.5"
+        versionCode 2000000001
+        versionName "14.6.6"
     }
     flavorDimensions = ['stubType']
     productFlavors {

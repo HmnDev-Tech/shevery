@@ -54,6 +54,12 @@ fun CompatStubsScreen(
 
     var shizukuInstalled by remember { mutableStateOf(StubManager.isInstalled(context, StubManager.StubType.SHIZUKU)) }
     var dhizukuInstalled by remember { mutableStateOf(StubManager.isInstalled(context, StubManager.StubType.DHIZUKU)) }
+    var shizukuNeedsUpdate by remember {
+        mutableStateOf(StubManager.needsPermissionForwarderUpdate(context, StubManager.StubType.SHIZUKU))
+    }
+    var dhizukuNeedsUpdate by remember {
+        mutableStateOf(StubManager.needsPermissionForwarderUpdate(context, StubManager.StubType.DHIZUKU))
+    }
     var shizukuVersion by remember { mutableStateOf(StubManager.getInstalledVersion(context, StubManager.StubType.SHIZUKU)) }
     var dhizukuVersion by remember { mutableStateOf(StubManager.getInstalledVersion(context, StubManager.StubType.DHIZUKU)) }
 
@@ -62,34 +68,36 @@ fun CompatStubsScreen(
     fun refreshState() {
         shizukuInstalled = StubManager.isInstalled(context, StubManager.StubType.SHIZUKU)
         dhizukuInstalled = StubManager.isInstalled(context, StubManager.StubType.DHIZUKU)
+        shizukuNeedsUpdate = StubManager.needsPermissionForwarderUpdate(context, StubManager.StubType.SHIZUKU)
+        dhizukuNeedsUpdate = StubManager.needsPermissionForwarderUpdate(context, StubManager.StubType.DHIZUKU)
         shizukuVersion = StubManager.getInstalledVersion(context, StubManager.StubType.SHIZUKU)
         dhizukuVersion = StubManager.getInstalledVersion(context, StubManager.StubType.DHIZUKU)
     }
 
-    fun handleStubAction(type: StubManager.StubType, isCurrentlyInstalled: Boolean) {
+    fun handleStubAction(type: StubManager.StubType, uninstall: Boolean) {
         val performAction = {
             scope.launch {
                 busyStub = type
-                val result = if (isCurrentlyInstalled) {
+                val result = if (uninstall) {
                     StubManager.uninstall(context, type)
                 } else {
                     StubManager.install(context, type)
                 }
                 if (result.ok) {
-                    val messageRes = if (isCurrentlyInstalled) {
+                    val messageRes = if (uninstall) {
                         R.string.stub_uninstalled_success
                     } else {
                         R.string.stub_installed_success
                     }
                     val stubTitle = context.getString(type.titleRes)
-                    val text = if (isCurrentlyInstalled) {
+                    val text = if (uninstall) {
                         context.getString(messageRes, stubTitle)
                     } else {
                         context.getString(messageRes, stubTitle, result.channel)
                     }
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                 } else {
-                    val action = if (isCurrentlyInstalled) "uninstall" else "install"
+                    val action = if (uninstall) "uninstall" else "install"
                     Toast.makeText(
                         context,
                         context.getString(
@@ -170,8 +178,9 @@ fun CompatStubsScreen(
                     summary = stringResource(R.string.stub_shizuku_summary),
                     isInstalled = shizukuInstalled,
                     version = shizukuVersion,
+                    updateAvailable = shizukuNeedsUpdate,
                     isBusy = busyStub == StubManager.StubType.SHIZUKU,
-                    onActionClick = { handleStubAction(StubManager.StubType.SHIZUKU, shizukuInstalled) }
+                    onActionClick = { handleStubAction(StubManager.StubType.SHIZUKU, shizukuInstalled && !shizukuNeedsUpdate) }
                 )
             }
 
@@ -182,8 +191,9 @@ fun CompatStubsScreen(
                     summary = stringResource(R.string.stub_dhizuku_summary),
                     isInstalled = dhizukuInstalled,
                     version = dhizukuVersion,
+                    updateAvailable = dhizukuNeedsUpdate,
                     isBusy = busyStub == StubManager.StubType.DHIZUKU,
-                    onActionClick = { handleStubAction(StubManager.StubType.DHIZUKU, dhizukuInstalled) }
+                    onActionClick = { handleStubAction(StubManager.StubType.DHIZUKU, dhizukuInstalled && !dhizukuNeedsUpdate) }
                 )
             }
         }
@@ -197,6 +207,7 @@ private fun StubItemCard(
     summary: String,
     isInstalled: Boolean,
     version: String?,
+    updateAvailable: Boolean,
     isBusy: Boolean,
     onActionClick: () -> Unit
 ) {
@@ -276,7 +287,7 @@ private fun StubItemCard(
                         modifier = Modifier.size(28.dp),
                         strokeWidth = 3.dp
                     )
-                } else if (isInstalled) {
+                } else if (isInstalled && !updateAvailable) {
                     Button(
                         onClick = onActionClick,
                         colors = ButtonDefaults.buttonColors(
@@ -296,7 +307,9 @@ private fun StubItemCard(
                         ),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text(stringResource(R.string.stub_action_install))
+                        Text(stringResource(
+                            if (updateAvailable) R.string.stub_action_update else R.string.stub_action_install
+                        ))
                     }
                 }
             }
