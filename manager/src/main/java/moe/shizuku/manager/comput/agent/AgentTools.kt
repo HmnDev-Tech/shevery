@@ -9,11 +9,13 @@ import android.os.UserHandle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import com.hamondev.shevery.api.SheveryPrivilege
+import com.hamondev.shevery.api.SheveryApiConstants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.Manifest
 import moe.shizuku.manager.R
 import moe.shizuku.manager.authorization.AuthorizationManager
 import moe.shizuku.manager.module.AdbModule
@@ -67,6 +69,11 @@ object AgentTools {
                     val granted = runCatching {
                         AuthorizationManager.granted(packageName, appInfo.uid)
                     }.getOrDefault(false)
+                    if (AuthorizationManager.resolvePackagePermission(info) != Manifest.permission.PRIVILEGED_API ||
+                        appInfo.metaData?.getBoolean(SheveryApiConstants.META_DATA_CLIENT_SUPPORT) != true ||
+                        !granted) return@mapNotNull null
+                    val actions = appActions(context, packageName)
+                    if (actions.isEmpty()) return@mapNotNull null
                     val label = runCatching {
                         appInfo.loadLabel(pm).toString()
                     }.getOrDefault(packageName)
@@ -75,7 +82,7 @@ object AgentTools {
                         label = label.ifBlank { packageName },
                         uid = appInfo.uid,
                         granted = granted,
-                        agentActions = if (granted) appActions(context, packageName) else emptyList(),
+                        agentActions = actions,
                         versionName = info.versionName,
                     )
                 }.distinctBy { it.packageName }
@@ -155,16 +162,6 @@ object AgentTools {
                 val module = findModule(context, step.target)
                 step.copy(script = "${module.name} · ${module.version.orEmpty()} · ${module.directory.absolutePath}")
             }
-            AgentStepKind.TERMUX_RUN, AgentStepKind.TERMUX_TYPE -> {
-                check(context.packageManager.getLaunchIntentForPackage(AgentTermux.PACKAGE) != null) {
-                    context.getString(R.string.agent_termux_missing)
-                }
-                require(step.target.isNotBlank() && '\u0000' !in step.target) { context.getString(R.string.agent_command_invalid) }
-                if (step.kind == AgentStepKind.TERMUX_TYPE) {
-                    require(step.target.none(Char::isISOControl)) { context.getString(R.string.agent_termux_one_line) }
-                }
-                step
-            }
             AgentStepKind.APP_ACTION -> {
                 val app = loadConnectedApps(context).firstOrNull { it.granted && it.packageName == step.target }
                 check(app != null && step.appOperation in app.agentActions) {
@@ -172,21 +169,13 @@ object AgentTools {
                 }
                 step
             }
-            AgentStepKind.APP -> {
-                val pkg = step.target
-                require(pkg.matches(Regex("[A-Za-z0-9_.]+")) &&
-                    loadConnectedApps(context).any { it.packageName == pkg }) { context.getString(R.string.agent_app_unknown, pkg) }
-                val command = appCommand(pkg, step.appOperation.orEmpty())
-                step.copy(kind = AgentStepKind.SHELL, target = command, appOperation = null)
-            }
+
         }
     }
 
     suspend fun run(context: Context, step: AgentStep): Output = try {
         when (step.kind) {
             AgentStepKind.SHELL -> runShell(context, step.target)
-            AgentStepKind.TERMUX_RUN -> AgentTermux.run(context, step.target)
-            AgentStepKind.TERMUX_TYPE -> AgentTermux.type(context, step.target)
             AgentStepKind.MODULE_SEARCH -> {
                 val query = step.target
                 val catalog = ModuleDiscoveryManager.getInstance(context)
@@ -241,28 +230,11 @@ object AgentTools {
                 }
                 Output(output, result.exitCode != 0)
             }
-            AgentStepKind.APP -> error("The app action must be converted to a shell command before approval.")
         }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Output(context.getString(R.string.agent_execution_error, e.localizedMessage ?: e.javaClass.simpleName), true)
-    }
-
-    private fun appCommand(pkg: String, operation: String): String {
-        val op = operation.trim().lowercase().ifBlank { "launch" }
-        return when (op) {
-            "launch", "start", "open" ->
-                "monkey -p $pkg -c android.intent.category.LAUNCHER 1"
-            "stop", "force-stop", "kill" -> "am force-stop $pkg"
-            "info", "details", "inspect" -> "dumpsys package $pkg"
-            "clear", "clear-data", "reset" -> "pm clear $pkg"
-            "enable" -> "pm enable $pkg"
-            "disable", "freeze" -> "pm disable-user --user 0 $pkg"
-            "settings", "app-settings" ->
-                "am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$pkg"
-            else -> error("Unknown app operation: $operation")
-        }
     }
 
     private suspend fun runShell(context: Context, command: String): Output = withContext(Dispatchers.IO) {
@@ -362,12 +334,10 @@ internal fun stepTarget(context: Context, step: AgentStep): String = when (step.
     AgentStepKind.SHELL -> step.target
     AgentStepKind.MODULE_SERVICE -> context.getString(R.string.agent_action_service, step.target)
     AgentStepKind.MODULE_ACTION -> context.getString(R.string.agent_action_script, step.target)
-    AgentStepKind.APP, AgentStepKind.APP_ACTION ->
+    AgentStepKind.APP_ACTION ->
         context.getString(R.string.agent_action_app, step.target, step.appOperation.orEmpty())
     AgentStepKind.MODULE_SEARCH -> if (step.target.isBlank()) context.getString(R.string.agent_action_browse)
         else context.getString(R.string.agent_action_search, step.target)
     AgentStepKind.MODULE_INSTALL -> context.getString(R.string.agent_action_install, step.target)
     AgentStepKind.MODULE_DELETE -> context.getString(R.string.agent_action_delete, step.target)
-    AgentStepKind.TERMUX_RUN -> context.getString(R.string.agent_action_termux_run, step.target)
-    AgentStepKind.TERMUX_TYPE -> context.getString(R.string.agent_action_termux_type, step.target)
 }

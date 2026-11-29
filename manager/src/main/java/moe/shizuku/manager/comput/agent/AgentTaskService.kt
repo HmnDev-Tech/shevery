@@ -270,10 +270,7 @@ class AgentTaskService : Service() {
             target.length in 1..72 && target.all { it in ' '..'~' }
         val text = when (task.phase) {
             AgentPhase.APPROVAL -> if (canApproveHere) target else getString(R.string.agent_review_full_action)
-            AgentPhase.RUNNING -> getString(
-                if (step?.kind == AgentStepKind.TERMUX_TYPE) R.string.agent_termux_open_terminal
-                else R.string.agent_executing_action,
-            )
+            AgentPhase.RUNNING -> getString(R.string.agent_executing_action)
             AgentPhase.DONE -> if (task.error != null) getString(R.string.agent_action_failed)
                 else getString(R.string.agent_action_done)
             else -> getString(R.string.agent_thinking)
@@ -296,12 +293,6 @@ class AgentTaskService : Service() {
                     if (canApproveHere) addAction(0, getString(R.string.comput_agent_allow), action(APPROVE, task))
                     else addAction(0, getString(R.string.agent_review_full_action), open)
                     addAction(0, getString(R.string.comput_agent_deny), action(DENY, task))
-                }
-                if (task.phase == AgentPhase.RUNNING && step?.kind == AgentStepKind.TERMUX_TYPE) {
-                    packageManager.getLaunchIntentForPackage(AgentTermux.PACKAGE)?.let {
-                        addAction(0, getString(R.string.agent_termux_open),
-                            PendingIntent.getActivity(this@AgentTaskService, 1, it, IMMUTABLE))
-                    }
                 }
                 if (task.active) addAction(0, getString(R.string.comput_agent_stop), action(STOP, task))
             }.build()
@@ -326,7 +317,8 @@ class AgentTaskService : Service() {
         private const val TOKEN = "token"
         private const val GOAL = "goal"
         private const val STORE = "agent_task"
-        private const val SNAPSHOT = "snapshot"
+        // Pre-upgrade tasks can contain an already-approved app action converted to shell.
+        private const val SNAPSHOT = "snapshot_native_apps"
         private const val CHANNEL = "agent_task"
         private const val NOTIFICATION_ID = 29421
         private const val IMMUTABLE = PendingIntent.FLAG_IMMUTABLE

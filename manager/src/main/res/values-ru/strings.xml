@@ -787,18 +787,6 @@
     <string name="agent_step_count">Шаг %1$d</string>
     <string name="agent_action_done">Выполнено</string>
     <string name="agent_action_failed">Ошибка</string>
-    <string name="agent_termux_permission">Разрешить запуск команд в Termux</string>
-    <string name="agent_termux_permission_missing">Разрешите Shevery запускать команды в Termux и добавьте allow-external-apps=true в ~/.termux/termux.properties.</string>
-    <string name="agent_termux_accessibility">Ввод команд в Termux</string>
-    <string name="agent_termux_accessibility_description">Вставляет команду в открытый терминал после вашего подтверждения. Чтобы запустить её, нажмите Enter в Termux.</string>
-    <string name="agent_termux_unavailable">Не удалось запустить команду в Termux.</string>
-    <string name="agent_termux_no_result">Termux не вернул результат. Команда может всё ещё выполняться.</string>
-    <string name="agent_termux_input_api">Ввод команд в Termux доступен с Android 13.</string>
-    <string name="agent_termux_input_disabled">В настройках специальных возможностей включите «Ввод команд в Termux».</string>
-    <string name="agent_termux_open_terminal">Откройте Termux и коснитесь терминала, чтобы вставить команду.</string>
-    <string name="agent_termux_open">Открыть Termux</string>
-    <string name="agent_termux_typed">Команда вставлена. Проверьте её и нажмите Enter в Termux.</string>
-    <string name="agent_termux_input_timeout">Терминал не был открыт вовремя. Ввод отменён.</string>
     <string name="comput_agent_history">История задач</string>
     <string name="comput_agent_history_empty">Здесь появятся результаты завершённых задач.</string>
     <string name="comput_agent_delete_chat">Удалить из истории</string>
@@ -813,15 +801,11 @@
     <string name="agent_action_browse">Посмотреть каталог модулей</string>
     <string name="agent_action_install">Скачать и установить модуль %1$s</string>
     <string name="agent_action_delete">Удалить модуль %1$s</string>
-    <string name="agent_action_termux_run">Выполнить в Termux:\n%1$s</string>
-    <string name="agent_action_termux_type">Вставить команду в Termux. Enter нажимаете вы.\n%1$s</string>
     <string name="agent_module_missing">Модуль %1$s не установлен.</string>
     <string name="agent_module_disabled">Включите модуль %1$s в разделе «Модули».</string>
     <string name="agent_module_action_blocked">Настройки модуля запрещают запуск action.sh.</string>
     <string name="agent_module_service_blocked">Настройки модуля запрещают запуск service.sh.</string>
     <string name="agent_module_background">Чтобы запустить service.sh, разрешите фоновые действия или отметьте модуль как доверенный.</string>
-    <string name="agent_termux_missing">В этом профиле Android нет Termux.</string>
-    <string name="agent_termux_one_line">Введите одну строку без управляющих символов.</string>
     <string name="agent_catalog_empty">Модули не найдены.</string>
     <string name="agent_catalog_changed">Источник загрузки изменился. Проверьте действие ещё раз.</string>
     <string name="agent_module_changed">Модуль изменился. Проверьте действие ещё раз.</string>

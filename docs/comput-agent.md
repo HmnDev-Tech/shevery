@@ -16,12 +16,10 @@ An Android foreground service owns the task. The Agent screen and notification p
 6. Recreate the activity and restart the manager process while an action awaits approval. Check that the same command still requires confirmation. Repeat during execution and check that the command is not replayed.
 7. With a finite limit selected, verify the result includes the last step outcome. Repeat without a fixed limit and confirm that every proposed action still requires approval.
 
-## Modules, Termux and apps
+## Modules and apps
 
-The Agent sees which installed modules have an action or service script and which operations their current access settings allow. A web-only module has no script for Agent to run. Each catalog search, install and removal requires approval. An install preview names the catalog repository and module ID, and installation verifies that the package contains that ID. The install action does not replace existing modules.
+The Agent lists the scripts available in installed modules and checks their access settings. Catalog search, installation and removal each require approval.
 
-Termux commands use Termux's Run Command permission and its `allow-external-apps=true` setting. This executes in the Termux environment and returns the exit code and output when Termux reports them. Stopping Agent cancels the wait for the result. Termux owns the dispatched process.
+An app can offer named actions through the provider in Shevery-API. The Agent checks that the app requests the native Shevery permission, has an active grant and advertises the action. It checks again before sending the approved request. Legacy-only apps are ineligible.
 
-On Android 13 or newer, the optional Shevery Agent accessibility service can type one approved line into a focused Termux terminal. Enable the service in Accessibility settings, approve the line in Agent, then open Termux. Check the inserted text and press Enter in Termux. This input path does not collect terminal transcripts.
-
-Legacy and Shevery apps support the existing Android app operations. To expose an app-specific action, an app with a current grant must implement the named-action provider from Shevery-API and advertise its supported operations. Agent presents the package and action ID for approval and rechecks the grant before calling the app.
+An update to this version closes the previously saved Agent task. Completed summaries remain in task history.

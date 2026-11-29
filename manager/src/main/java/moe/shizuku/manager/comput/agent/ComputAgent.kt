@@ -16,14 +16,10 @@ enum class AgentStepKind {
     /** Runs an installed ADB module's action.sh. */
     MODULE_ACTION,
 
-    /** Controls one of the connected (authorized) apps on the device. */
-    APP,
     APP_ACTION,
     MODULE_SEARCH,
     MODULE_INSTALL,
     MODULE_DELETE,
-    TERMUX_RUN,
-    TERMUX_TYPE,
 }
 
 data class AgentModuleInfo(
@@ -103,10 +99,10 @@ object ComputAgent {
 
     fun appsContext(apps: List<AgentAppInfo>): String {
         if (apps.isEmpty()) {
-            return "No connected apps are authorized yet. The user can add them in Shevery → Apps."
+            return "No app with a native Shevery grant advertises Agent actions."
         }
         return buildString {
-            append("Connected (authorized) apps. The app tool accepts only these packages:\n")
+            append("Apps with a native Shevery grant and advertised actions:\n")
             apps.take(MAX_CONTEXT_APPS).forEach { a ->
                 append("- package=\"").append(a.packageName).append("\" name=\"")
                     .append(a.label.take(80)).append("\"")
@@ -142,17 +138,12 @@ object ComputAgent {
         append("2. adb — {\"name\":\"adb\",\"command\":\"<adb-style command>\"}. Use it for commands ")
         append("such as `adb shell pm list packages` or `adb install /sdcard/app.apk`; it is ")
         append("normalized to the privileged on-device shell.\n")
-        append("3. app — {\"name\":\"app\",\"package\":\"<connected package>\",")
-        append("\"operation\":\"launch|stop|info|clear|enable|disable|settings\"}. Only connected ")
-        append("apps listed above are accepted.\n")
-        append("4. module — {\"name\":\"module\",\"module_id\":\"<id>\",")
+        append("3. module — {\"name\":\"module\",\"module_id\":\"<id>\",")
         append("\"action\":\"service|action\"}. Only installed modules listed above are accepted.\n\n")
-        append("5. module_search — {\"name\":\"module_search\",\"query\":\"<catalog search>\"}.\n")
-        append("6. module_install — {\"name\":\"module_install\",\"module_id\":\"<catalog id>\"}. Use a result from module_search.\n")
-        append("7. module_delete — {\"name\":\"module_delete\",\"module_id\":\"<installed id>\"}. Use only when asked to remove it.\n")
-        append("8. app_action — {\"name\":\"app_action\",\"package\":\"<granted package>\",\"operation\":\"<advertised action>\"}.\n")
-        append("9. termux — {\"name\":\"termux\",\"command\":\"<Termux shell command>\"}. Runs in Termux and returns output if configured.\n")
-        append("10. termux_type — {\"name\":\"termux_type\",\"command\":\"<single line>\"}. Types into the focused Termux terminal after the user opens it. The user submits it manually.\n\n")
+        append("4. module_search — {\"name\":\"module_search\",\"query\":\"<catalog search>\"}.\n")
+        append("5. module_install — {\"name\":\"module_install\",\"module_id\":\"<catalog id>\"}. Use a result from module_search.\n")
+        append("6. module_delete — {\"name\":\"module_delete\",\"module_id\":\"<installed id>\"}. Use only when asked to remove it.\n")
+        append("7. app_action — {\"name\":\"app_action\",\"package\":\"<granted package>\",\"operation\":\"<advertised action>\"}.\n")
         append("If a tool reports that access is disabled, identify the required setting. Never substitute shell, Accessibility or another tool to bypass a denied permission or user decision.\n")
         append("RESPONSE FORMAT — return ONLY one JSON object, no markdown, no prose:\n")
         append("{\"thought\":\"one short sentence in the user's language\",")
@@ -166,8 +157,7 @@ object ComputAgent {
         append("choose the next action. If a command fails, adapt instead of repeating it blindly.\n")
         append("- Never claim an action happened unless you ran the tool and saw the result.\n")
         append("- Prefer real device state over assumptions. Read before writing when possible.\n")
-        append("- Use the app tool to launch, stop, inspect or change connected apps instead of ")
-        append("guessing package names.\n")
+        append("- Use app_action for app operations. Only use actions listed by a native Shevery API app with an active grant. Never use shell commands as an alternative for app operations.\n")
         append("- Keep commands non-interactive. Never open an editor, pager or read from stdin.\n")
         append("- Write \"thought\" and \"final\" in this language: $localeName (locale code: ")
         append(localeTag).append("). Keep code, package names and commands unchanged.\n")
@@ -189,12 +179,10 @@ object ComputAgent {
                         AgentStepKind.SHELL -> "shell"
                         AgentStepKind.MODULE_SERVICE -> "module service"
                         AgentStepKind.MODULE_ACTION -> "module action"
-                        AgentStepKind.APP, AgentStepKind.APP_ACTION -> "app ${action.step.appOperation ?: "launch"}"
+                        AgentStepKind.APP_ACTION -> "app ${action.step.appOperation ?: "launch"}"
                         AgentStepKind.MODULE_SEARCH -> "catalog search"
                         AgentStepKind.MODULE_INSTALL -> "module install"
                         AgentStepKind.MODULE_DELETE -> "module delete"
-                        AgentStepKind.TERMUX_RUN -> "Termux shell"
-                        AgentStepKind.TERMUX_TYPE -> "Termux input"
                     }
                 )
                 append(": ").append(action.step.target)
@@ -314,13 +302,6 @@ object ComputAgent {
                     AgentStep(AgentStepKind.SHELL, command, thought)
                 }
 
-                "termux", "termux_type" -> {
-                    val command = field("command", "cmd")
-                    require(command.isNotBlank()) { "The Termux step has no command." }
-                    AgentStep(if (name == "termux") AgentStepKind.TERMUX_RUN else AgentStepKind.TERMUX_TYPE,
-                        command, thought)
-                }
-
                 "module_search" -> AgentStep(AgentStepKind.MODULE_SEARCH, field("query", "target"), thought)
 
                 "module_install", "module_delete" -> {
@@ -330,7 +311,7 @@ object ComputAgent {
                         id, thought)
                 }
 
-                "app", "application", "launch", "app_action" -> {
+                "app_action" -> {
                     val pkg = field("package", "package_name", "packageName", "target")
                     if (pkg.isEmpty()) {
                         return Result.failure(
@@ -338,10 +319,9 @@ object ComputAgent {
                         )
                     }
                     val operation = field("operation", "op", "app_operation")
-                        .ifBlank { if (name == "launch") "launch" else "launch" }
                         .lowercase()
-                    AgentStep(if (name == "app_action") AgentStepKind.APP_ACTION else AgentStepKind.APP,
-                        pkg, thought, operation)
+                    require(operation.isNotBlank()) { "The app action needs an operation ID." }
+                    AgentStep(AgentStepKind.APP_ACTION, pkg, thought, operation)
                 }
 
                 "module", "module_service", "module_action", "service" -> {

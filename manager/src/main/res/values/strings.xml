@@ -1222,18 +1222,6 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="agent_step_count">Step %1$d</string>
     <string name="agent_action_done">Completed</string>
     <string name="agent_action_failed">Failed</string>
-    <string name="agent_termux_permission">Allow running commands in Termux</string>
-    <string name="agent_termux_permission_missing">Allow Shevery to run commands in Termux. Add allow-external-apps=true to ~/.termux/termux.properties.</string>
-    <string name="agent_termux_accessibility">Type commands in Termux</string>
-    <string name="agent_termux_accessibility_description">Puts the command in the open terminal after you approve it. Press Enter in Termux to run it.</string>
-    <string name="agent_termux_unavailable">Termux command service is unavailable.</string>
-    <string name="agent_termux_no_result">Termux did not return a result. The command may still be running.</string>
-    <string name="agent_termux_input_api">Termux input through Accessibility requires Android 13 or newer.</string>
-    <string name="agent_termux_input_disabled">Turn on “Type commands in Termux” in Accessibility settings.</string>
-    <string name="agent_termux_open_terminal">Open Termux and tap the terminal to enter the command.</string>
-    <string name="agent_termux_open">Open Termux</string>
-    <string name="agent_termux_typed">Command entered. Check it and press Enter in Termux.</string>
-    <string name="agent_termux_input_timeout">The terminal was not opened in time. Nothing was entered.</string>
     <string name="agent_provider_missing">Choose an AI provider to get started.</string>
     <string name="agent_choose_provider">Choose a provider</string>
     <string name="agent_back">Back</string>
@@ -1245,15 +1233,11 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="agent_action_browse">Open the module catalog</string>
     <string name="agent_action_install">Download and install %1$s</string>
     <string name="agent_action_delete">Delete module %1$s</string>
-    <string name="agent_action_termux_run">Run in Termux:\n%1$s</string>
-    <string name="agent_action_termux_type">Type in Termux. You press Enter.\n%1$s</string>
     <string name="agent_module_missing">Module %1$s is not installed.</string>
     <string name="agent_module_disabled">Enable %1$s in Shevery’s Modules screen.</string>
     <string name="agent_module_action_blocked">This module cannot run action.sh with its current settings.</string>
     <string name="agent_module_service_blocked">This module cannot run service.sh with its current settings.</string>
     <string name="agent_module_background">To run service.sh, allow background actions or mark this module as trusted.</string>
-    <string name="agent_termux_missing">Termux is not installed in this Android profile.</string>
-    <string name="agent_termux_one_line">Enter a single line with no control characters.</string>
     <string name="agent_catalog_empty">No modules found.</string>
     <string name="agent_catalog_changed">The download source changed. Review the action again.</string>
     <string name="agent_module_changed">The module changed. Review the action again.</string>
