@@ -83,6 +83,7 @@ fun AgentWorkspace(
     var goal by rememberSaveable { mutableStateOf("") }
     var maxSteps by remember { mutableStateOf(ModuleSettings.getAgentMaxSteps()) }
     var editingLimit by rememberSaveable { mutableStateOf(false) }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var notificationBlocked by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
@@ -127,9 +128,12 @@ fun AgentWorkspace(
                 }
                 Text(
                     stringResource(R.string.home_agent_title),
-                    Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                    Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 12.dp),
                     style = MaterialTheme.typography.titleLarge,
                 )
+                TextButton(onClick = { historyOpen = true }) {
+                    Text(stringResource(R.string.comput_agent_history))
+                }
             }
         }
         LazyColumn(
@@ -232,7 +236,7 @@ fun AgentWorkspace(
                             ) { Text(stringResource(R.string.comput_agent_run)) }
                         } else {
                             Button(onClick = onConfigureProvider, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.comput_ai_no_provider_title))
+                                Text(stringResource(R.string.comput_ai_configure_provider))
                             }
                         }
                     }
@@ -270,6 +274,35 @@ fun AgentWorkspace(
                 ) { Text(stringResource(R.string.comput_agent_stop)) }
             }
         }
+    }
+
+    if (historyOpen) {
+        var chats by remember { mutableStateOf(AgentChats.load()) }
+        AlertDialog(
+            onDismissRequest = { historyOpen = false },
+            title = { Text(stringResource(R.string.comput_agent_history)) },
+            text = {
+                if (chats.isEmpty()) Text(stringResource(R.string.comput_agent_history_empty))
+                else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(chats, key = { it.id }) { chat ->
+                        var expanded by rememberSaveable { mutableStateOf(false) }
+                        AgentPanel {
+                            TextButton(onClick = { expanded = !expanded }) { Text(chat.title) }
+                            if (expanded) {
+                                chat.messages.forEach { SelectionContainer { Text(it.content) } }
+                                TextButton(onClick = {
+                                    chats = AgentChats.load().filterNot { it.id == chat.id }
+                                    AgentChats.save(chats)
+                                }) { Text(stringResource(R.string.comput_agent_delete_chat)) }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { historyOpen = false }) { Text(stringResource(android.R.string.ok)) }
+            },
+        )
     }
 
     if (editingLimit) {

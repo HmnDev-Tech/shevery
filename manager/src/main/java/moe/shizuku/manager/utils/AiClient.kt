@@ -1,8 +1,15 @@
 package moe.shizuku.manager.utils
 
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.commandium.ChatGptSession
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -63,23 +70,33 @@ object AiClient {
                 reqBuilder.header("HTTP-Referer", "https://github.com/HmnDev-Tech/shevery")
                     .header("X-Title", "Shevery")
             }
-            val resp = http.newCall(reqBuilder.build()).execute()
-            resp.use {
-                val text = it.body?.string().orEmpty()
-                if (!it.isSuccessful) {
-                    return@withContext Result.failure(RuntimeException(httpError(it.code, text)))
-                }
-                val content = JSONObject(text)
-                    .getJSONArray("choices")
-                    .getJSONObject(0)
-                    .getJSONObject("message")
-                    .getString("content")
-                Result.success(content.trim())
+            val content = http.newCall(reqBuilder.build()).readResponse { response ->
+                val text = response.body?.string().orEmpty()
+                check(response.isSuccessful) { httpError(response.code, text) }
+                JSONObject(text).getJSONArray("choices")
+                    .getJSONObject(0).getJSONObject("message").getString("content").trim()
             }
+            Result.success(content)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
+
+    private suspend fun <T> Call.readResponse(read: (Response) -> T): T =
+        suspendCancellableCoroutine<Result<T>> { continuation ->
+            continuation.invokeOnCancellation { cancel() }
+            enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    continuation.resume(Result.failure(e))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    continuation.resume(runCatching { response.use(read) })
+                }
+            })
+        }.getOrThrow()
 
     suspend fun listModels(baseUrl: String, apiKey: String): Result<List<String>> =
         withContext(Dispatchers.IO) {
@@ -130,7 +147,7 @@ object AiClient {
             .header("Authorization", "Bearer ${ChatGptSession.accessToken()}")
             .header("Accept", "text/event-stream")
             .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-        return chatGptHttp.newCall(request).execute().use { response ->
+        return chatGptHttp.newCall(request).readResponse { response ->
             check(response.isSuccessful) { "ChatGPT request failed (HTTP ${response.code})" }
             val text = StringBuilder()
             requireNotNull(response.body).charStream().buffered().use { reader ->

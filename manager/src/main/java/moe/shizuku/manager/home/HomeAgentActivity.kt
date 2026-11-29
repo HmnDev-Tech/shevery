@@ -24,17 +24,17 @@ class HomeAgentActivity : AppActivity() {
             ShizukuExpressiveTheme {
                 Surface(Modifier.fillMaxSize()) {
                     AgentWorkspace(
-                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                    showHeader = true,
-                    onClose = { finish() },
-                    onConfigureProvider = {
-                        startActivity(
-                            Intent(this@HomeAgentActivity, MainActivity::class.java)
-                                .putExtra(EXTRA_OPEN_AI_SETTINGS, true)
-                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        )
-                        finish()
-                    },
+                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                        showHeader = true,
+                        onClose = { finish() },
+                        onConfigureProvider = {
+                            startActivity(
+                                Intent(this@HomeAgentActivity, MainActivity::class.java)
+                                    .putExtra(EXTRA_OPEN_AI_SETTINGS, true)
+                                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            )
+                            finish()
+                        },
                     )
                 }
             }

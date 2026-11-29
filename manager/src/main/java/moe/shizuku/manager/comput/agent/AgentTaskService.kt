@@ -38,7 +38,6 @@ internal data class AgentRun(
     val step: AgentStep,
     val status: AgentStepStatus,
     val output: String = "",
-    val thought: String = "",
 )
 
 internal data class AgentTask(
@@ -88,7 +87,8 @@ class AgentTaskService : Service() {
 
             APPROVE, DENY, STOP -> {
                 val token = intent.getStringExtra(TOKEN)
-                if (saved.active && token == if (intent.action == STOP) saved.id else saved.token) {
+                val expected = if (intent.action == STOP) saved.id else saved.token
+                if (saved.active && token == expected) {
                     if (intent.action == STOP) {
                         if (job?.isCompleted == false) job?.cancel()
                         else {
@@ -201,16 +201,25 @@ class AgentTaskService : Service() {
                     publish(task.replaceLast(status, result.text).copy(phase = AgentPhase.THINKING))
                 }
             } catch (e: CancellationException) {
-                if (!destroyed) publish(stopped(state.value), notify = false)
+                if (!destroyed) {
+                    val stopped = stopped(state.value)
+                    runCatching { publish(stopped, notify = false) }
+                        .onFailure { mutableState.value = stopped }
+                }
                 throw e
             } catch (e: Exception) {
                 val task = state.value
-                publish(task.copy(phase = AgentPhase.DONE, error = e.message ?: e.javaClass.simpleName),
-                    notify = false)
+                val failed = task.copy(phase = AgentPhase.DONE, error = e.message ?: e.javaClass.simpleName)
+                runCatching { publish(failed, notify = false) }
+                    .onFailure { mutableState.value = failed }
             } finally {
                 approval = null
                 if (!destroyed) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
+                    val finished = state.value
+                    if (finished.phase == AgentPhase.DONE && finished.answer != getString(R.string.comput_agent_stopped)) {
+                        notifications.notify(NOTIFICATION_ID, notification(finished))
+                    }
                     stopSelf()
                 }
             }
@@ -239,6 +248,15 @@ class AgentTaskService : Service() {
         val saved = getSharedPreferences(STORE, MODE_PRIVATE).edit()
             .putString(SNAPSHOT, encode(task).toString()).commit()
         check(saved) { getString(R.string.agent_save_failed) }
+        if (task.phase == AgentPhase.DONE) {
+            val now = System.currentTimeMillis()
+            val entry = AgentChat(
+                task.id, task.goal.take(60), now, now,
+                listOf(AgentChatMessage("user", task.goal),
+                    AgentChatMessage("assistant", task.error ?: task.answer)),
+            )
+            AgentChats.save(listOf(entry) + AgentChats.load().filterNot { it.id == task.id })
+        }
         mutableState.value = task
         if (notify) notifications.notify(NOTIFICATION_ID, notification(task))
     }
@@ -253,15 +271,21 @@ class AgentTaskService : Service() {
         val text = when (task.phase) {
             AgentPhase.APPROVAL -> if (canApproveHere) target else getString(R.string.agent_review_full_action)
             AgentPhase.RUNNING -> getString(R.string.agent_executing_action)
+            AgentPhase.DONE -> if (task.error != null) getString(R.string.agent_action_failed)
+                else getString(R.string.agent_action_done)
             else -> getString(R.string.agent_thinking)
         }
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_symbol_stop_24)
-            .setContentTitle(getString(R.string.home_agent_title))
+            .setContentTitle(getString(
+                if (task.phase == AgentPhase.APPROVAL) R.string.comput_agent_approve_title
+                else R.string.home_agent_title,
+            ))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
-            .setOngoing(true)
+            .setOngoing(task.active)
+            .setAutoCancel(!task.active)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(task.phase != AgentPhase.APPROVAL)
             .apply {
@@ -270,7 +294,7 @@ class AgentTaskService : Service() {
                     else addAction(0, getString(R.string.agent_review_full_action), open)
                     addAction(0, getString(R.string.comput_agent_deny), action(DENY, task))
                 }
-                addAction(0, getString(R.string.comput_agent_stop), action(STOP, task))
+                if (task.active) addAction(0, getString(R.string.comput_agent_stop), action(STOP, task))
             }.build()
     }
 
