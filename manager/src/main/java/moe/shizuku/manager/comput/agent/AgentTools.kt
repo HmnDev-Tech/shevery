@@ -1,6 +1,11 @@
 package moe.shizuku.manager.comput.agent
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.Process
+import android.os.UserHandle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import com.hamondev.shevery.api.SheveryPrivilege
@@ -10,7 +15,12 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.module.AdbModuleManager
+import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.module.discovery.DiscoveredModule
+import moe.shizuku.manager.module.discovery.ModuleDiscoveryManager
+import moe.shizuku.manager.module.update.ModuleInstaller
 import moe.shizuku.server.IShizukuService
 import rikka.shizuku.Shizuku
 
@@ -38,6 +48,8 @@ object AgentTools {
                         hasService = module.hasService,
                         hasAction = module.hasAction,
                         enabled = module.enabled,
+                        blocked = modulePolicy(module),
+                        hasWebUi = module.hasWebUi,
                     )
                 }
             }.getOrDefault(emptyList())
@@ -50,6 +62,10 @@ object AgentTools {
                 AuthorizationManager.getPackages().mapNotNull { info ->
                     val appInfo = info.applicationInfo ?: return@mapNotNull null
                     val packageName = info.packageName ?: return@mapNotNull null
+                    if (UserHandle.getUserHandleForUid(appInfo.uid) != Process.myUserHandle()) return@mapNotNull null
+                    val granted = runCatching {
+                        AuthorizationManager.granted(packageName, appInfo.uid)
+                    }.getOrDefault(false)
                     val label = runCatching {
                         appInfo.loadLabel(pm).toString()
                     }.getOrDefault(packageName)
@@ -57,15 +73,45 @@ object AgentTools {
                         packageName = packageName,
                         label = label.ifBlank { packageName },
                         uid = appInfo.uid,
-                        granted = runCatching {
-                            AuthorizationManager.granted(packageName, appInfo.uid)
-                        }.getOrDefault(false),
+                        granted = granted,
+                        agentActions = if (granted) appActions(context, packageName) else emptyList(),
                         versionName = info.versionName,
                     )
                 }.distinctBy { it.packageName }
                     .sortedBy { it.label.lowercase() }
             }.getOrDefault(emptyList())
         }
+
+    private fun modulePolicy(module: AdbModule): String? = if (!module.enabled) "disabled in Modules"
+        else listOfNotNull(
+            "action.sh blocked by module access mode".takeIf { module.hasAction && !ModuleSettings.canRunAction(module) },
+            "service.sh blocked by module access mode".takeIf { module.hasService && !ModuleSettings.canRunService(module) },
+            "service.sh requires permission for background actions or a trusted module".takeIf {
+                module.hasService && !ModuleSettings.canRunBackground(module)
+            },
+        ).joinToString("; ").ifBlank { null }
+
+    private fun appActions(context: Context, pkg: String): List<String> {
+        val provider = context.packageManager.resolveContentProvider("$pkg.shevery.agent", PackageManager.GET_META_DATA)
+            ?: return emptyList()
+        if (!provider.exported || provider.packageName != pkg ||
+            provider.readPermission != "com.hamondev.shevery.permission.AGENT_APP_ACTION") return emptyList()
+        return provider.metaData?.getString("com.hamondev.shevery.agent.ACTIONS").orEmpty()
+            .split(',').map(String::trim).filter { it.matches(Regex("[a-z][a-z0-9_.-]{0,63}")) }.take(20)
+    }
+
+    private suspend fun findModule(context: Context, id: String): AdbModule =
+        AdbModuleManager.listModules(context).firstOrNull { it.id == id } ?: error("Module not found: $id")
+
+    private suspend fun findCatalogModule(context: Context, id: String): DiscoveredModule =
+        ModuleDiscoveryManager.getInstance(context).loadCached()
+            .filter { it.isValid && it.moduleId == id }.singleOrNull()
+            ?: error("No unique catalog module for $id. Search the catalog again or use Modules to resolve duplicates.")
+
+    private fun source(module: DiscoveredModule): String = buildString {
+        append("https://github.com/").append(module.repoFullName)
+        module.subPath?.takeIf(String::isNotBlank)?.let { append(" · ").append(it) }
+    }
 
     suspend fun prepare(context: Context, step: AgentStep): AgentStep = withContext(Dispatchers.IO) {
         when (step.kind) {
@@ -75,10 +121,55 @@ object AgentTools {
                 step.copy(target = command)
             }
             AgentStepKind.MODULE_SERVICE, AgentStepKind.MODULE_ACTION -> {
-                val module = AdbModuleManager.listModules(context).firstOrNull { it.id == step.target }
-                    ?: error("Module not found: ${step.target}")
-                check(module.enabled) { "Module is disabled: ${step.target}" }
-                step.copy(script = AdbModuleManager.readAgentScript(module, step.kind == AgentStepKind.MODULE_ACTION))
+                val module = findModule(context, step.target)
+                check(module.enabled) { "Module ${module.id} is disabled. Enable it in Shevery → Modules." }
+                val action = step.kind == AgentStepKind.MODULE_ACTION &&
+                    (step.appOperation != "auto" || module.hasAction)
+                if (action) {
+                    check(module.hasAction) { "Module ${module.id} has no action.sh script." }
+                    check(ModuleSettings.canRunAction(module)) {
+                        "action.sh is blocked. Check the access mode for this module in Shevery → Modules."
+                    }
+                } else {
+                    check(module.hasService) { "Module ${module.id} has no service.sh script." }
+                    check(ModuleSettings.canRunService(module)) {
+                        "service.sh is blocked. Check the access mode for this module in Shevery → Modules."
+                    }
+                    check(ModuleSettings.canRunBackground(module)) {
+                        "service.sh needs background actions enabled or a trusted module in Shevery → Modules."
+                    }
+                }
+                step.copy(kind = if (action) AgentStepKind.MODULE_ACTION else AgentStepKind.MODULE_SERVICE,
+                    appOperation = null, script = AdbModuleManager.readAgentScript(module, action))
+            }
+            AgentStepKind.MODULE_SEARCH -> step
+            AgentStepKind.MODULE_INSTALL -> {
+                val module = findCatalogModule(context, step.target)
+                check(AdbModuleManager.listModules(context).none { it.id == module.moduleId }) {
+                    "${module.moduleId} is already installed. Manage updates in Shevery → Modules."
+                }
+                step.copy(script = source(module))
+            }
+            AgentStepKind.MODULE_DELETE -> {
+                val module = findModule(context, step.target)
+                step.copy(script = "${module.name} · ${module.version.orEmpty()} · ${module.directory.absolutePath}")
+            }
+            AgentStepKind.TERMUX_RUN, AgentStepKind.TERMUX_TYPE -> {
+                check(context.packageManager.getLaunchIntentForPackage(AgentTermux.PACKAGE) != null) {
+                    "Termux (com.termux) is not installed in this profile."
+                }
+                require(step.target.isNotBlank() && '\u0000' !in step.target) { "Invalid Termux command." }
+                if (step.kind == AgentStepKind.TERMUX_TYPE) {
+                    require(step.target.none(Char::isISOControl)) { "Termux input accepts one line with no control characters." }
+                }
+                step
+            }
+            AgentStepKind.APP_ACTION -> {
+                val app = loadConnectedApps(context).firstOrNull { it.granted && it.packageName == step.target }
+                check(app != null && step.appOperation in app.agentActions) {
+                    "The app must have an active Shevery grant and explicitly advertise this Agent action."
+                }
+                step
             }
             AgentStepKind.APP -> {
                 val pkg = step.target
@@ -93,14 +184,61 @@ object AgentTools {
     suspend fun run(context: Context, step: AgentStep): Output = try {
         when (step.kind) {
             AgentStepKind.SHELL -> runShell(step.target)
+            AgentStepKind.TERMUX_RUN -> AgentTermux.run(context, step.target)
+            AgentStepKind.TERMUX_TYPE -> AgentTermux.type(context, step.target)
+            AgentStepKind.MODULE_SEARCH -> {
+                val query = step.target
+                val catalog = ModuleDiscoveryManager.getInstance(context)
+                val matches = catalog.getModules().filter { it.isValid && (query.isBlank() ||
+                    it.moduleId.contains(query, true) || it.moduleName.contains(query, true) ||
+                    it.repoFullName.contains(query, true))
+                }.take(15)
+                Output(matches.joinToString("\n") {
+                    "${it.moduleId} · ${it.moduleName} · ${source(it)}"
+                }.ifBlank { catalog.error.value ?: "No catalog matches." }, matches.isEmpty())
+            }
+            AgentStepKind.MODULE_INSTALL -> {
+                val module = findCatalogModule(context, step.target)
+                check(source(module) == step.script) { "Catalog source changed after approval." }
+                check(AdbModuleManager.listModules(context).none { it.id == module.moduleId }) {
+                    "${module.moduleId} is already installed."
+                }
+                val (owner, repo) = module.repoFullName.split('/', limit = 2)
+                val result = ModuleInstaller.getInstance().installModule(
+                    context, module.moduleId, owner, repo, module.subPath,
+                    expectedModuleId = module.moduleId, replaceExisting = false,
+                ).getOrThrow()
+                Output("Installed ${result.id} · ${result.version.orEmpty()}", false)
+            }
+            AgentStepKind.MODULE_DELETE -> {
+                val module = findModule(context, step.target)
+                check(step.script == "${module.name} · ${module.version.orEmpty()} · ${module.directory.absolutePath}") {
+                    "The installed module changed after approval."
+                }
+                AdbModuleManager.delete(module)
+                check(!module.directory.exists()) { "Could not remove ${module.id}." }
+                Output("Removed ${module.id}", false)
+            }
+            AgentStepKind.APP_ACTION -> withContext(Dispatchers.IO) {
+                val app = loadConnectedApps(context).firstOrNull { it.granted && it.packageName == step.target }
+                check(app != null && step.appOperation in app.agentActions) { "App grant or action is no longer available." }
+                val uri = Uri.Builder().scheme("content").authority("${step.target}.shevery.agent").build()
+                val result = context.contentResolver.call(uri, "run", step.appOperation, Bundle.EMPTY)
+                    ?: error("The app returned no result.")
+                Output(result.getString("output").orEmpty().take(MAX_OUTPUT_CHARS), !result.getBoolean("success"))
+            }
             AgentStepKind.MODULE_SERVICE, AgentStepKind.MODULE_ACTION -> {
                 val module = AdbModuleManager.listModules(context).firstOrNull { it.id == step.target }
                     ?: error("Module no longer installed: ${step.target}")
                 val result = AdbModuleManager.runApprovedScript(
                     module, step.kind == AgentStepKind.MODULE_ACTION, checkNotNull(step.script),
                 )
-                Output("Exit code: ${result.exitCode}\n${result.combinedOutput.take(MAX_OUTPUT_CHARS)}",
-                    result.exitCode != 0)
+                val output = buildString {
+                    append("Exit code: ").append(result.exitCode)
+                    if (result.stdout.isNotBlank()) append("\n").append(result.stdout.takeLast(MAX_OUTPUT_CHARS / 2))
+                    if (result.stderr.isNotBlank()) append("\n[stderr] ").append(result.stderr.takeLast(MAX_OUTPUT_CHARS / 2))
+                }
+                Output(output, result.exitCode != 0)
             }
             AgentStepKind.APP -> error("The app action must be converted to a shell command before approval.")
         }
@@ -223,5 +361,10 @@ internal fun stepTarget(step: AgentStep): String = when (step.kind) {
     AgentStepKind.SHELL -> step.target
     AgentStepKind.MODULE_SERVICE -> "service.sh · ${step.target}"
     AgentStepKind.MODULE_ACTION -> "action.sh · ${step.target}"
-    AgentStepKind.APP -> "${step.target} · ${step.appOperation.orEmpty()}"
+    AgentStepKind.APP, AgentStepKind.APP_ACTION -> "${step.target} · ${step.appOperation.orEmpty()}"
+    AgentStepKind.MODULE_SEARCH -> "Search module catalog · ${step.target}"
+    AgentStepKind.MODULE_INSTALL -> "Download and install module · ${step.target}"
+    AgentStepKind.MODULE_DELETE -> "Delete module · ${step.target}"
+    AgentStepKind.TERMUX_RUN -> "Termux sh -c\n${step.target}"
+    AgentStepKind.TERMUX_TYPE -> "Type in Termux (manual Enter)\n${step.target}"
 }

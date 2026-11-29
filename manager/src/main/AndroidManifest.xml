@@ -5,6 +5,7 @@
     <uses-sdk tools:overrideLibrary="com.rosan.dhizuku.api" />
 
     <queries>
+        <package android:name="com.termux" />
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
 
@@ -88,6 +89,12 @@
         android:protectionLevel="signature" />
     <uses-permission
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+
+    <permission
+        android:name="com.hamondev.shevery.permission.AGENT_APP_ACTION"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.hamondev.shevery.permission.AGENT_APP_ACTION" />
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <application
         android:name=".ShizukuApplication"
@@ -274,6 +281,22 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".comput.agent.AgentTermuxResultReceiver"
+            android:exported="false" />
+        <service
+            android:name=".comput.agent.TermuxInputService"
+            android:exported="true"
+            android:label="@string/agent_termux_accessibility"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/agent_termux_accessibility" />
+        </service>
 
         <service
             android:name=".comput.agent.AgentTaskService"

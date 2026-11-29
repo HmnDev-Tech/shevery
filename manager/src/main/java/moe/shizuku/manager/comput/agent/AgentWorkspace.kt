@@ -8,7 +8,8 @@ package moe.shizuku.manager.comput.agent
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -90,6 +91,10 @@ fun AgentWorkspace(
     var starting by remember { mutableStateOf(false) }
     val provider = AiProviderRepository.getActive()
     val ready = provider != null && AiProviderRepository.getActiveKey().isNotBlank()
+    val termuxIntent = remember(context) { context.packageManager.getLaunchIntentForPackage(AgentTermux.PACKAGE) }
+    val termuxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        error = if (granted) null else context.getString(R.string.agent_termux_permission_missing)
+    }
 
     fun start() {
         if (goal.isBlank() || starting || AgentTaskService.state.value.active) return
@@ -176,6 +181,16 @@ fun AgentWorkspace(
                     }
                 }
             }
+            if (task.phase == AgentPhase.RUNNING && task.runs.lastOrNull()?.step?.kind == AgentStepKind.TERMUX_TYPE) {
+                item {
+                    AgentPanel(MaterialTheme.colorScheme.tertiaryContainer) {
+                        Text(stringResource(R.string.agent_termux_open_terminal))
+                        if (termuxIntent != null) Button(onClick = { context.startActivity(termuxIntent) }) {
+                            Text(stringResource(R.string.agent_termux_open))
+                        }
+                    }
+                }
+            }
             if (task.phase == AgentPhase.APPROVAL) {
                 item(key = "approval-${task.token}") {
                     val run = task.runs.last()
@@ -212,6 +227,16 @@ fun AgentWorkspace(
                 item {
                     AgentPanel {
                         Text(stringResource(R.string.agent_warning))
+                        if (termuxIntent != null) {
+                            TextButton(onClick = { termuxPermission.launch(AgentTermux.PERMISSION) }) {
+                                Text(stringResource(R.string.agent_termux_permission))
+                            }
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+                                    Text(stringResource(R.string.agent_termux_accessibility))
+                                }
+                            }
+                        }
                         OutlinedTextField(
                             value = goal,
                             onValueChange = { goal = it },

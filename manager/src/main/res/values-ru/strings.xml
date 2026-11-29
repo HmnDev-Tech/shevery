@@ -787,4 +787,16 @@
     <string name="agent_step_count">Шаг %1$d</string>
     <string name="agent_action_done">Выполнено</string>
     <string name="agent_action_failed">Ошибка</string>
+    <string name="agent_termux_permission">Разрешить запуск команд в Termux</string>
+    <string name="agent_termux_permission_missing">Выдайте Shevery разрешение на запуск команд в Termux. В настройках Termux включите allow-external-apps.</string>
+    <string name="agent_termux_accessibility">Агент Shevery · ввод в Termux</string>
+    <string name="agent_termux_accessibility_description">Вводит подтверждённый текст в активный терминал Termux, когда вы его открываете. Вы отправляете текст самостоятельно.</string>
+    <string name="agent_termux_unavailable">Служба команд Termux недоступна.</string>
+    <string name="agent_termux_no_result">Termux не вернул результат. Команда может всё ещё выполняться.</string>
+    <string name="agent_termux_input_api">Ввод в Termux через специальные возможности требует Android 13 или новее.</string>
+    <string name="agent_termux_input_disabled">Включите «Агент Shevery · ввод в Termux» в настройках специальных возможностей.</string>
+    <string name="agent_termux_open_terminal">Откройте Termux и выберите терминал для ввода подтверждённой строки.</string>
+    <string name="agent_termux_open">Открыть Termux</string>
+    <string name="agent_termux_typed">Текст передан в терминал. Проверьте строку в Termux и нажмите Enter самостоятельно.</string>
+    <string name="agent_termux_input_timeout">Терминал Termux не получил фокус вовремя. Текст не был отправлен.</string>
 </resources>

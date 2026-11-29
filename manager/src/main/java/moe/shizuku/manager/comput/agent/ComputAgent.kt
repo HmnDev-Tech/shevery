@@ -18,6 +18,12 @@ enum class AgentStepKind {
 
     /** Controls one of the connected (authorized) apps on the device. */
     APP,
+    APP_ACTION,
+    MODULE_SEARCH,
+    MODULE_INSTALL,
+    MODULE_DELETE,
+    TERMUX_RUN,
+    TERMUX_TYPE,
 }
 
 data class AgentModuleInfo(
@@ -27,6 +33,8 @@ data class AgentModuleInfo(
     val hasService: Boolean,
     val hasAction: Boolean = false,
     val enabled: Boolean = true,
+    val blocked: String? = null,
+    val hasWebUi: Boolean = false,
 )
 
 data class AgentAppInfo(
@@ -35,6 +43,7 @@ data class AgentAppInfo(
     val uid: Int,
     val granted: Boolean = true,
     val versionName: String? = null,
+    val agentActions: List<String> = emptyList(),
 )
 
 data class AgentStep(
@@ -75,12 +84,14 @@ object ComputAgent {
     fun modulesContext(modules: List<AgentModuleInfo>): String {
         if (modules.isEmpty()) return "No ADB modules are installed."
         return buildString {
-            append("Installed ADB modules (module tools accept only these ids):\n")
+            append("Installed ADB modules:\n")
             modules.take(MAX_CONTEXT_MODULES).forEach { m ->
                 append("- id=\"").append(m.id).append("\" name=\"").append(m.name).append("\"")
                 append(" enabled=").append(m.enabled)
                 append(" service=").append(m.hasService)
                 append(" action=").append(m.hasAction)
+                append(" webUi=").append(m.hasWebUi)
+                m.blocked?.let { append(" policy: ").append(it) }
                 if (m.description.isNotBlank()) append(" — ").append(m.description.take(140))
                 append("\n")
             }
@@ -100,6 +111,7 @@ object ComputAgent {
                 append("- package=\"").append(a.packageName).append("\" name=\"")
                     .append(a.label.take(80)).append("\"")
                 append(" granted=").append(a.granted)
+                if (a.agentActions.isNotEmpty()) append(" appActions=").append(a.agentActions.joinToString(","))
                 if (!a.versionName.isNullOrBlank()) append(" version=").append(a.versionName)
                 append("\n")
             }
@@ -135,6 +147,13 @@ object ComputAgent {
         append("apps listed above are accepted.\n")
         append("4. module — {\"name\":\"module\",\"module_id\":\"<id>\",")
         append("\"action\":\"service|action\"}. Only installed modules listed above are accepted.\n\n")
+        append("5. module_search — {\"name\":\"module_search\",\"query\":\"<catalog search>\"}.\n")
+        append("6. module_install — {\"name\":\"module_install\",\"module_id\":\"<catalog id>\"}. Use a result from module_search.\n")
+        append("7. module_delete — {\"name\":\"module_delete\",\"module_id\":\"<installed id>\"}. Use only when asked to remove it.\n")
+        append("8. app_action — {\"name\":\"app_action\",\"package\":\"<granted package>\",\"operation\":\"<advertised action>\"}.\n")
+        append("9. termux — {\"name\":\"termux\",\"command\":\"<Termux shell command>\"}. Runs in Termux and returns output if configured.\n")
+        append("10. termux_type — {\"name\":\"termux_type\",\"command\":\"<single line>\"}. Types into the focused Termux terminal after the user opens it. The user submits it manually.\n\n")
+        append("If a tool reports that access is disabled, identify the required setting. Never substitute shell, Accessibility or another tool to bypass a denied permission or user decision.\n")
         append("RESPONSE FORMAT — return ONLY one JSON object, no markdown, no prose:\n")
         append("{\"thought\":\"one short sentence in the user's language\",")
         append("\"tool\":{\"name\":\"shell\",\"command\":\"...\"}}\n")
@@ -170,7 +189,12 @@ object ComputAgent {
                         AgentStepKind.SHELL -> "shell"
                         AgentStepKind.MODULE_SERVICE -> "module service"
                         AgentStepKind.MODULE_ACTION -> "module action"
-                        AgentStepKind.APP -> "app ${action.step.appOperation ?: "launch"}"
+                        AgentStepKind.APP, AgentStepKind.APP_ACTION -> "app ${action.step.appOperation ?: "launch"}"
+                        AgentStepKind.MODULE_SEARCH -> "catalog search"
+                        AgentStepKind.MODULE_INSTALL -> "module install"
+                        AgentStepKind.MODULE_DELETE -> "module delete"
+                        AgentStepKind.TERMUX_RUN -> "Termux shell"
+                        AgentStepKind.TERMUX_TYPE -> "Termux input"
                     }
                 )
                 append(": ").append(action.step.target)
@@ -290,7 +314,23 @@ object ComputAgent {
                     AgentStep(AgentStepKind.SHELL, command, thought)
                 }
 
-                "app", "application", "launch" -> {
+                "termux", "termux_type" -> {
+                    val command = field("command", "cmd")
+                    require(command.isNotBlank()) { "The Termux step has no command." }
+                    AgentStep(if (name == "termux") AgentStepKind.TERMUX_RUN else AgentStepKind.TERMUX_TYPE,
+                        command, thought)
+                }
+
+                "module_search" -> AgentStep(AgentStepKind.MODULE_SEARCH, field("query", "target"), thought)
+
+                "module_install", "module_delete" -> {
+                    val id = field("module_id", "id", "target")
+                    require(id.isNotBlank()) { "The module operation requires a module ID." }
+                    AgentStep(if (name == "module_install") AgentStepKind.MODULE_INSTALL else AgentStepKind.MODULE_DELETE,
+                        id, thought)
+                }
+
+                "app", "application", "launch", "app_action" -> {
                     val pkg = field("package", "package_name", "packageName", "target")
                     if (pkg.isEmpty()) {
                         return Result.failure(
@@ -300,7 +340,8 @@ object ComputAgent {
                     val operation = field("operation", "op", "app_operation")
                         .ifBlank { if (name == "launch") "launch" else "launch" }
                         .lowercase()
-                    AgentStep(AgentStepKind.APP, pkg, thought, operation)
+                    AgentStep(if (name == "app_action") AgentStepKind.APP_ACTION else AgentStepKind.APP,
+                        pkg, thought, operation)
                 }
 
                 "module", "module_service", "module_action", "service" -> {
@@ -315,10 +356,14 @@ object ComputAgent {
                         name == "module_action" || action == "action" || action == "run_action"
                     ) {
                         AgentStepKind.MODULE_ACTION
-                    } else {
+                    } else if (name == "module_service" || name == "service" || action in listOf("service", "run_service")) {
                         AgentStepKind.MODULE_SERVICE
+                    } else {
+                        require(action.isBlank()) { "Unknown module script action: $action" }
+                        // Older providers omit the operation; prefer action.sh if it exists.
+                        AgentStepKind.MODULE_ACTION
                     }
-                    AgentStep(kind, id, thought)
+                    AgentStep(kind, id, thought, appOperation = if (action.isBlank() && name == "module") "auto" else null)
                 }
 
                 else -> {

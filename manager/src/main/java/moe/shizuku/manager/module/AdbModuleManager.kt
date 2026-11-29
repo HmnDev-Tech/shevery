@@ -141,7 +141,8 @@ object AdbModuleManager {
         onLog: (String) -> Unit = {},
         onProgress: (Float?) -> Unit = {},
         expectedModuleId: String? = null,
-        expectedVersionCode: Long? = null
+        expectedVersionCode: Long? = null,
+        replaceExisting: Boolean = true,
     ): AdbModule = withContext(Dispatchers.IO) {
         val temp = File.createTempFile("adb_module_", ".zip", context.cacheDir)
         try {
@@ -200,6 +201,7 @@ object AdbModuleManager {
                 val installedModule = storageMutex.withLock {
                     val modulesDir = modulesRoot(context)
                     val target = File(modulesDir, id)
+                    check(replaceExisting || !target.exists()) { "Module $id is already installed." }
                     val staging = File(modulesDir, ".$id.installing")
                     val backup = File(modulesDir, ".$id.old")
                     if (!target.exists() && backup.exists()) {

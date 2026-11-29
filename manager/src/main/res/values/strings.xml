@@ -1222,4 +1222,16 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="agent_step_count">Step %1$d</string>
     <string name="agent_action_done">Completed</string>
     <string name="agent_action_failed">Failed</string>
+    <string name="agent_termux_permission">Allow running commands in Termux</string>
+    <string name="agent_termux_permission_missing">Grant Shevery the permission to run commands in Termux. In Termux, enable allow-external-apps in its configuration.</string>
+    <string name="agent_termux_accessibility">Shevery Agent · Termux input</string>
+    <string name="agent_termux_accessibility_description">Types approved text into the focused Termux terminal when you open it. You submit the text yourself.</string>
+    <string name="agent_termux_unavailable">Termux command service is unavailable.</string>
+    <string name="agent_termux_no_result">Termux did not return a result. The command may still be running.</string>
+    <string name="agent_termux_input_api">Termux input through Accessibility requires Android 13 or newer.</string>
+    <string name="agent_termux_input_disabled">Enable Shevery Agent · Termux input in Accessibility settings.</string>
+    <string name="agent_termux_open_terminal">Open Termux and focus the terminal to insert the approved line.</string>
+    <string name="agent_termux_open">Open Termux</string>
+    <string name="agent_termux_typed">The text was sent to the terminal. Check the line in Termux and press Enter yourself.</string>
+    <string name="agent_termux_input_timeout">The Termux terminal did not gain focus in time. No text was sent.</string>
 </resources>
