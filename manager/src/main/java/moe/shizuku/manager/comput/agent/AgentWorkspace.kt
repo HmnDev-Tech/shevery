@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -130,9 +131,14 @@ fun AgentWorkspace(
                     stringResource(R.string.home_agent_title),
                     Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 12.dp),
                     style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                TextButton(onClick = { historyOpen = true }) {
-                    Text(stringResource(R.string.comput_agent_history))
+                IconButton(onClick = { historyOpen = true }) {
+                    Icon(
+                        painterResource(R.drawable.ic_settings_backup_restore_24dp),
+                        contentDescription = stringResource(R.string.comput_agent_history),
+                    )
                 }
             }
         }
