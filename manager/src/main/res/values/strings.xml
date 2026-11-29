@@ -1199,4 +1199,12 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="home_agent_running">Shevery service is running</string>
     <string name="home_agent_stopped">Shevery service is stopped</string>
     <string name="home_agent_working">Waiting for the provider…</string>
+    <string name="home_agent_review_advice">Agent can make mistakes. Review its advice before using it in the console or modules.</string>
+    <string name="home_agent_diagnostics">Attach to the request</string>
+    <string name="home_agent_service_details">Shevery service</string>
+    <string name="home_agent_service_details_summary">Android SDK, service status, UID and API version</string>
+    <string name="home_agent_module_details">Module summary</string>
+    <string name="home_agent_module_details_summary">Counts of installed and enabled modules and service scripts</string>
+    <string name="home_agent_console_summary">Open the shell console to run a command</string>
+    <string name="home_agent_modules_summary">Open installed modules and their actions</string>
 </resources>

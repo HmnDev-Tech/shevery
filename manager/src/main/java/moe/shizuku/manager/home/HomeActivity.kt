@@ -37,6 +37,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -388,6 +389,15 @@ abstract class HomeActivity : AppActivity() {
                     PluginContract.TARGET_SECTION_AUTOMATION
             }
             var selectedTab by rememberSaveable { mutableIntStateOf(if (isTargetAutomation) 3 else 0) }
+            val agentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                if (result.resultCode == RESULT_OK) {
+                    when (result.data?.getStringExtra(HomeAgentActivity.EXTRA_DESTINATION)) {
+                        HomeAgentActivity.DESTINATION_MODULES -> selectedTab = 1
+                        HomeAgentActivity.DESTINATION_CONSOLE -> selectedTab = 2
+                        else -> Unit
+                    }
+                }
+            }
             var settingsTargetSection by remember {
                 mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
             }
@@ -675,6 +685,9 @@ abstract class HomeActivity : AppActivity() {
                                         selectedTab = 3
                                     },
                                     onOpenModules = { selectedTab = 1 },
+                                    onOpenAgent = {
+                                        agentLauncher.launch(Intent(this@HomeActivity, HomeAgentActivity::class.java))
+                                    },
                                     onOpenAccessibility = {
                                         startActivity(Intent(this@HomeActivity, AccessibilityManagerActivity::class.java))
                                     },
@@ -1325,6 +1338,7 @@ private fun HomeScreen(
     onOpenAutomationSettings: () -> Unit = {},
     onOpenCompatStubs: () -> Unit = {},
     onOpenModules: () -> Unit,
+    onOpenAgent: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenDeviceOwner: () -> Unit,
     listState: LazyListState = rememberLazyListState()
@@ -1535,7 +1549,7 @@ private fun HomeScreen(
                             icon = R.drawable.ic_learn_more_24dp,
                             title = stringResource(R.string.home_agent_title),
                             body = stringResource(R.string.home_agent_summary),
-                            onClick = { context.startActivity(Intent(context, HomeAgentActivity::class.java)) }
+                            onClick = onOpenAgent
                         )
                     }
 

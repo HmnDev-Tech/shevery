@@ -764,4 +764,12 @@
     <string name="home_agent_running">Служба Shevery запущена</string>
     <string name="home_agent_stopped">Служба Shevery остановлена</string>
     <string name="home_agent_working">Ожидание ответа провайдера…</string>
+    <string name="home_agent_review_advice">Агент может ошибаться. Проверьте его советы перед применением в консоли или модулях.</string>
+    <string name="home_agent_diagnostics">Приложить к запросу</string>
+    <string name="home_agent_service_details">Служба Shevery</string>
+    <string name="home_agent_service_details_summary">Версия Android SDK, состояние службы, UID и версия API</string>
+    <string name="home_agent_module_details">Сводка модулей</string>
+    <string name="home_agent_module_details_summary">Число установленных и включённых модулей и модулей со службой</string>
+    <string name="home_agent_console_summary">Открыть консоль для запуска команды</string>
+    <string name="home_agent_modules_summary">Открыть установленные модули и их действия</string>
 </resources>

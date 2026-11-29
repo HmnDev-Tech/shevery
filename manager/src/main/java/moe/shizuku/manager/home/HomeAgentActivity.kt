@@ -1,26 +1,47 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package moe.shizuku.manager.home
 
+import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppActivity
 import moe.shizuku.manager.commandium.AiProviderRepository
+import moe.shizuku.manager.module.AdbModuleManager
+import moe.shizuku.manager.ui.compose.ExpressiveSegmentedItem
+import moe.shizuku.manager.ui.compose.ExpressiveSegmentedSection
+import moe.shizuku.manager.ui.compose.GroupDivider
+import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
+import moe.shizuku.manager.ui.compose.SwitchSettingsRow
 import moe.shizuku.manager.utils.AiClient
 import rikka.shizuku.Shizuku
 
@@ -36,55 +57,145 @@ class HomeAgentActivity : AppActivity() {
             ShizukuExpressiveTheme {
                 ShizukuLazyScaffold(
                     title = stringResource(R.string.home_agent_title),
-                    onNavigateUp = { finish() }
+                    onNavigateUp = { finish() },
+                    maxContentWidth = 680.dp,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
-                        OutlinedTextField(
-                            value = state.prompt,
-                            onValueChange = HomeAgentSession::edit,
-                            label = { Text(stringResource(R.string.home_agent_prompt)) },
-                            enabled = !state.running,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = if (provider != null && ready) {
+                                        "${provider.name} · ${provider.model}"
+                                    } else {
+                                        stringResource(R.string.comput_ai_error_hint)
+                                    },
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    stringResource(R.string.home_agent_review_advice),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
                     }
                     item {
-                        Button(
-                            onClick = HomeAgentSession::send,
-                            enabled = ready && !state.running && state.prompt.isNotBlank()
-                        ) { Text(stringResource(R.string.home_agent_send)) }
+                        SettingsGroup(title = stringResource(R.string.home_agent_diagnostics)) {
+                            SwitchSettingsRow(
+                                icon = R.drawable.ic_terminal_24,
+                                title = stringResource(R.string.home_agent_service_details),
+                                summary = stringResource(R.string.home_agent_service_details_summary),
+                                checked = state.includeService,
+                                enabled = !state.running,
+                                onCheckedChange = HomeAgentSession::includeService
+                            )
+                            GroupDivider()
+                            SwitchSettingsRow(
+                                icon = R.drawable.ic_adb_24dp,
+                                title = stringResource(R.string.home_agent_module_details),
+                                summary = stringResource(R.string.home_agent_module_details_summary),
+                                checked = state.includeModules,
+                                enabled = !state.running,
+                                onCheckedChange = HomeAgentSession::includeModules
+                            )
+                        }
                     }
-                    if (state.running) {
-                        item { Text(stringResource(R.string.home_agent_working)) }
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().animateContentSize(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = state.prompt,
+                                    onValueChange = HomeAgentSession::edit,
+                                    label = { Text(stringResource(R.string.home_agent_prompt)) },
+                                    enabled = !state.running,
+                                    minLines = 2,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = { HomeAgentSession.send(applicationContext) },
+                                    enabled = ready && !state.running && state.prompt.isNotBlank()
+                                ) { Text(stringResource(R.string.home_agent_send)) }
+                                if (state.running) {
+                                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                                    Text(stringResource(R.string.home_agent_working))
+                                }
+                                if (state.failed) {
+                                    Text(stringResource(R.string.comput_ai_error_hint))
+                                }
+                                if (state.answer.isNotBlank()) {
+                                    SelectionContainer { Text(state.answer) }
+                                }
+                            }
+                        }
                     }
-                    if (state.failed || !ready) {
-                        item { Text(stringResource(R.string.comput_ai_error_hint)) }
-                    }
-                    if (state.answer.isNotBlank()) {
-                        item { SelectionContainer { Text(state.answer) } }
+                    item {
+                        ExpressiveSegmentedSection(stringResource(R.string.home_tool_actions)) {
+                            ExpressiveSegmentedItem(
+                                0, 2, R.drawable.ic_terminal_24,
+                                stringResource(R.string.comput_title),
+                                summary = stringResource(R.string.home_agent_console_summary)
+                            ) { openTool(DESTINATION_CONSOLE) }
+                            ExpressiveSegmentedItem(
+                                1, 2, R.drawable.ic_adb_24dp,
+                                stringResource(R.string.modules_title),
+                                summary = stringResource(R.string.home_agent_modules_summary)
+                            ) { openTool(DESTINATION_MODULES) }
+                        }
                     }
                 }
             }
         }
+    }
+
+    private fun openTool(destination: String) {
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_DESTINATION, destination))
+        finish()
+    }
+
+    companion object {
+        const val EXTRA_DESTINATION = "agent_destination"
+        const val DESTINATION_MODULES = "modules"
+        const val DESTINATION_CONSOLE = "console"
     }
 }
 
 private object HomeAgentSession {
     data class State(
         val prompt: String = "",
+        val includeService: Boolean = false,
+        val includeModules: Boolean = false,
         val running: Boolean = false,
         val answer: String = "",
-        val failed: Boolean = false,
+        val failed: Boolean = false
     )
 
-    // The request and its result belong to the app process, independent of the screen lifecycle.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val state = MutableStateFlow(State())
 
-    fun edit(prompt: String) {
-        if (!state.value.running) state.value = state.value.copy(prompt = prompt)
+    fun edit(prompt: String) = editState { it.copy(prompt = prompt) }
+    fun includeService(include: Boolean) = editState { it.copy(includeService = include) }
+    fun includeModules(include: Boolean) = editState { it.copy(includeModules = include) }
+
+    private fun editState(edit: (State) -> State) {
+        if (!state.value.running) state.value = edit(state.value)
     }
 
-    fun send() {
+    fun send(context: Context) {
         val current = state.value
         if (current.running || current.prompt.isBlank()) return
         val provider = AiProviderRepository.getActive() ?: return
@@ -92,16 +203,55 @@ private object HomeAgentSession {
         if (provider.model.isBlank() || credential.isBlank()) return
         state.value = current.copy(running = true, answer = "", failed = false)
         scope.launch {
-            val service = if (Shizuku.pingBinder()) "running" else "stopped"
-            val result = AiClient.chatCompletion(
-                baseUrl = provider.baseUrl,
-                apiKey = credential,
-                model = provider.model,
-                systemPrompt = "Help diagnose Shevery on Android. Its service is $service. " +
-                    "You can explain settings and troubleshooting steps. You cannot execute actions.",
-                userPrompt = current.prompt.trim()
-            )
-            state.value = current.copy(answer = result.getOrDefault(""), failed = result.isFailure)
+            try {
+                val contextSummary = collectDiagnostics(context, current)
+                val request = if (contextSummary.isBlank()) current.prompt.trim() else {
+                    "${current.prompt.trim()}\n\nDevice diagnostics selected by the user:\n$contextSummary"
+                }
+                val result = AiClient.chatCompletion(
+                    baseUrl = provider.baseUrl,
+                    apiKey = credential,
+                    model = provider.model,
+                    systemPrompt = "Help diagnose Shevery on Android using the user's question and any provided diagnostics. " +
+                        "You can explain the evidence and suggest next steps. Do not claim to have executed actions.",
+                    userPrompt = request
+                )
+                state.value = current.copy(answer = result.getOrDefault(""), failed = result.isFailure)
+            } catch (e: CancellationException) {
+                state.value = current
+                throw e
+            } catch (_: Exception) {
+                state.value = current.copy(answer = "", failed = true)
+            }
         }
+    }
+
+    private suspend fun collectDiagnostics(context: Context, request: State): String {
+        val service = if (request.includeService) {
+            withContext(Dispatchers.IO) {
+                val binder = try {
+                    if (Shizuku.pingBinder()) {
+                        "running (UID ${Shizuku.getUid()}, API ${Shizuku.getVersion()})"
+                    } else {
+                        "stopped"
+                    }
+                } catch (_: Exception) {
+                    "unavailable"
+                }
+                "Android SDK ${Build.VERSION.SDK_INT}; Shevery service: $binder."
+            }
+        } else null
+        val modules = if (request.includeModules) {
+            try {
+                val installed = AdbModuleManager.listModules(context)
+                "ADB modules: ${installed.size} installed, ${installed.count { it.enabled }} enabled, " +
+                    "${installed.count { it.hasService }} with a service script."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                "ADB module counts unavailable."
+            }
+        } else null
+        return listOfNotNull(service, modules).joinToString("\n")
     }
 }
