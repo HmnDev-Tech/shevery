@@ -863,7 +863,6 @@ private fun ModuleButton(
 @Composable
 fun ModuleLiveConsoleDialog(
     live: AdbModuleManager.LiveModuleOutput,
-    onAskAi: () -> Unit,
     onRunAction: (() -> Unit)? = null,
     onRerun: (() -> Unit)? = null,
     onHide: () -> Unit,
