@@ -22,6 +22,8 @@ import android.os.Build
 import android.text.TextUtils
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -64,8 +66,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
-import moe.shizuku.manager.ui.compose.LocalFloatingNavBarVisible
+import moe.shizuku.manager.ui.compose.LocalReducedMotion
+import moe.shizuku.manager.guide.LocalShakeGuideActive
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringArrayResource
@@ -94,7 +98,6 @@ import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.module.catalog.GitHubAccountSettings
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.stealth.StealthApkGenerator
-import moe.shizuku.manager.commandium.AiProviderRepository
 import moe.shizuku.manager.module.update.AppUpdateSettingsGroup
 import moe.shizuku.manager.receiver.BootCompleteReceiver
 import moe.shizuku.manager.adb.AdbArm
@@ -128,7 +131,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Lifecycle.State
 import android.widget.Toast
 import moe.shizuku.manager.utils.BackupRestoreUtil
-import moe.shizuku.manager.utils.AiExplainUtil
 
 enum class SettingsSection(
     @param:StringRes val titleRes: Int,
@@ -164,11 +166,6 @@ enum class SettingsSection(
         R.string.settings_update_group_title,
         R.string.settings_section_updates_summary,
         R.drawable.ic_system_update_24
-    ),
-    AI(
-        R.string.comput_settings,
-        R.string.settings_section_ai_summary,
-        R.drawable.ic_code_24dp
     ),
     BACKUPS(
         R.string.settings_backups_title,
@@ -216,7 +213,6 @@ internal fun SettingsNav.guideTopic(): GuideTopic? = when (this) {
         SettingsSection.DEVICE_OWNER -> GuideTopic.DEVICE_OWNER
         SettingsSection.MODULES -> GuideTopic.MODULE_POLICY
         SettingsSection.UPDATES -> GuideTopic.UPDATES
-        SettingsSection.AI -> GuideTopic.COMMANDIUM
         SettingsSection.AUTOMATION -> GuideTopic.CONNECTORS
         SettingsSection.LAB -> GuideTopic.LAB
         SettingsSection.EXTRAS -> GuideTopic.FAQ
@@ -349,20 +345,6 @@ fun SettingsScreen(
     var recommandAction by remember {
         mutableStateOf(ModuleSettings.recommandForAction())
     }
-    var computAiName by remember {
-        mutableStateOf(ModuleSettings.getComputAiName())
-    }
-    var computAiBaseUrl by remember {
-        mutableStateOf(ModuleSettings.getComputAiBaseUrl())
-    }
-    var computAiModel by remember {
-        mutableStateOf(ModuleSettings.getComputAiModel())
-    }
-    var computRecommand by remember {
-        mutableStateOf(ModuleSettings.isComputRecommandEnabled())
-    }
-    var showAiManager by remember { mutableStateOf(false) }
-    var aiProvidersVersion by remember { mutableStateOf(0) }
     var showMissingPermissionDialog by remember { mutableStateOf(false) }
     var connectorEnabled by remember { mutableStateOf(ModuleSettings.isConnectorEnabled()) }
     var authToken by remember { mutableStateOf(ShizukuSettings.getAuthToken()) }
@@ -370,7 +352,6 @@ fun SettingsScreen(
     var verboseLogging by remember { mutableStateOf(ModuleSettings.isVerboseLogging()) }
     var notifyRecovery by remember { mutableStateOf(ModuleSettings.isNotifyOnRecovery()) }
     var autoRefresh by remember { mutableStateOf(ModuleSettings.isAutoRefreshOnResume()) }
-    var aiExplain by remember { mutableStateOf(ModuleSettings.isComputAiExplainEnabled()) }
     var expHaptics by remember { mutableStateOf(ModuleSettings.isServiceStateHapticsEnabled()) }
     var expUptime by remember { mutableStateOf(ModuleSettings.isServiceUptimeShown()) }
     var expKeepScreen by remember { mutableStateOf(ModuleSettings.isKeepScreenOnWhileStarting()) }
@@ -391,23 +372,6 @@ fun SettingsScreen(
             nav = SettingsNav.Section(targetSection)
             onTargetSectionConsumed?.invoke()
         }
-    }
-
-    // AI Provider manager replaces the whole Settings screen while open:
-    // composing it after the Scaffold stacked a second TopAppBar over this
-    // screen's (dead touches on its buttons); early-return keeps one top bar.
-    if (showAiManager) {
-        BackHandler { showAiManager = false }
-        AiManagerScreen(
-            onNavigateUp = { showAiManager = false },
-            onChanged = {
-                aiProvidersVersion++
-                computAiName = ModuleSettings.getComputAiName()
-                computAiBaseUrl = ModuleSettings.getComputAiBaseUrl()
-                computAiModel = ModuleSettings.getComputAiModel()
-            }
-        )
-        return
     }
 
     fun tcpModeNeedsRestart(enabled: Boolean): Boolean {
@@ -510,10 +474,6 @@ fun SettingsScreen(
                 moduleBackground = ModuleSettings.allowBackgroundActions()
                 recommandWebUi = ModuleSettings.recommandForWebUi()
                 recommandAction = ModuleSettings.recommandForAction()
-                computAiName = ModuleSettings.getComputAiName()
-                computAiBaseUrl = ModuleSettings.getComputAiBaseUrl()
-                computAiModel = ModuleSettings.getComputAiModel()
-                computRecommand = ModuleSettings.isComputRecommandEnabled()
                 classicNav = ShizukuSettings.isClassicNav()
                 swipeBetweenTabs = ShizukuSettings.isSwipeBetweenTabs()
                 motionBlur = ShizukuSettings.isMotionBlurEnabled()
@@ -524,7 +484,6 @@ fun SettingsScreen(
                 verboseLogging = ModuleSettings.isVerboseLogging()
                 notifyRecovery = ModuleSettings.isNotifyOnRecovery()
                 autoRefresh = ModuleSettings.isAutoRefreshOnResume()
-                aiExplain = ModuleSettings.isComputAiExplainEnabled()
                 expHaptics = ModuleSettings.isServiceStateHapticsEnabled()
                 expUptime = ModuleSettings.isServiceUptimeShown()
                 expKeepScreen = ModuleSettings.isKeepScreenOnWhileStarting()
@@ -573,6 +532,9 @@ fun SettingsScreen(
     }
 
     val motion = MaterialTheme.motionScheme
+    val reducedMotion = LocalReducedMotion.current
+    val direction = if (LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) -1 else 1
+    val settingsActive = LocalShakeGuideActive.current
     AnimatedContent(
         targetState = nav,
         transitionSpec = {
@@ -593,19 +555,15 @@ fun SettingsScreen(
                 initialState is SettingsNav.Recommendations -> false
                 else -> true
             }
-            if (forward) {
-                (slideInHorizontally(animationSpec = motion.defaultSpatialSpec()) { fullWidth -> fullWidth } +
-                    fadeIn(animationSpec = motion.defaultEffectsSpec()))
-                    .togetherWith(
-                        slideOutHorizontally(animationSpec = motion.defaultSpatialSpec()) { fullWidth -> -fullWidth / 4 } +
-                            fadeOut(animationSpec = motion.defaultEffectsSpec())
-                    )
+            val sign = if (forward) direction else -direction
+            if (reducedMotion) {
+                EnterTransition.None togetherWith ExitTransition.None
             } else {
-                (slideInHorizontally(animationSpec = motion.defaultSpatialSpec()) { fullWidth -> -fullWidth / 4 } +
-                    fadeIn(animationSpec = motion.defaultEffectsSpec()))
+                (slideInHorizontally(animationSpec = motion.defaultSpatialSpec()) { sign * it / 5 } +
+                    fadeIn(animationSpec = motion.fastEffectsSpec()))
                     .togetherWith(
-                        slideOutHorizontally(animationSpec = motion.defaultSpatialSpec()) { fullWidth -> fullWidth } +
-                            fadeOut(animationSpec = motion.defaultEffectsSpec())
+                        slideOutHorizontally(animationSpec = motion.defaultSpatialSpec()) { -sign * it / 5 } +
+                            fadeOut(animationSpec = motion.fastEffectsSpec())
                     )
             }
         },
@@ -613,43 +571,43 @@ fun SettingsScreen(
     ) { current ->
         when (current) {
             SettingsNav.UpdateSettings -> {
-                BackHandler { nav = SettingsNav.Section(SettingsSection.UPDATES) }
+                BackHandler(enabled = settingsActive && current == nav) { nav = SettingsNav.Section(SettingsSection.UPDATES) }
                 moe.shizuku.manager.module.update.UpdateSettingsScreen(
                     onNavigateUp = { nav = SettingsNav.Section(SettingsSection.UPDATES) }
                 )
             }
             SettingsNav.CompatStubs -> {
-                BackHandler { nav = SettingsNav.Section(SettingsSection.APPLICATION) }
+                BackHandler(enabled = settingsActive && current == nav) { nav = SettingsNav.Section(SettingsSection.APPLICATION) }
                 CompatStubsScreen(
                     onNavigateUp = { nav = SettingsNav.Section(SettingsSection.APPLICATION) }
                 )
             }
             SettingsNav.DeviceOwnerTransfer -> {
-                BackHandler { nav = SettingsNav.Section(SettingsSection.DEVICE_OWNER) }
+                BackHandler(enabled = settingsActive && current == nav) { nav = SettingsNav.Section(SettingsSection.DEVICE_OWNER) }
                 DeviceOwnerTransferScreen(
                     onNavigateUp = { nav = SettingsNav.Section(SettingsSection.DEVICE_OWNER) }
                 )
             }
             SettingsNav.DeviceOwnerDelegation -> {
-                BackHandler { nav = SettingsNav.Section(SettingsSection.DEVICE_OWNER) }
+                BackHandler(enabled = settingsActive && current == nav) { nav = SettingsNav.Section(SettingsSection.DEVICE_OWNER) }
                 DeviceOwnerDelegationScreen(
                     onNavigateUp = { nav = SettingsNav.Section(SettingsSection.DEVICE_OWNER) }
                 )
             }
             SettingsNav.ContributorsCredits -> {
-                BackHandler { nav = SettingsNav.Section(SettingsSection.ABOUT) }
+                BackHandler(enabled = settingsActive && current == nav) { nav = SettingsNav.Section(SettingsSection.ABOUT) }
                 ContributorsCreditsScreen(
                     onNavigateUp = { nav = SettingsNav.Section(SettingsSection.ABOUT) }
                 )
             }
             SettingsNav.Recommendations -> {
-                BackHandler { nav = SettingsNav.Section(SettingsSection.ABOUT) }
+                BackHandler(enabled = settingsActive && current == nav) { nav = SettingsNav.Section(SettingsSection.ABOUT) }
                 RecommendationsScreen(
                     onNavigateUp = { nav = SettingsNav.Section(SettingsSection.ABOUT) }
                 )
             }
             is SettingsNav.Section -> {
-                BackHandler { nav = SettingsNav.Hub }
+                BackHandler(enabled = settingsActive && current == nav) { nav = SettingsNav.Hub }
                 val sectionListState = remember(current.section) { LazyListState() }
                 ShizukuLazyScaffold(
                     title = stringResource(current.section.titleRes),
@@ -829,16 +787,6 @@ fun SettingsScreen(
                         SettingsSection.UPDATES -> updatesSectionContent(
                             onUpdateSettingsClick = { nav = SettingsNav.UpdateSettings }
                         )
-                        SettingsSection.AI -> aiSectionContent(
-                            aiProvidersVersion = aiProvidersVersion,
-                            computAiBaseUrl = computAiBaseUrl,
-                            computRecommand = computRecommand,
-                            onOpenAiManager = { showAiManager = true },
-                            onComputRecommandChange = { enabled ->
-                                ModuleSettings.setComputRecommandEnabled(enabled)
-                                computRecommand = enabled
-                            }
-                        )
                         SettingsSection.BACKUPS -> backupsSectionContent(
                             onBackup = {
                                 backupLauncher.launch("shevery_backup_${System.currentTimeMillis()}.zip")
@@ -873,7 +821,6 @@ fun SettingsScreen(
                             notifyRecovery = notifyRecovery,
                             autoRefresh = autoRefresh,
                             verboseLogging = verboseLogging,
-                            aiExplain = aiExplain,
                             expHaptics = expHaptics,
                             expUptime = expUptime,
                             expKeepScreen = expKeepScreen,
@@ -888,10 +835,6 @@ fun SettingsScreen(
                             onVerboseLoggingChange = { value ->
                                 verboseLogging = value
                                 ModuleSettings.setVerboseLogging(value)
-                            },
-                            onAiExplainChange = { value ->
-                                aiExplain = value
-                                ModuleSettings.setComputAiExplainEnabled(value)
                             },
                             onExpHapticsChange = { value ->
                                 expHaptics = value
@@ -1265,7 +1208,6 @@ fun SettingsScreen(
         )
     }
 
-    // AI Provider manager - early-returned at the top of this composable.
 
     if (showMissingPermissionDialog) {
         val serviceRunning = Shizuku.pingBinder()
@@ -1399,97 +1341,123 @@ private fun LazyListScope.applicationSectionContent(
     onOpenTcpPortDialog: () -> Unit,
     onTcpPortRandomizeChange: (Boolean) -> Unit
 ) {
-    item {
-        SettingsGroup(title = stringResource(R.string.settings_application)) {
-            SectionHeader(stringResource(R.string.settings_startup))
-            if (rooted) {
-                SwitchSettingsRow(
-                    icon = R.drawable.ic_server_restart,
-                    title = stringResource(R.string.settings_start_on_boot),
-                    summary = stringResource(R.string.settings_start_on_boot_summary),
-                    checked = startOnBoot,
-                    onCheckedChange = onStartOnBootChange
-                )
+    val wirelessStartupAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    val startupCount = (if (rooted) 1 else 0) + (if (wirelessStartupAvailable) 1 else 0)
+    if (startupCount > 0) {
+        item(key = "startup") {
+            ExpressiveSegmentedSection(title = stringResource(R.string.settings_startup)) {
+                if (rooted) {
+                    ExpressiveSegmentedToggle(
+                        index = 0, count = startupCount,
+                        icon = R.drawable.ic_server_restart,
+                        title = stringResource(R.string.settings_start_on_boot),
+                        summary = stringResource(R.string.settings_start_on_boot_summary),
+                        checked = startOnBoot,
+                        onCheckedChange = onStartOnBootChange
+                    )
+                }
+                if (wirelessStartupAvailable) {
+                    ExpressiveSegmentedToggle(
+                        index = startupCount - 1, count = startupCount,
+                        icon = R.drawable.ic_wadb_24,
+                        title = stringResource(R.string.settings_start_on_boot_adb),
+                        summary = stringResource(
+                            if (tcpMode) R.string.settings_start_on_boot_adb_summary
+                            else R.string.settings_start_on_boot_adb_summary_no_tcp
+                        ),
+                        checked = adbStartOnBoot,
+                        onCheckedChange = onAdbStartOnBootChange
+                    )
+                }
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                SwitchSettingsRow(
-                    icon = R.drawable.ic_wadb_24,
-                    title = stringResource(R.string.settings_start_on_boot_adb),
-                    summary = stringResource(
-                        if (tcpMode) R.string.settings_start_on_boot_adb_summary
-                        else R.string.settings_start_on_boot_adb_summary_no_tcp
-                    ),
-                    checked = adbStartOnBoot,
-                    onCheckedChange = onAdbStartOnBootChange
-                )
-            }
-            GroupDivider()
-            SectionHeader(stringResource(R.string.settings_service_group))
-            SwitchSettingsRow(
+        }
+    }
+    item(key = "service") {
+        ExpressiveSegmentedSection(title = stringResource(R.string.settings_service_group)) {
+            ExpressiveSegmentedToggle(
+                index = 0, count = 2,
                 icon = R.drawable.ic_server_restart,
                 title = stringResource(R.string.error_protect_title),
                 summary = stringResource(R.string.error_protect_summary),
                 checked = watchdog,
                 onCheckedChange = onWatchdogChange
             )
-            GroupDivider()
-            SwitchSettingsRow(
+            ExpressiveSegmentedToggle(
+                index = 1, count = 2,
                 icon = R.drawable.ic_outline_notifications_active_24,
                 title = stringResource(R.string.lab_notify_death_title),
                 summary = stringResource(R.string.lab_notify_death_summary),
                 checked = notifyDeath,
                 onCheckedChange = onNotifyDeathChange
             )
-            GroupDivider()
-            SwitchSettingsRow(
+        }
+    }
+    item(key = "adb") {
+        ExpressiveSegmentedSection(title = stringResource(R.string.settings_application_debugging)) {
+            ExpressiveSegmentedToggle(
+                index = 0, count = 2,
                 icon = R.drawable.ic_adb_24dp,
                 title = stringResource(R.string.settings_wifi_reassert_title),
                 summary = stringResource(R.string.settings_wifi_reassert_summary),
                 checked = wifiReassert,
                 onCheckedChange = onWifiReassertChange
             )
-            GroupDivider()
-            SettingsRow(
-                icon = R.drawable.ic_system_icon,
-                title = stringResource(R.string.settings_compat_stubs_title),
-                summary = stringResource(R.string.settings_compat_stubs_summary),
-                onClick = onOpenCompatStubs
-            )
-            if (showStealthRow) {
-                SettingsRow(
-                    icon = R.drawable.ic_system_icon,
-                    title = stringResource(R.string.settings_stealth_version),
-                    summary = stealthSummary,
-                    onClick = onOpenStealthDialog
-                )
-            }
-            SwitchSettingsRow(
+            ExpressiveSegmentedToggle(
+                index = 1, count = 2,
                 icon = R.drawable.ic_adb_24dp,
                 title = stringResource(R.string.settings_auto_disable_usb_debugging),
                 summary = stringResource(R.string.settings_auto_disable_usb_debugging_summary),
                 checked = autoDisableUsbDebugging,
                 onCheckedChange = onAutoDisableUsbDebuggingChange
             )
-            SwitchSettingsRow(
+        }
+    }
+    item(key = "tcp") {
+        ExpressiveSegmentedSection(title = stringResource(R.string.settings_application_tcp)) {
+            ExpressiveSegmentedToggle(
+                index = 0, count = 3,
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.settings_tcp_mode),
                 summary = stringResource(R.string.settings_tcp_mode_summary),
                 checked = tcpMode,
                 onCheckedChange = onTcpModeChange
             )
-            SettingsRow(
+            ExpressiveSegmentedItem(
+                index = 1, count = 3,
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.settings_tcp_port_title),
                 summary = stringResource(R.string.settings_tcp_port_summary, tcpModePort),
                 onClick = onOpenTcpPortDialog
             )
-            SwitchSettingsRow(
+            ExpressiveSegmentedToggle(
+                index = 2, count = 3,
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.settings_tcp_port_randomize_title),
                 summary = stringResource(R.string.settings_tcp_port_randomize_summary),
                 checked = tcpPortRandomized,
                 onCheckedChange = onTcpPortRandomizeChange
             )
+        }
+    }
+    item(key = "compatibility") {
+        ExpressiveSegmentedSection(title = stringResource(R.string.settings_application_compatibility)) {
+            val compatibilityCount = if (showStealthRow) 2 else 1
+            ExpressiveSegmentedItem(
+                index = 0, count = compatibilityCount,
+                icon = R.drawable.ic_system_icon,
+                title = stringResource(R.string.settings_compat_stubs_title),
+                summary = stringResource(R.string.settings_compat_stubs_summary),
+                onClick = onOpenCompatStubs
+            )
+            if (showStealthRow) {
+                ExpressiveSegmentedItem(
+                    index = 1, count = compatibilityCount,
+                    icon = R.drawable.ic_system_icon,
+                    title = stringResource(R.string.settings_stealth_version),
+                    summary = stealthSummary,
+                    onClick = onOpenStealthDialog
+                )
+            }
         }
     }
 }
@@ -1528,8 +1496,7 @@ private fun LazyListScope.appearanceSectionContent(
     item {
         ExpressiveSegmentedSection(title = stringResource(R.string.settings_appearance)) {
             val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            val count = if (dynamicColorAvailable) 6 else 5
-            val offset = if (dynamicColorAvailable) 1 else 0
+            val count = if (dynamicColorAvailable) 3 else 2
             ExpressiveSegmentedItem(
                 index = 0, count = count,
                 icon = R.drawable.ic_outline_dark_mode_24,
@@ -1547,7 +1514,19 @@ private fun LazyListScope.appearanceSectionContent(
                 )
             }
             ExpressiveSegmentedToggle(
-                index = 1 + offset, count = count,
+                index = count - 1, count = count,
+                icon = R.drawable.ic_system_icon,
+                title = stringResource(R.string.settings_autoscale_app),
+                summary = stringResource(R.string.settings_autoscale_app_summary),
+                checked = autoscaleApp,
+                onCheckedChange = onAutoscaleAppChange
+            )
+        }
+    }
+    item {
+        ExpressiveSegmentedSection(title = stringResource(R.string.settings_appearance_navigation)) {
+            ExpressiveSegmentedToggle(
+                index = 0, count = 2,
                 icon = R.drawable.ic_system_icon,
                 title = stringResource(R.string.settings_classic_nav),
                 summary = stringResource(R.string.settings_classic_nav_summary),
@@ -1555,28 +1534,24 @@ private fun LazyListScope.appearanceSectionContent(
                 onCheckedChange = onClassicNavChange
             )
             ExpressiveSegmentedToggle(
-                index = 2 + offset, count = count,
+                index = 1, count = 2,
                 icon = R.drawable.ic_outline_play_arrow_24,
                 title = stringResource(R.string.settings_swipe_between_tabs),
                 summary = stringResource(R.string.settings_swipe_between_tabs_summary),
                 checked = swipeBetweenTabs,
                 onCheckedChange = onSwipeBetweenTabsChange
             )
+        }
+    }
+    item {
+        ExpressiveSegmentedSection(title = "") {
             ExpressiveSegmentedToggle(
-                index = 3 + offset, count = count,
+                index = 0, count = 1,
                 icon = R.drawable.ic_code_24dp,
                 title = stringResource(R.string.settings_motion_blur),
                 summary = stringResource(R.string.settings_motion_blur_summary),
                 checked = motionBlur,
                 onCheckedChange = onMotionBlurChange
-            )
-            ExpressiveSegmentedToggle(
-                index = 4 + offset, count = count,
-                icon = R.drawable.ic_system_icon,
-                title = stringResource(R.string.settings_autoscale_app),
-                summary = stringResource(R.string.settings_autoscale_app_summary),
-                checked = autoscaleApp,
-                onCheckedChange = onAutoscaleAppChange
             )
         }
     }
@@ -1716,41 +1691,6 @@ private fun LazyListScope.updatesSectionContent(
     }
 }
 
-private fun LazyListScope.aiSectionContent(
-    aiProvidersVersion: Int,
-    computAiBaseUrl: String?,
-    computRecommand: Boolean,
-    onOpenAiManager: () -> Unit,
-    onComputRecommandChange: (Boolean) -> Unit
-) {
-    item {
-        ExpressiveSegmentedSection(title = stringResource(R.string.comput_settings)) {
-            ExpressiveSegmentedItem(
-                index = 0, count = 2,
-                icon = R.drawable.ic_code_24dp,
-                title = stringResource(R.string.comput_ai_provider_title),
-                summary = aiProvidersVersion.let {
-                    AiProviderRepository.getActive()?.let { active ->
-                        computProviderSummary(
-                            active.name,
-                            active.model.ifBlank { AiExplainUtil.resolveModel(active.baseUrl) },
-                        )
-                    } ?: computAiBaseUrl
-                },
-                onClick = onOpenAiManager
-            )
-            ExpressiveSegmentedToggle(
-                index = 1, count = 2,
-                icon = R.drawable.ic_warning_24,
-                title = stringResource(R.string.comput_recommand_title),
-                summary = stringResource(R.string.comput_recommand_summary),
-                checked = computRecommand,
-                onCheckedChange = onComputRecommandChange
-            )
-        }
-    }
-}
-
 private fun LazyListScope.backupsSectionContent(
     onBackup: () -> Unit,
     onRestore: () -> Unit
@@ -1836,38 +1776,44 @@ private fun LazyListScope.automationSectionContent(
                 title = stringResource(R.string.automation_plugin_method_title),
                 summary = stringResource(R.string.automation_plugin_method_summary)
             )
-            GroupDivider()
-            SectionHeader(stringResource(R.string.automation_dialog_actions_header))
+        }
+    }
+    item {
+        ExpressiveSegmentedSection(title = stringResource(R.string.automation_dialog_actions_header)) {
             listOf(
                 "com.hamondev.shevery.action.START_SERVER" to stringResource(R.string.automation_action_start),
                 "com.hamondev.shevery.action.STOP_SERVER" to stringResource(R.string.automation_action_stop),
                 "com.hamondev.shevery.action.RESTART_SERVER" to stringResource(R.string.automation_action_restart),
                 "com.hamondev.shevery.action.TOGGLE_SERVER" to stringResource(R.string.automation_action_toggle),
-            ).forEach { (action, label) ->
-                SettingsRow(
+            ).forEachIndexed { index, (action, label) ->
+                ExpressiveSegmentedItem(
+                    index = index, count = 4,
                     icon = R.drawable.ic_outline_play_arrow_24,
                     title = label,
                     summary = action,
                     onClick = { onCopy(action) }
                 )
-                GroupDivider()
             }
-            SectionHeader(stringResource(R.string.automation_dialog_target_header))
-            SettingsRow(
+        }
+    }
+    item {
+        ExpressiveSegmentedSection(title = stringResource(R.string.automation_dialog_target_header)) {
+            ExpressiveSegmentedItem(
+                index = 0, count = 3,
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.automation_package_label),
                 summary = context.packageName,
                 onClick = { onCopy(context.packageName) }
             )
-            GroupDivider()
-            SettingsRow(
+            ExpressiveSegmentedItem(
+                index = 1, count = 3,
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.automation_target_component_label),
                 summary = targetComponent,
                 onClick = { onCopy(targetComponent) }
             )
-            GroupDivider()
-            SettingsRow(
+            ExpressiveSegmentedItem(
+                index = 2, count = 3,
                 icon = R.drawable.ic_terminal_24,
                 title = stringResource(R.string.home_automation_label_shell),
                 summary = shellCommand,
@@ -1882,14 +1828,12 @@ private fun LazyListScope.extrasSectionContent(
     notifyRecovery: Boolean,
     autoRefresh: Boolean,
     verboseLogging: Boolean,
-    aiExplain: Boolean,
     expHaptics: Boolean,
     expUptime: Boolean,
     expKeepScreen: Boolean,
     onNotifyRecoveryChange: (Boolean) -> Unit,
     onAutoRefreshChange: (Boolean) -> Unit,
     onVerboseLoggingChange: (Boolean) -> Unit,
-    onAiExplainChange: (Boolean) -> Unit,
     onExpHapticsChange: (Boolean) -> Unit,
     onExpUptimeChange: (Boolean) -> Unit,
     onExpKeepScreenChange: (Boolean) -> Unit,
@@ -1977,19 +1921,6 @@ private fun LazyListScope.extrasSectionContent(
     }
 
     item {
-        ExpressiveSegmentedSection(title = stringResource(R.string.lab_ai_title)) {
-            ExpressiveSegmentedToggle(
-                index = 0, count = 1,
-                icon = R.drawable.ic_code_24dp,
-                title = stringResource(R.string.lab_ai_explain_title),
-                summary = stringResource(R.string.lab_ai_explain_summary),
-                checked = aiExplain,
-                onCheckedChange = onAiExplainChange
-            )
-        }
-    }
-
-    item {
         ExpressiveSegmentedSection(title = stringResource(R.string.lab_maintenance_title)) {
             ExpressiveSegmentedItem(
                 index = 0, count = 3,
@@ -2015,26 +1946,26 @@ private fun LazyListScope.extrasSectionContent(
         }
     }
 
-    // New experimental features live here; existing settings stay where they are.
     item {
-        SettingsGroup(title = stringResource(R.string.lab_experimental_title)) {
-            SwitchSettingsRow(
+        ExpressiveSegmentedSection(title = stringResource(R.string.lab_experimental_title)) {
+            ExpressiveSegmentedToggle(
+                index = 0, count = 3,
                 icon = R.drawable.ic_system_icon,
                 title = stringResource(R.string.lab_exp_haptics_title),
                 summary = stringResource(R.string.lab_exp_haptics_summary),
                 checked = expHaptics,
                 onCheckedChange = onExpHapticsChange
             )
-            GroupDivider()
-            SwitchSettingsRow(
+            ExpressiveSegmentedToggle(
+                index = 1, count = 3,
                 icon = R.drawable.ic_outline_info_24,
                 title = stringResource(R.string.lab_exp_uptime_title),
                 summary = stringResource(R.string.lab_exp_uptime_summary),
                 checked = expUptime,
                 onCheckedChange = onExpUptimeChange
             )
-            GroupDivider()
-            SwitchSettingsRow(
+            ExpressiveSegmentedToggle(
+                index = 2, count = 3,
                 icon = R.drawable.ic_server_restart,
                 title = stringResource(R.string.lab_exp_keep_screen_title),
                 summary = stringResource(R.string.lab_exp_keep_screen_summary),
@@ -2097,12 +2028,12 @@ private val contributors = listOf(
     ),
     Contributor(
         "Landon Moran",
-        "Core developer — AI providers and Commandium, Material 3 Expressive, ADB hardening, Compose migrations, i18n, code cleanup",
+        "Core developer — Material 3 Expressive, ADB hardening, Compose migrations, i18n, code cleanup",
         "https://github.com/LandonMoran"
     ),
     Contributor(
         "OptionString",
-        "Expressive floating navigation, Comput M3 redesign, launcher icons, settings layout and release workflow",
+        "Expressive floating navigation, launcher icons, settings layout and release workflow",
         "https://github.com/superman32432432"
     ),
     Contributor(
@@ -2155,7 +2086,7 @@ private val credits = listOf(
     ),
     Contributor(
         "aShellYou (DP-Hridayan)",
-        "Parts of the \"Comput\" UI",
+        "Earlier console UI",
         "https://github.com/DP-Hridayan/aShellYou"
     ),
     Contributor(

@@ -65,7 +65,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -108,7 +107,6 @@ import moe.shizuku.manager.module.update.UpdateChecker
 import moe.shizuku.manager.ui.compose.ExpressiveSwitch
 import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
-import moe.shizuku.manager.utils.AiExplainUtil
 
 private val MODULE_MIME_TYPES = arrayOf(
     "application/zip",
@@ -138,8 +136,6 @@ fun ModulesScreen(
     var deleteTarget by remember { mutableStateOf<AdbModule?>(null) }
     var pendingCommand by remember { mutableStateOf<ModuleCommandRequest?>(null) }
     var runningModuleId by remember { mutableStateOf<String?>(null) }
-    var aiExplanation by remember { mutableStateOf<String?>(null) }
-    var aiLoading by remember { mutableStateOf(false) }
     val liveOutput by AdbModuleManager.liveOutput.collectAsState()
     val runningServices by AdbModuleManager.runningServices.collectAsState()
     val reloadTick by AdbModuleManager.modulesReloadTick.collectAsState()
@@ -148,8 +144,6 @@ fun ModulesScreen(
     LaunchedEffect(liveOutput?.moduleId, liveOutput?.kind, liveOutput?.running) {
         if (liveOutput?.running == true) {
             liveLogHidden = false
-            aiExplanation = null
-            aiLoading = false
         }
     }
 
@@ -202,8 +196,6 @@ fun ModulesScreen(
     fun updateModule(module: AdbModule) {
         val info = module.updateInfo ?: return
         liveLogHidden = false
-        aiExplanation = null
-        aiLoading = false
         updatingModuleId = module.id
         if (!info.repoOwner.isNullOrBlank() && !info.repoName.isNullOrBlank()) {
             AdbModuleManager.launchCatalogInstall(
@@ -263,8 +255,6 @@ fun ModulesScreen(
 
     fun runModuleAction(module: AdbModule) {
         liveLogHidden = false
-        aiExplanation = null
-        aiLoading = false
         runningModuleId = module.id
         AdbModuleManager.launchScriptExecution(
             module = module,
@@ -276,8 +266,6 @@ fun ModulesScreen(
 
     fun runModuleService(module: AdbModule) {
         liveLogHidden = false
-        aiExplanation = null
-        aiLoading = false
         runningModuleId = module.id
         AdbModuleManager.launchScriptExecution(
             module = module,
@@ -292,8 +280,6 @@ fun ModulesScreen(
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         liveLogHidden = false
-        aiExplanation = null
-        aiLoading = false
         AdbModuleManager.launchInstallFromUri(
             context = context,
             uri = uri,
@@ -450,27 +436,6 @@ fun ModulesScreen(
     liveOutput?.takeIf { !liveLogHidden }?.let { live ->
         ModuleLiveConsoleDialog(
             live = live,
-            aiExplanation = aiExplanation,
-            aiLoading = aiLoading,
-            onAskAi = {
-                val apiKey = ModuleSettings.getComputApiKey()
-                if (apiKey.isBlank()) {
-                    Toast.makeText(context, context.getString(R.string.comput_ai_no_active_toast), Toast.LENGTH_SHORT).show()
-                } else {
-                    aiLoading = true
-                    scope.launch {
-                        val moduleInfo = "Module: ${live.moduleName} (${live.moduleId})"
-                        val scriptInfo = live.subtitle.ifBlank { live.kind.name }
-                        aiExplanation = AiExplainUtil.explainFailure(
-                            contextStr = "Shevery Android app, module ${live.kind.name.lowercase()}",
-                            inputDetail = "$moduleInfo, target = $scriptInfo",
-                            outputLog = live.text,
-                            apiKey = apiKey
-                        )
-                        aiLoading = false
-                    }
-                }
-            },
             onRunAction = live.module?.takeIf {
                 !live.running &&
                     live.kind == AdbModuleManager.ConsoleKind.INSTALL &&
@@ -506,8 +471,6 @@ fun ModulesScreen(
             },
             onHide = { liveLogHidden = true },
             onClose = {
-                aiExplanation = null
-                aiLoading = false
                 AdbModuleManager.clearLiveOutput()
             }
         )
@@ -900,8 +863,6 @@ private fun ModuleButton(
 @Composable
 fun ModuleLiveConsoleDialog(
     live: AdbModuleManager.LiveModuleOutput,
-    aiExplanation: String?,
-    aiLoading: Boolean,
     onAskAi: () -> Unit,
     onRunAction: (() -> Unit)? = null,
     onRerun: (() -> Unit)? = null,
@@ -911,7 +872,6 @@ fun ModuleLiveConsoleDialog(
     val context = LocalContext.current
     val verticalScroll = rememberScrollState()
     val horizontalScroll = rememberScrollState()
-    var showAiPanel by remember(live.moduleId, live.kind) { mutableStateOf(false) }
 
     LaunchedEffect(live.text) {
         verticalScroll.scrollTo(verticalScroll.maxValue)
@@ -1043,7 +1003,7 @@ fun ModuleLiveConsoleDialog(
                             )
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.comput_output_copied),
+                                context.getString(R.string.modules_live_log_copied),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -1116,58 +1076,6 @@ fun ModuleLiveConsoleDialog(
                     }
                 }
 
-                // Collapsible AI Explanation Section
-                AnimatedVisibility(
-                    visible = showAiPanel || aiLoading || aiExplanation != null,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.comput_ai_explanation),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            if (aiLoading) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    LoadingIndicator(modifier = Modifier.size(22.dp))
-                                    Text(
-                                        text = stringResource(R.string.modules_running),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            } else if (!aiExplanation.isNullOrBlank()) {
-                                Text(
-                                    text = aiExplanation,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(110.dp)
-                                        .verticalScroll(rememberScrollState())
-                                )
-                            }
-                        }
-                    }
-                }
-
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 // Bottom Action Bar
@@ -1201,29 +1109,6 @@ fun ModuleLiveConsoleDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedButton(
-                                onClick = {
-                                    showAiPanel = true
-                                    onAskAi()
-                                },
-                                enabled = !aiLoading,
-                                modifier = Modifier.heightIn(min = 36.dp, max = 42.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_terminal_24),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .padding(end = 6.dp)
-                                        .size(16.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.comput_ask_gemini),
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-
                             if (onRerun != null) {
                                 FilledTonalButton(
                                     onClick = onRerun,

@@ -18,9 +18,9 @@
 ## Fork additions
 
 - Jetpack Compose manager UI with Material 3 Expressive components, motion, switches, and rounded icon treatment.
+- **Logs** with app diagnostics, search, warning and error filters, and report export.
 - **Device Owner Management & Integration**: Full Device Owner management (app delegation scopes, ownership transfer, DPM-assisted ADB) inspired by and compatible with Dhizuku.
 - **Biometric Security & Protection**: Master switch to require biometric or device PIN/pattern/password authentication with configurable timeouts and granular action protection.
-- **Better shell/adb based "Comput"** feature with Gemini Explaination, Macros and Commandium AI Command create.
 - Android 16/17 target work with current SDK/build tooling in this fork.
 - ADB Modules screen for installing and managing ZIP modules.
 - Module features: `module.prop`, banner, enable/disable switch, `action.sh`, policy-gated `service.sh`, local WebUI, delete, path checks, size limits, output limits, and last-run logs.
@@ -67,7 +67,6 @@ Shizuku uses a completely different way. See detailed description below.
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>Main Screen</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>Comput Console</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>ADB Modules</b></td>
@@ -158,7 +157,7 @@ All code files in this project are licensed under Apache 2.0
 * [iamr0s/Dhizuku](https://github.com/iamr0s/Dhizuku) - for Dhizuku Device Owner architecture and API concepts integrated into Shevery.
 * [RikkaApps/Shizuku](https://github.com/rikkaapps/Shizuku) - for Shizuku API and main sources.
 * [Landon Moran](https://github.com/LandonMoran) - for Dhizuku, TCP and etc. fixes.
-* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) - for parts of "Comput" UI.
+* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) - for earlier console UI contributions.
 * [protonpony/Shizuku-Keeper](https://github.com/protonpony/Shizuku-Keeper) - for "Autostart on boot via Wireless Debugging".
 
 

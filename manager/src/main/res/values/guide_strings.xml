@@ -14,7 +14,6 @@
 
     <string name="guide_category_all">All</string>
     <string name="guide_category_getting_started">Getting started</string>
-    <string name="guide_category_terminal_ai">Terminal &amp; AI</string>
     <string name="guide_category_modules">Modules &amp; Catalog</string>
     <string name="guide_category_system_security">System &amp; Security</string>
     <string name="guide_category_automation_extras">Automation &amp; Extras</string>
@@ -30,15 +29,7 @@
     <string name="guide_wireless_debugging_instructions">Connect to Wi-Fi, enable Wireless debugging in Developer options, and follow the in-app pairing tutorial with both the pairing port and 6-digit code. Tap Start on Home once paired.</string>
     <string name="guide_wireless_debugging_caution">The pairing port differs from the connection port. Keep the screen awake during pairing, grant Nearby Wi-Fi (Android 13+) or Local Network (Android 17+), and pair only on trusted networks.</string>
 
-    <string name="guide_comput_title">Comput terminal</string>
-    <string name="guide_comput_overview">Built-in shell console executing commands through the active Shevery server with live colored output, Presets, JSON Macros, history, and in-output search.</string>
-    <string name="guide_comput_instructions">Start the server and open Terminal. Run commands directly, pick a preset, record macros, or enable ADB mode to strip host adb shell prefixes automatically. Tap Stop to cancel a running command (exit 124).</string>
-    <string name="guide_comput_caution">Commands run with the server’s ADB shell or root privileges. On-device adb install should use pm install; host-side push/pull or device listing still requires a computer.</string>
 
-    <string name="guide_commandium_title">Commandium AI</string>
-    <string name="guide_commandium_overview">Turns plain-language goals into Android toybox shell commands and explains failed command output in Comput.</string>
-    <string name="guide_commandium_instructions">Open Settings → AI → AI provider to pick one of 11 presets (Gemini, OpenRouter, OpenAI, DeepSeek, Groq, etc.) or a custom OpenAI-compatible URL. Open Commandium from Comput or tap Explain with AI on errors.</string>
-    <string name="guide_commandium_caution">API keys are encrypted in AndroidKeyStore (AES/GCM), but prompts and failed command outputs are sent to your active provider. Keep secrets out of prompts and keep ReCommand enabled.</string>
 
 
     <string name="guide_modules_title">ADB modules</string>

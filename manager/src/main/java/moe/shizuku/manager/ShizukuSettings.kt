@@ -110,9 +110,29 @@ object ShizukuSettings {
         }
     }
 
-    internal fun getChatGptPreferences(): SharedPreferences {
-        val appContext = checkNotNull(sAppContext)
-        return appContext.getSharedPreferences("chatgpt_oauth", Context.MODE_PRIVATE)
+    internal const val RETIRED_FEATURE_DATA_REMOVED = "legacy_console_data_removed"
+
+    internal fun isRetiredSetting(key: String): Boolean = key.startsWith("comput_")
+
+    internal fun removeRetiredSettings(preferences: SharedPreferences): Boolean {
+        val keys = preferences.all.keys.filter(::isRetiredSetting)
+        if (keys.isEmpty()) return true
+        val editor = preferences.edit()
+        keys.forEach(editor::remove)
+        return editor.commit()
+    }
+
+    @Synchronized
+    internal fun removeRetiredFeatureData(context: Context) {
+        val preferences = getPreferences()
+        if (preferences.getBoolean(RETIRED_FEATURE_DATA_REMOVED, false)) return
+        if (!removeRetiredSettings(preferences)) return
+        val removed = runCatching {
+            check(context.deleteSharedPreferences("chatgpt_oauth"))
+            val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (keyStore.containsAlias("SheveryGeminiKey")) keyStore.deleteEntry("SheveryGeminiKey")
+        }
+        if (removed.isSuccess) preferences.edit().putBoolean(RETIRED_FEATURE_DATA_REMOVED, true).apply()
     }
 
     private fun getAuthPreferences(): SharedPreferences {

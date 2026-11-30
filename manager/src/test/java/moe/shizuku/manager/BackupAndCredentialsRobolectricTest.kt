@@ -3,7 +3,6 @@ package moe.shizuku.manager
 import android.app.Application
 import android.content.SharedPreferences
 import kotlinx.coroutines.runBlocking
-import moe.shizuku.manager.commandium.AiProviderRepository
 import moe.shizuku.manager.utils.BackupRestoreUtil
 import org.json.JSONObject
 import org.junit.After
@@ -52,10 +51,11 @@ class BackupAndCredentialsRobolectricTest {
     }
 
     @Test
-    fun restoresSettingsFromOldArchiveButKeepsLocalCredentialsAndProviderRoutes() = runBlocking {
+    fun restoreDiscardsRetiredSettingsFromBothArchiveAndDevice() = runBlocking {
         prefs.edit()
             .putString("comput_api_key_local", "local-value")
             .putString("comput_ai_providers", "local-providers")
+            .putBoolean(ShizukuSettings.RETIRED_FEATURE_DATA_REMOVED, true)
             .commit()
         val legacy = archive(
             "allowed_apps.json" to """["test.client"]""",
@@ -64,7 +64,9 @@ class BackupAndCredentialsRobolectricTest {
                     "sample_setting":{"type":"Boolean","value":true},
                     "comput_api_key_local":{"type":"String","value":"archive-value"},
                     "comput_api_key_new":{"type":"String","value":"archive-only"},
-                    "comput_ai_providers":{"type":"String","value":"archive-providers"}
+                    "comput_ai_providers":{"type":"String","value":"archive-providers"},
+                    "comput_macros":{"type":"Obsolete type","value":{}},
+                    "legacy_console_data_removed":{"type":"Boolean","value":false}
                 }
             """.trimIndent()
         )
@@ -72,17 +74,22 @@ class BackupAndCredentialsRobolectricTest {
         BackupRestoreUtil.restore(context, legacy.inputStream())
 
         assertTrue(prefs.getBoolean("sample_setting", false))
-        assertEquals("local-value", prefs.getString("comput_api_key_local", null))
-        assertEquals("local-providers", prefs.getString("comput_ai_providers", null))
+        assertFalse(prefs.contains("comput_api_key_local"))
+        assertFalse(prefs.contains("comput_ai_providers"))
         assertFalse(prefs.contains("comput_api_key_new"))
+        assertFalse(prefs.contains("comput_macros"))
+        assertTrue(prefs.getBoolean(ShizukuSettings.RETIRED_FEATURE_DATA_REMOVED, false))
     }
 
     @Test
-    fun backupExcludesGrantsAndAiPreferences() = runBlocking {
+    fun backupExcludesGrantsAndRetiredPreferences() = runBlocking {
         prefs.edit()
             .putString("comput_api_key", "legacy-key")
             .putString("comput_api_key_local", "local-key")
             .putString("comput_ai_providers", "local-providers")
+            .putBoolean("comput_recommand", true)
+            .putString("comput_macros", "{}")
+            .putBoolean(ShizukuSettings.RETIRED_FEATURE_DATA_REMOVED, true)
             .putBoolean("sample_setting", true)
             .commit()
         val output = ByteArrayOutputStream()
@@ -96,29 +103,30 @@ class BackupAndCredentialsRobolectricTest {
     }
 
     @Test
-    fun keystoreFailureDoesNotReplaceExistingKeyOrUseLegacyPlaintext() {
-        // A plain Robolectric application has no AndroidKeyStore provider.
-        prefs.edit()
-            .putString("comput_api_key_local", "existing")
-            .putString("comput_api_key_legacy", "old-plaintext")
-            .commit()
+    fun cleanupIsIdempotentAndKeepsOtherSettings() {
+        val retired = listOf(
+            "comput_api_key", "comput_api_key_custom", "comput_ai_models_local",
+            "comput_ai_providers", "comput_gemini_model", "comput_macros"
+        )
+        val editor = prefs.edit().putBoolean("module_enabled", true)
+        retired.forEach { editor.putString(it, "old value") }
+        editor.commit()
 
-        assertFalse(AiProviderRepository.setKey("local", "replacement"))
-        assertFalse(AiProviderRepository.setKey("new", "new-key"))
-        assertEquals("existing", prefs.getString("comput_api_key_local", null))
-        assertFalse(prefs.contains("comput_api_key_new"))
-        assertEquals("", AiProviderRepository.getKey("legacy"))
-        assertFalse(prefs.contains("comput_api_key_legacy"))
+        assertTrue(ShizukuSettings.removeRetiredSettings(prefs))
+        assertTrue(ShizukuSettings.removeRetiredSettings(prefs))
+
+        assertEquals(setOf("module_enabled"), prefs.all.keys)
+        assertTrue(prefs.getBoolean("module_enabled", false))
     }
 
     @Test
-    fun legacyProviderMigrationDoesNotCopyPlaintextWhenEncryptionFails() {
-        prefs.edit().putString("comput_api_key", "old-plaintext").commit()
+    fun cleanupRemovesLocalOAuthSessionEvenIfKeystoreIsUnavailable() {
+        context.getSharedPreferences("chatgpt_oauth", 0)
+            .edit().putString("chatgpt_plan_session", "old session").commit()
 
-        val provider = AiProviderRepository.getProviders().single()
+        ShizukuSettings.removeRetiredFeatureData(context)
 
-        assertFalse(prefs.contains("comput_api_key"))
-        assertFalse(prefs.contains("comput_api_key_${provider.id}"))
+        assertTrue(context.getSharedPreferences("chatgpt_oauth", 0).all.isEmpty())
     }
 
     private fun archive(vararg entries: Pair<String, String>): ByteArray {

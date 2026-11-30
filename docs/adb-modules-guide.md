@@ -134,17 +134,11 @@ WebView internet, WebUI download, `usesShellBridge=true`, and ReCommand gates.
 Core safety limits such as path traversal rejection, process timeouts, output
 caps, and download size caps still apply.
 
-## ReCommand and AI Checker
+## ReCommand
 
 ReCommand can show a confirmation dialog before WebUI shell execution and Action
 execution. The dialog uses icon-only expand/collapse and copy controls, and the
 expand/collapse control is shown only for long commands.
-
-AI settings are directly accessible under **Settings → AI** (supporting Google Gemini,
-OpenAI-compatible endpoints, and custom models via `AiManagerScreen`). API keys are
-stored encrypted with Android Keystore. In addition to command verification, AI powers
-natural-language command creation in Commandium, and real-time AI error explanations
-in the Comput console.
 
 ## Safety Limits
 

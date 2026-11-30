@@ -14,7 +14,6 @@
 - 以 Material 3 Expressive 元件、動效、開關與圓角圖示設計的 Jetpack Compose 管理介面。
 - **裝置擁有者管理與整合**：完整的裝置擁有者管理（應用程式委派範圍、擁有權轉移、DPM 輔助 ADB），概念來自 Dhizuku 並與之相容。
 - **生物辨識安全與保護**：可要求生物辨識或裝置 PIN／圖形／密碼驗證的主開關，支援可調整的逾時與逐項動作保護。
-- 改良後基於 shell/adb 的「Comput」功能，支援 Gemini 解說、巨集與 Commandium AI 指令建立。
 - 此分支採用目前 SDK／建置工具，進行 Android 16/17 目標版本適配。
 - 用於安裝與管理 ZIP 模組的 ADB Modules 介面。
 - 模組功能：`module.prop`、橫幅、啟用／停用開關、`action.sh`、受原則控制的 `service.sh`、本機 WebUI、刪除、路徑檢查、大小限制、輸出限制與最近執行記錄。
@@ -66,7 +65,6 @@ Shizuku 採用了完全不同的方式。請參閱下方的詳細說明。
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>主畫面</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>Comput 主控台</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>ADB Modules</b></td>

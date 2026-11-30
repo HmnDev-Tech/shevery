@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.sync.withLock
 import moe.shizuku.manager.ShizukuSettings
-import moe.shizuku.manager.commandium.AiProviderRepository
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleSettings
 import org.json.JSONArray
@@ -32,7 +31,7 @@ object BackupRestoreUtil {
             val allPrefs = ShizukuSettings.getPreferences().all
             for ((key, value) in allPrefs) {
                 if (value == null) continue
-                if (isLocalOnlySetting(key)) continue
+                if (isLocalOnlySetting(key) || ShizukuSettings.isRetiredSetting(key)) continue
                 val entryObj = JSONObject()
                 when (value) {
                     is Boolean -> {
@@ -194,7 +193,7 @@ object BackupRestoreUtil {
 
     private fun isLocalOnlySetting(key: String): Boolean =
         key == ShizukuSettings.AUTH_TOKEN || key == ModuleSettings.KEY_TRUSTED_MODULES ||
-            AiProviderRepository.isLocalOnlyPreference(key)
+            key == ShizukuSettings.RETIRED_FEATURE_DATA_REMOVED
 
     private fun ensureInside(root: File, file: File) {
         val rootPath = root.canonicalFile.toPath()
@@ -211,7 +210,7 @@ object BackupRestoreUtil {
         val keys = json.keys()
         while (keys.hasNext()) {
             val key = keys.next()
-            if (isLocalOnlySetting(key)) continue
+            if (isLocalOnlySetting(key) || ShizukuSettings.isRetiredSetting(key)) continue
             val entryObj = json.getJSONObject(key)
             when (entryObj.getString("type")) {
                 "Boolean" -> editor.putBoolean(key, entryObj.getBoolean("value"))

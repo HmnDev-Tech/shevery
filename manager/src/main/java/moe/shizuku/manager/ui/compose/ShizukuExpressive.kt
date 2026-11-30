@@ -518,7 +518,7 @@ fun ShizukuLazyScaffold(
             .consumeWindowInsets(innerPadding)
             .scrollMotionBlur(
                 listState = listState,
-                enabled = motionBlurEnabled,
+                enabled = motionBlurEnabled && !LocalReducedMotion.current,
                 intensity = motionBlurIntensity,
                 strength = motionBlurStrength
             )

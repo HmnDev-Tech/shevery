@@ -12,7 +12,6 @@
 ## フォークで追加された機能
 
 - Material 3 Expressive のコンポーネント、モーション、スイッチ、角を丸めたアイコンデザインを採用した Jetpack Compose 製マネージャー UI。
-- Gemini による説明、マクロ、Commandium AI によるコマンド作成に対応した、shell/adb ベースの “Comput” 機能の改善。
 - このフォークでは、現行の SDK とビルドツールを用いて Android 16/17 対応を進めています。
 - ZIP モジュールをインストール・管理するための ADB Modules 画面。
 - モジュール機能：`module.prop`、バナー、有効化/無効化スイッチ、`action.sh`、ポリシーで制御される `service.sh`、ローカル WebUI、削除、パス検査、サイズ制限、出力制限、直近の実行ログ。
@@ -53,7 +52,6 @@ Shizuku はまったく異なる方法を採用しています。詳しくは以
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>メイン画面</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>Comput コンソール</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>ADB Modules</b></td>

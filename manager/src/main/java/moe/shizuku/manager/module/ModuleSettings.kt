@@ -3,7 +3,6 @@ package moe.shizuku.manager.module
 import androidx.annotation.StringRes
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
-import moe.shizuku.manager.commandium.AiProviderRepository
 
 object ModuleSettings {
 
@@ -335,105 +334,6 @@ object ModuleSettings {
 
     fun setKeepScreenOnWhileStarting(value: Boolean) {
         ShizukuSettings.getPreferences().edit().putBoolean(KEY_EXP_KEEP_SCREEN_STARTING, value).apply()
-    }
-
-    // Comput Settings
-    private const val KEY_COMPUT_RECOMMAND = "comput_recommand"
-    private const val KEY_COMPUT_AI_EXPLAIN = "comput_ai_explain"
-    private const val KEY_COMPUT_GEMINI_MODEL = "comput_gemini_model"
-    // Comput AI provider settings (generic OpenAI-compatible endpoint)
-    private const val KEY_COMPUT_AI_NAME = "comput_ai_name"
-    private const val KEY_COMPUT_AI_BASE_URL = "comput_ai_base_url"
-    private const val KEY_COMPUT_AI_MODEL = "comput_ai_model"
-
-    fun getComputApiKey(): String {
-        return AiProviderRepository.getActiveKey()
-    }
-
-    fun setComputApiKey(value: String) {
-        AiProviderRepository.setActiveKey(value)
-    }
-
-    fun getComputAiName(): String {
-        migrateComputAiPrefsIfNeeded()
-        return AiProviderRepository.getActive()?.name ?: ""
-    }
-
-    fun setComputAiName(value: String) {
-        AiProviderRepository.getActive()?.let { AiProviderRepository.update(it.copy(name = value)) }
-    }
-
-    fun getComputAiBaseUrl(): String {
-        migrateComputAiPrefsIfNeeded()
-        return AiProviderRepository.getActive()?.baseUrl ?: "https://openrouter.ai/api/v1/"
-    }
-
-    fun setComputAiBaseUrl(value: String) {
-        val trimmed = value.trim()
-        require(trimmed.startsWith("http://") || trimmed.startsWith("https://")) { "Base URL must start with http:// or https://" }
-        AiProviderRepository.getActive()?.let { AiProviderRepository.update(it.copy(baseUrl = trimmed)) }
-    }
-
-    fun getComputAiModel(): String {
-        migrateComputAiPrefsIfNeeded()
-        return AiProviderRepository.getActive()?.model ?: ""
-    }
-
-    fun setComputAiModel(value: String) {
-        AiProviderRepository.getActive()?.let { AiProviderRepository.update(it.copy(model = value)) }
-    }
-
-    // One-time migration on first read: a user who had a custom Gemini model
-    // gets it copied onto the new generic provider pref (named "Gemini", pointed at
-    // Google's OpenAI-compatible endpoint), keeping the existing Keystore-encrypted key.
-
-    private fun migrateComputAiPrefsIfNeeded() {
-        val prefs = ShizukuSettings.getPreferences()
-        if (!prefs.contains(KEY_COMPUT_GEMINI_MODEL)) return
-        if (prefs.contains(KEY_COMPUT_AI_MODEL)) return
-        val legacyModel = prefs.getString(KEY_COMPUT_GEMINI_MODEL, "") ?: ""
-        if (legacyModel.isBlank()) return
-        prefs.edit()
-            .putString(KEY_COMPUT_AI_MODEL, legacyModel)
-            .putString(KEY_COMPUT_AI_NAME, "Gemini")
-            .putString(KEY_COMPUT_AI_BASE_URL, "https://generativelanguage.googleapis.com/v1beta/openai/")
-            .apply()
-    }
-
-    @Deprecated("Use getComputAiModel()")
-    fun getComputGeminiModel(): String {
-        return getComputAiModel()
-    }
-
-    @Deprecated("Use setComputAiModel()")
-    fun setComputGeminiModel(value: String) {
-        setComputAiModel(value)
-    }
-
-    fun isComputRecommandEnabled(): Boolean {
-        return ShizukuSettings.getPreferences().getBoolean(KEY_COMPUT_RECOMMAND, true)
-    }
-
-    fun setComputRecommandEnabled(value: Boolean) {
-        ShizukuSettings.getPreferences().edit().putBoolean(KEY_COMPUT_RECOMMAND, value).apply()
-    }
-
-    fun isComputAiExplainEnabled(): Boolean {
-        return ShizukuSettings.getPreferences().getBoolean(KEY_COMPUT_AI_EXPLAIN, true)
-    }
-
-    fun setComputAiExplainEnabled(value: Boolean) {
-        ShizukuSettings.getPreferences().edit().putBoolean(KEY_COMPUT_AI_EXPLAIN, value).apply()
-    }
-
-    private const val KEY_COMPUT_MACROS = "comput_macros"
-
-    fun getComputMacros(): String {
-        return ShizukuSettings.getPreferences().getString(KEY_COMPUT_MACROS, "{}") ?: "{}"
-    }
-
-    fun setComputMacros(value: String) {
-        ShizukuSettings.getPreferences().edit().putString(KEY_COMPUT_MACROS, value).apply()
     }
 
     enum class UpdateFrequency(val value: String) {

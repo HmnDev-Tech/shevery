@@ -18,7 +18,6 @@
 ## Форктағы жаңа мүмкіндіктер
 
 - Material 3 Expressive компоненттерімен, анимациялармен, ауыстырып-қосқыштармен және жұмыр белгішелермен Jetpack Compose басқару интерфейсі.
-- **Жақсартылған «Comput»** функциясы — shell/adb негізінде, Gemini түсіндірмелері, Макростар және Commandium AI команда жасау мүмкіншілігімен.
 - Бұл форкта қазіргі SDK/құрастыру құралдарын қолданып, Android 16/17-ге бейімдеу жұмыстары жүргізілуде.
 - ZIP модульдерді орнату және басқаруға арналған ADB Modules экраны.
 - Модуль мүмкіншіліктері: `module.prop`, баннер, қосу/өшіру ауыстырып-қосқышы, `action.sh`, саясатпен реттелетін `service.sh`, жергілікті WebUI, жою, жолдарды тексеру, өлшем шектеулері, шығыс шектеулері және соңғы іске қосу журналдары.
@@ -58,7 +57,6 @@ Shizuku мүлдем басқа жолды қолданады. Толық сип
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>Басты экран</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>Comput консолі</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>ADB Модульдер</b></td>
@@ -133,7 +131,7 @@ https://github.com/RikkaApps/Shizuku-API#migration-guide-for-existing-applicatio
 * [kerneldroid](https://github.com/kerneldroid) — Қосымша UI бөліктері, Модульдер каталогы жүйесі және Android 17 қолдауы үшін.
 * [RikkaApps/Shizuku](https://github.com/rikkaapps/Shizuku) — Shizuku API мен негізгі дереккөздер үшін.
 * [Landon Moran](https://github.com/LandonMoran) — Dhizuku, TCP және т.б. түзетулер үшін.
-* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) — «Comput» UI бөліктері үшін.
+* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) — бұрынғы консоль интерфейсіне қосқан үлесі үшін.
 * [protonpony/Shizuku-Keeper](https://github.com/protonpony/Shizuku-Keeper) — «Сымсыз жөндеу арқылы жүктелгенде автоқосу» үшін.
 
 ## Тағы...
