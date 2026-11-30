@@ -698,11 +698,14 @@ fun SettingsRow(
         Modifier
     }
     Row(
-            modifier = modifier
-                .fillMaxWidth()
-                    .semantics(mergeDescendants = true) { stateDescription?.let { this.stateDescription = it } } // AFTER clickable, so the merged node wraps the click action too
-                .alpha(if (enabled) 1f else  0.56f)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(clickableModifier)
+            .semantics(mergeDescendants = true) {
+                stateDescription?.let { this.stateDescription = it }
+            }
+            .alpha(if (enabled) 1f else 0.56f)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
