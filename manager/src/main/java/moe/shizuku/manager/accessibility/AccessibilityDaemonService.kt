@@ -29,6 +29,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.errorprotect.ErrorProtectClient
 import rikka.shizuku.Shizuku
 import moe.shizuku.manager.ktx.logi
+import moe.shizuku.manager.ktx.logw
 
 /**
  * Foreground daemon that keeps pinned accessibility services alive.
@@ -241,10 +242,10 @@ class AccessibilityDaemonService : Service() {
                 return
             }
             val intent = Intent(context, AccessibilityDaemonService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: IllegalStateException) {
+                logw("Unable to start accessibility keep-alive", e)
             }
         }
     }

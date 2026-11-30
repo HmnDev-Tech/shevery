@@ -50,11 +50,13 @@ private suspend fun fetchChanges(): VersionChanges = withContext(Dispatchers.IO)
     val previous = BuildConfig.PREVIOUS_RELEASE
     val head = BuildConfig.BUILD_REVISION
     val commits = if (previous.isNotEmpty() && head.isNotEmpty()) {
-        val entries = fetchJson("compare/${Uri.encode(previous)}...${Uri.encode(head)}?per_page=30")
+        val entries = fetchJson("compare/${Uri.encode(previous)}...${Uri.encode(head)}")
             ?.getJSONArray("commits")
-        if (entries == null) emptyList() else List(entries.length()) { index ->
-            entries.getJSONObject(index).getJSONObject("commit").getString("message").lineSequence().first()
-        }.asReversed()
+        if (entries == null) emptyList() else {
+            (entries.length() - 1 downTo maxOf(0, entries.length() - 30)).map { index ->
+                entries.getJSONObject(index).getJSONObject("commit").getString("message").lineSequence().first()
+            }
+        }
     } else emptyList()
     VersionChanges(notes, commits, previous.isNotEmpty() && head.isNotEmpty())
 }

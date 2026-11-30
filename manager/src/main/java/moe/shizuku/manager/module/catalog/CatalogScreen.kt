@@ -753,7 +753,7 @@ private fun CatalogModuleCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onCardClick),
+        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onCardClick),
         shape = MaterialTheme.shapes.large,
         color = if (installed) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = if (installed) 0.dp else 2.dp

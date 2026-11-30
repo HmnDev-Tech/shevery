@@ -2026,6 +2026,7 @@ private fun AutomationFieldRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onCopy),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -2101,13 +2102,12 @@ private fun HomeCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .then(clickableModifier)
             .alpha(if (enabled) 1f else 0.56f),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.fillMaxWidth().then(clickableModifier).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically,
