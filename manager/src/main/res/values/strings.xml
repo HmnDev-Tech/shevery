@@ -1010,4 +1010,20 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="lab_status_disabled">Off</string>
     <string name="lab_status_unavailable">Unavailable</string>
     <string name="modules_live_log_copied">Output copied.</string>
+    <string name="version_welcome_title">Welcome to Shevery</string>
+    <string name="version_welcome_body">See what changed in this version before heading to Home.</string>
+    <string name="version_welcome_continue">Continue</string>
+    <string name="version_changelog_title">What’s new</string>
+    <string name="version_changelog_loading">Loading changes from GitHub…</string>
+    <string name="version_changelog_error">Could not load the changelog from GitHub.</string>
+    <string name="version_changelog_retry">Try again</string>
+    <string name="version_changelog_empty">No changes are available for this build yet.</string>
+    <string name="version_changelog_commits">Commits in this update</string>
+    <string name="version_changelog_github">View full comparison on GitHub</string>
+    <string name="accessibility_daemon_restored">Pinned services restored: %1$d</string>
+    <string name="lab_behavior_title">App behavior</string>
+    <string name="lab_version_welcome">Welcome screen after updates</string>
+    <string name="lab_version_welcome_summary">Show what’s new the first time you open a different version.</string>
+    <string name="lab_accessibility_quick_check">Frequent accessibility checks</string>
+    <string name="lab_accessibility_quick_check_summary">Check pinned services every 15 seconds instead of every minute when keep-alive is enabled.</string>
 </resources>

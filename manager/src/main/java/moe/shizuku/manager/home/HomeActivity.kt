@@ -302,6 +302,9 @@ abstract class HomeActivity : AppActivity() {
                     }
                 )
             }
+            var showWelcome by remember {
+                mutableStateOf(moe.shizuku.manager.about.VersionWelcome.shouldShow())
+            }
             var showStopDialog by rememberSaveable { mutableStateOf(false) }
             var showAdbCommandDialog by rememberSaveable { mutableStateOf(false) }
             var showWadbNotEnabledDialog by rememberSaveable { mutableStateOf(false) }
@@ -529,6 +532,19 @@ abstract class HomeActivity : AppActivity() {
                                             isAppUnlocked.value = true
                                         }
                                     }
+                                )
+                            }
+                        )
+                    } else if (showWelcome) {
+                        moe.shizuku.manager.about.VersionWelcome.Screen(
+                            onContinue = {
+                                moe.shizuku.manager.about.VersionWelcome.markSeen()
+                                showWelcome = false
+                            },
+                            onChangelog = {
+                                startActivity(
+                                    Intent(this@HomeActivity, moe.shizuku.manager.about.AboutActivity::class.java)
+                                        .putExtra(moe.shizuku.manager.about.AboutActivity.EXTRA_SHOW_CHANGELOG, true)
                                 )
                             }
                         )
@@ -1050,6 +1066,7 @@ abstract class HomeActivity : AppActivity() {
 
     override fun onResume() {
         super.onResume()
+        moe.shizuku.manager.accessibility.AccessibilityDaemonService.reconcile(this)
         UsbDebuggingHideManager.restore(this)
         UsbDebuggingHideService.refresh(this)
         DeveloperOptionsHideManager.restore(this)
@@ -1439,6 +1456,7 @@ private fun HomeScreen(
                             onOpenDeviceOwner = onOpenDeviceOwner,
                             onTerminal = onTerminal,
                             terminalEnabled = running,
+                            onOpenCompatStubs = onOpenCompatStubs,
                             onStartWirelessAdb = onStartWirelessAdb,
                             onPairWirelessAdb = onPairWirelessAdb,
                             onOpenWirelessGuide = onOpenWirelessGuide
@@ -1563,6 +1581,7 @@ private fun HomeActionGroups(
     onOpenDeviceOwner: () -> Unit,
     onTerminal: () -> Unit,
     terminalEnabled: Boolean,
+    onOpenCompatStubs: () -> Unit,
     onStartWirelessAdb: () -> Unit,
     onPairWirelessAdb: () -> Unit,
     onOpenWirelessGuide: () -> Unit
@@ -1611,9 +1630,11 @@ private fun HomeActionGroups(
                     }
                 }
             }
-            ExpressiveSegmentedItem(1, 3, R.drawable.ic_system_icon,
+            ExpressiveSegmentedItem(1, 4, R.drawable.ic_symbol_apps_24,
+                stringResource(R.string.settings_compat_stubs_title), onClick = onOpenCompatStubs)
+            ExpressiveSegmentedItem(2, 4, R.drawable.ic_system_icon,
                 stringResource(R.string.accessibility_manager_title), onClick = onOpenAccessibility)
-            ExpressiveSegmentedItem(2, 3, R.drawable.ic_device_owner_24dp,
+            ExpressiveSegmentedItem(3, 4, R.drawable.ic_device_owner_24dp,
                 stringResource(R.string.settings_device_owner_title), onClick = onOpenDeviceOwner)
         }
     }
@@ -1645,14 +1666,13 @@ private fun HomeToolTile(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        onClick = onClick,
-        enabled = enabled,
         modifier = modifier,
         shape = shape,
         color = if (enabled) colors.secondaryContainer else colors.surfaceContainer,
         contentColor = if (enabled) colors.onSecondaryContainer else colors.onSurface.copy(alpha = 0.38f)
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ShizukuIcon(icon, modifier = Modifier.size(24.dp))
             Column {
                 Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)

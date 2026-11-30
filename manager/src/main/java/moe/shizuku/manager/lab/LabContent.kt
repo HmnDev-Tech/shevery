@@ -22,6 +22,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.accessibility.AccessibilityKeepAliveStore
+import moe.shizuku.manager.about.VersionWelcome
 import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.app.ThemeHelper
 import moe.shizuku.manager.guide.LocalShakeGuideActive
@@ -79,6 +81,8 @@ internal fun LabContent(calibrating: Boolean, onCalibratingChange: (Boolean) -> 
     var report by rememberSaveable { mutableStateOf<Pair<Int, String>?>(null) }
     var black by remember { mutableStateOf(ThemeHelper.isBlackNightTheme(context)) }
     var reduced by remember { mutableStateOf(ShizukuSettings.reducedExpressiveMotion()) }
+    var welcome by remember { mutableStateOf(VersionWelcome.isEnabled()) }
+    var quickCheck by remember { mutableStateOf(AccessibilityKeepAliveStore.isQuickCheckEnabled()) }
     val detector = remember(context, sensitivity) {
         ShakeDetector(context.applicationContext, ShakeSensitivity.entries[sensitivity]) { hits++ }
     }
@@ -119,6 +123,18 @@ internal fun LabContent(calibrating: Boolean, onCalibratingChange: (Boolean) -> 
                 reduced = it
                 ShizukuSettings.setReducedExpressiveMotion(it)
             }, summary = stringResource(R.string.lab_reduced_motion_summary))
+        }
+        ExpressiveSegmentedSection(stringResource(R.string.lab_behavior_title)) {
+            ExpressiveSegmentedToggle(
+                0, 2, null, stringResource(R.string.lab_version_welcome), welcome,
+                summary = stringResource(R.string.lab_version_welcome_summary),
+                onCheckedChange = { welcome = it; VersionWelcome.setEnabled(it) }
+            )
+            ExpressiveSegmentedToggle(
+                1, 2, null, stringResource(R.string.lab_accessibility_quick_check), quickCheck,
+                summary = stringResource(R.string.lab_accessibility_quick_check_summary),
+                onCheckedChange = { quickCheck = it; AccessibilityKeepAliveStore.setQuickCheckEnabled(it) }
+            )
         }
         ExpressiveSegmentedSection(stringResource(R.string.home_diagnostics_title)) {
             ExpressiveSegmentedItem(0, 3, R.drawable.ic_baseline_link_24, stringResource(R.string.lab_ipc_title),

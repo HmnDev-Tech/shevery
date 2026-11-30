@@ -652,4 +652,20 @@
     <string name="lab_status_unavailable">Недоступно</string>
     <string name="modules_live_log_copied">Вывод скопирован.</string>
     <string name="lab_summary">Калибровка жестов, настройка внешнего вида и диагностика</string>
+    <string name="version_welcome_title">Добро пожаловать в Shevery</string>
+    <string name="version_welcome_body">Посмотрите, что изменилось в этой версии, или перейдите на главный экран.</string>
+    <string name="version_welcome_continue">Продолжить</string>
+    <string name="version_changelog_title">Что нового</string>
+    <string name="version_changelog_loading">Загрузка изменений с GitHub…</string>
+    <string name="version_changelog_error">Не удалось загрузить список изменений с GitHub.</string>
+    <string name="version_changelog_retry">Повторить</string>
+    <string name="version_changelog_empty">Для этой сборки пока нет списка изменений.</string>
+    <string name="version_changelog_commits">Коммиты в этом обновлении</string>
+    <string name="version_changelog_github">Посмотреть полное сравнение на GitHub</string>
+    <string name="accessibility_daemon_restored">Восстановлено закреплённых служб: %1$d</string>
+    <string name="lab_behavior_title">Поведение приложения</string>
+    <string name="lab_version_welcome">Экран приветствия после обновлений</string>
+    <string name="lab_version_welcome_summary">Показывать экран «Что нового» при первом запуске другой версии.</string>
+    <string name="lab_accessibility_quick_check">Частая проверка служб специальных возможностей</string>
+    <string name="lab_accessibility_quick_check_summary">Проверять закреплённые службы раз в 15 секунд вместо одной минуты, если включено удержание.</string>
 </resources>

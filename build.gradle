@@ -32,11 +32,10 @@ subprojects {
 }
 
 apply from: 'api/manifest.gradle'
-def gitCommitId = "dev"
-try {
-    def commit = 'git rev-parse --short HEAD'.execute([], project.rootDir).text.trim()
-    if (!commit.isEmpty()) gitCommitId = commit
-} catch (Exception ignored) {}
+def gitBuildRevision = ['git', 'rev-parse', 'HEAD'].execute([], project.rootDir).text.trim()
+def gitPreviousRelease = ['git', 'describe', '--tags', '--abbrev=0', 'HEAD^'].execute([], project.rootDir).text.trim()
+if (!(gitBuildRevision ==~ /[0-9a-f]{40}/)) gitBuildRevision = ''
+if (!(gitPreviousRelease ==~ /[A-Za-z0-9._-]+/)) gitPreviousRelease = ''
 
 def gitCommitCount = 1000
 try {
@@ -45,6 +44,8 @@ try {
 } catch (Exception ignored) {}
 
 ext {
+    buildRevision = gitBuildRevision
+    previousRelease = gitPreviousRelease
     versionCode = gitCommitCount
     versionName = "15.0.r${gitCommitCount}"
 }

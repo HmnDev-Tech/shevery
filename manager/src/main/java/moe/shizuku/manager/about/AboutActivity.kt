@@ -64,6 +64,10 @@ private const val ABOUT_ICON_TAP_THRESHOLD = 7
 private const val ABOUT_ICON_TAP_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
 class AboutActivity : AppActivity() {
+    companion object {
+        const val EXTRA_SHOW_CHANGELOG = "show_changelog"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -121,6 +125,7 @@ class AboutActivity : AppActivity() {
                         }
                     }
 
+                    item { VersionChangelog(intent.getBooleanExtra(EXTRA_SHOW_CHANGELOG, false)) }
                     item { AboutLinksGroup(onSupportClick = { showSupportDialog = true }) }
                     item { AboutProjectGroup() }
 

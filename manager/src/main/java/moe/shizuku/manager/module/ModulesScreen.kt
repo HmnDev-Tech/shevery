@@ -117,6 +117,7 @@ private val MODULE_MIME_TYPES = arrayOf(
 
 internal fun activeModuleCount(modules: List<AdbModule>): Int = modules.count { it.enabled }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ModulesScreen(
     onOpenWebUi: (String) -> Unit,
@@ -302,8 +303,24 @@ fun ModulesScreen(
         }
     }
 
+    val motion = MaterialTheme.motionScheme
+    val reducedMotion = LocalReducedMotion.current
+    val selection by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (showCatalog) 1f else 0f,
+        animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else motion.defaultSpatialSpec(),
+        label = "module-tab"
+    )
+    val moduleTabs: @Composable () -> Unit = {
+        ModuleTabsSwitcher(
+            selectedTab = if (showCatalog) ModuleTab.CATALOG else ModuleTab.INSTALLED,
+            selection = selection,
+            onSelectInstalled = { showCatalog = false; reload() },
+            onSelectCatalog = { showCatalog = true }
+        )
+    }
     if (showCatalog) {
         moe.shizuku.manager.module.catalog.CatalogScreen(
+            tabs = moduleTabs,
             onNavigateUp = {
                 showCatalog = false
                 reload()
@@ -322,7 +339,7 @@ fun ModulesScreen(
                 checkAllUpdates()
             },
             actions = {
-                TextButton(onClick = { showCatalog = true }) { Text(stringResource(R.string.modules_catalog)) }
+                moduleTabs()
                 androidx.compose.material3.IconButton(onClick = onOpenModuleSettings) {
                     ShizukuIcon(R.drawable.ic_settings_outline_24dp,
                         contentDescription = stringResource(R.string.modules_settings_title))

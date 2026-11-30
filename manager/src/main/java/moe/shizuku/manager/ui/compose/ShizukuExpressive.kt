@@ -71,6 +71,8 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -326,6 +328,7 @@ fun RefreshedNavigationBar(
 
 internal val LocalReducedMotion = androidx.compose.runtime.staticCompositionLocalOf { false }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShizukuExpressiveTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -411,7 +414,13 @@ fun ShizukuExpressiveTheme(content: @Composable () -> Unit) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = if (reducedMotion) MotionScheme.standard() else MotionScheme.expressive(),
-            content = content
+            content = {
+                CompositionLocalProvider(
+                    LocalIndication provides TonalStateLayer(colorScheme.onSurface, reducedMotion),
+                    LocalRippleConfiguration provides RippleConfiguration(color = colorScheme.primary),
+                    content = content
+                )
+            }
         )
     }
 }
@@ -588,14 +597,13 @@ fun ExpressiveCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .then(clickableModifier)
             .alpha(if (enabled) 1f else 0.56f),
         shape = MaterialTheme.shapes.extraLarge,
         color = container,
         tonalElevation = 2.dp
     ) {
         Row(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.fillMaxWidth().then(clickableModifier).padding(18.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Surface(
@@ -692,8 +700,7 @@ fun SettingsRow(
     Row(
             modifier = modifier
                 .fillMaxWidth()
-                .then(clickableModifier)
-                .semantics(mergeDescendants = true) { stateDescription?.let { this.stateDescription = it } } // AFTER clickable, so the merged node wraps the click action too
+                    .semantics(mergeDescendants = true) { stateDescription?.let { this.stateDescription = it } } // AFTER clickable, so the merged node wraps the click action too
                 .alpha(if (enabled) 1f else  0.56f)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),

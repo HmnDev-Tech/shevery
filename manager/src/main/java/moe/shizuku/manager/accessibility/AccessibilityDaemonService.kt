@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -24,9 +25,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
-import moe.shizuku.manager.ktx.logd
+import moe.shizuku.manager.errorprotect.ErrorProtectClient
+import rikka.shizuku.Shizuku
 import moe.shizuku.manager.ktx.logi
 
 /**
@@ -37,19 +38,25 @@ import moe.shizuku.manager.ktx.logi
  *     the system or the user changes the list.
  *  2. A screen-on / unlock broadcast — accessibility services are most often
  *     killed in the background; waking the screen is a cheap re-check point.
- *  3. A 60-second heartbeat — catches changes that produce no broadcast.
+ *  3. A heartbeat and Shizuku reconnection listener catch missed changes.
  *
  * The check itself is cheap: read the enabled list, compare against pinned,
- * and only write via Shizuku when something is actually missing.
+ * and only write through the secure settings provider when something is actually missing.
  */
 class AccessibilityDaemonService : Service() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var observer: ContentObserver? = null
     private var heartbeatJob: kotlinx.coroutines.Job? = null
-    private var lastRestore = 0L
+    private var lastCheckAt = -MIN_CHECK_INTERVAL_MS
+    private var checkQueued = false
+    private val check = Runnable {
+        checkQueued = false
+        runCheck()
+    }
+    private val binderListener = Shizuku.OnBinderReceivedListener { scheduleCheck(0L) }
 
     private val screenOnReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -63,14 +70,20 @@ class AccessibilityDaemonService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        startAsForeground()
         registerObserver()
         registerScreenReceiver()
-        startAsForeground()
+        Shizuku.addBinderReceivedListenerSticky(binderListener)
         scheduleCheck(delayMs = 0L)
         logi("AccessibilityDaemonService created")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!AccessibilityKeepAliveStore.isKeepAliveEnabled()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        scheduleCheck(0L)
         // Restart the heartbeat if the system killed and re-created us.
         if (heartbeatJob?.isActive != true) {
             startHeartbeat()
@@ -79,6 +92,8 @@ class AccessibilityDaemonService : Service() {
     }
 
     override fun onDestroy() {
+        Shizuku.removeBinderReceivedListener(binderListener)
+        mainHandler.removeCallbacksAndMessages(null)
         unregisterObserver()
         unregisterReceiverSafe(screenOnReceiver)
         heartbeatJob?.cancel()
@@ -96,12 +111,7 @@ class AccessibilityDaemonService : Service() {
         val resolver: ContentResolver = contentResolver
         observer = object : ContentObserver(mainHandler) {
             override fun onChange(selfChange: Boolean) {
-                // Ignore our own writes so a restore can't loop on itself.
-                if (AccessibilityManager.isSelfWrite()) {
-                    AccessibilityManager.clearSelfWrite()
-                    return
-                }
-                scheduleCheck(delayMs = 500L)
+                scheduleCheck(delayMs = 250L)
             }
         }
         resolver.registerContentObserver(
@@ -139,30 +149,30 @@ class AccessibilityDaemonService : Service() {
     private fun startHeartbeat() {
         heartbeatJob = serviceScope.launch {
             while (true) {
-                delay(HEARTBEAT_INTERVAL_MS)
+                delay(if (AccessibilityKeepAliveStore.isQuickCheckEnabled()) 15_000L else 60_000L)
                 scheduleCheck(delayMs = 0L)
             }
         }
     }
 
     private fun scheduleCheck(delayMs: Long) {
-        serviceScope.launch {
-            if (delayMs > 0) delay(delayMs)
-            runCheck()
+        mainHandler.post {
+            if (!checkQueued) {
+                checkQueued = true
+                val elapsed = SystemClock.elapsedRealtime() - lastCheckAt
+                mainHandler.postDelayed(check, maxOf(delayMs, MIN_CHECK_INTERVAL_MS - elapsed))
+            }
         }
     }
 
     private fun runCheck() {
-        // Rate-limit: never run two checks within 2 seconds of each other.
-        val now = System.currentTimeMillis()
-        if (now - lastRestore < MIN_CHECK_INTERVAL_MS) return
-        lastRestore = now
-
-        val restored = AccessibilityManager.restorePinnedServices(this@AccessibilityDaemonService)
+        lastCheckAt = SystemClock.elapsedRealtime()
+        val restored = ErrorProtectClient.recoverPinnedAccessibility(this)
         if (restored.isNotEmpty()) {
             logi("Keep-alive restored accessibility services: $restored")
-        } else {
-            logd("Keep-alive check: nothing to restore")
+            getSystemService(NotificationManager::class.java)?.notify(
+                NOTIFICATION_ID, buildNotification(getString(R.string.accessibility_daemon_restored, restored.size))
+            )
         }
     }
 
@@ -172,27 +182,30 @@ class AccessibilityDaemonService : Service() {
 
     private fun startAsForeground() {
         createChannel()
-        val notificationIntent = Intent(this, MainActivity::class.java)
+        val notification = buildNotification(getString(R.string.accessibility_daemon_notification_text))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildNotification(message: String): android.app.Notification {
+        val notificationIntent = Intent(this, AccessibilityManagerActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
             this, 101, notificationIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_system_icon)
             .setContentTitle(getString(R.string.accessibility_daemon_notification_title))
-            .setContentText(getString(R.string.accessibility_daemon_notification_text))
+            .setContentText(message)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
     }
 
     private fun createChannel() {
@@ -214,7 +227,6 @@ class AccessibilityDaemonService : Service() {
     companion object {
         private const val CHANNEL_ID = "accessibility_keep_alive"
         private const val NOTIFICATION_ID = 1006
-        private const val HEARTBEAT_INTERVAL_MS = 60_000L
         private const val MIN_CHECK_INTERVAL_MS = 2_000L
         private var channelCreated = false
 

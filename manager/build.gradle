@@ -40,6 +40,8 @@ android {
     defaultConfig {
         applicationId "com.hamondev.shevery"
         buildConfigField "String", "GITHUB_OAUTH_CLIENT_ID", "\"${githubOAuthClientId}\""
+        buildConfigField "String", "BUILD_REVISION", "\"${rootProject.ext.buildRevision}\""
+        buildConfigField "String", "PREVIOUS_RELEASE", "\"${rootProject.ext.previousRelease}\""
         versionCode rootProject.ext.versionCode
         versionName rootProject.ext.versionName
     }

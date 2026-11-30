@@ -55,8 +55,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import moe.shizuku.manager.module.ModuleTab
-import moe.shizuku.manager.module.ModuleTabsSwitcher
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -112,7 +110,7 @@ private const val MAX_README_CHARS = 16000
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun CatalogScreen(onNavigateUp: () -> Unit) {
+fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
     BackHandler { onNavigateUp() }
     val navBarState = LocalFloatingNavBarVisible.current
     val scope = rememberCoroutineScope()
@@ -273,7 +271,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.repoUrl)))
                     },
                     onEditToken = { showTokenDialog = true },
-                    onNavigateUp = onNavigateUp
+                    tabs = tabs
                 )
             }
         }
@@ -412,7 +410,7 @@ private fun CatalogListScreen(
     onInstall: (DiscoveredModule) -> Unit,
     onViewOnGitHub: (DiscoveredModule) -> Unit,
     onEditToken: () -> Unit,
-    onNavigateUp: () -> Unit
+    tabs: @Composable () -> Unit
 ) {
     val listState = rememberLazyListState()
     LaunchedEffect(selectedFilter) {
@@ -423,18 +421,12 @@ private fun CatalogListScreen(
 
     ShizukuLazyScaffold(
         title = stringResource(R.string.modules_catalog_title),
-        onNavigateUp = onNavigateUp,
+        onNavigateUp = null,
         bottomInset = 112.dp,
         isRefreshing = isLoading,
         onRefresh = onRefresh,
         listState = listState,
-        actions = {
-            ModuleTabsSwitcher(
-                selectedTab = ModuleTab.CATALOG,
-                onSelectInstalled = onNavigateUp,
-                onSelectCatalog = {}
-            )
-        }
+        actions = tabs
     ) {
         item {
             LazyRow(
