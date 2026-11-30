@@ -426,7 +426,7 @@ private fun CatalogListScreen(
         isRefreshing = isLoading,
         onRefresh = onRefresh,
         listState = listState,
-        actions = tabs
+        actions = { tabs() }
     ) {
         item {
             LazyRow(
