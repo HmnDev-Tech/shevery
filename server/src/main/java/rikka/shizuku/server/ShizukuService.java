@@ -63,6 +63,7 @@ import rikka.shizuku.server.util.Android17Compat;
 import rikka.shizuku.server.util.ClientPackageValidator;
 import rikka.shizuku.server.util.HandlerUtil;
 import rikka.shizuku.server.util.ManagerApplicationLookup;
+import rikka.shizuku.server.util.ManagerUserResolver;
 import rikka.shizuku.server.util.UserHandleCompat;
 
 public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuClientManager, ShizukuConfigManager> {
@@ -101,18 +102,64 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
     }
 
-    public static ApplicationInfo getManagerApplicationInfo() {
-        return Android17Compat.getApplicationInfo(MANAGER_APPLICATION_ID, 0, 0);
+    /**
+     * User that hosts the manager application. User 0 on standard devices; a secondary user
+     * (typically 10) on devices running in Headless System User Mode.
+     */
+    private static volatile int managerUserId = ManagerUserResolver.USER_SYSTEM;
+
+    public static int getManagerUserId() {
+        return managerUserId;
     }
 
-    private static ManagerApplicationLookup.Result<ApplicationInfo> lookupManagerApplication() {
+    public static ApplicationInfo getManagerApplicationInfo() {
+        return Android17Compat.getApplicationInfo(MANAGER_APPLICATION_ID, 0, managerUserId);
+    }
+
+    @Nullable
+    private static Integer getCurrentUserIdNoThrow() {
+        try {
+            Object result = android.app.ActivityManager.class.getMethod("getCurrentUser").invoke(null);
+            return result instanceof Integer ? (Integer) result : null;
+        } catch (Throwable tr) {
+            LOGGER.w(tr, "getCurrentUser");
+            return null;
+        }
+    }
+
+    private static int getProfileGroupIdNoThrow(@Nullable UserInfo userInfo) {
+        if (userInfo == null) return ManagerUserResolver.NO_PROFILE_GROUP_ID;
+        try {
+            return UserInfo.class.getField("profileGroupId").getInt(userInfo);
+        } catch (Throwable tr) {
+            return ManagerUserResolver.NO_PROFILE_GROUP_ID;
+        }
+    }
+
+    private static boolean isHeadlessSystemUserModeNoThrow() {
+        try {
+            return BuildUtils.atLeast34() && android.os.UserManager.isHeadlessSystemUserMode();
+        } catch (Throwable tr) {
+            return false;
+        }
+    }
+
+    private static ManagerApplicationLookup.Result<ManagerUserResolver.Match<ApplicationInfo>> lookupManagerApplication() {
         return ManagerApplicationLookup.resolve(
                 () -> {
-                    ApplicationInfo info = Android17Compat.getApplicationInfoOrThrow(MANAGER_APPLICATION_ID, 0, 0);
-                    if (info != null && (info.sourceDir == null || info.sourceDir.isEmpty())) {
-                        throw new IllegalStateException("Manager APK path is unavailable");
+                    List<Integer> candidates = ManagerUserResolver.candidateUsers(
+                            UserManagerApis.getUserIdsNoThrow(), getCurrentUserIdNoThrow());
+                    ManagerUserResolver.Match<ApplicationInfo> match = ManagerUserResolver.findFirst(candidates, userId -> {
+                        ApplicationInfo info = Android17Compat.getApplicationInfoOrThrow(MANAGER_APPLICATION_ID, 0, userId);
+                        if (info != null && (info.sourceDir == null || info.sourceDir.isEmpty())) {
+                            throw new IllegalStateException("Manager APK path is unavailable");
+                        }
+                        return info;
+                    });
+                    if (match != null) {
+                        managerUserId = match.userId;
                     }
-                    return info;
+                    return match;
                 },
                 () -> {
                     Android17Compat.invalidate("package");
@@ -135,12 +182,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
     private void onManagerApkChanged() {
         managerLookupExecutor.execute(() -> {
-            ManagerApplicationLookup.Result<ApplicationInfo> result = lookupManagerApplication();
+            ManagerApplicationLookup.Result<ManagerUserResolver.Match<ApplicationInfo>> result = lookupManagerApplication();
             if (result.application != null) {
                 ApkChangedObservers.stop(managerApkListener);
-                ApkChangedObservers.start(result.application.sourceDir, managerApkListener);
+                ApkChangedObservers.start(result.application.value.sourceDir, managerApkListener);
             } else if (result.confirmedMissing) {
-                LOGGER.w("manager app is confirmed uninstalled in user 0, exiting...");
+                LOGGER.w("manager app is confirmed uninstalled in all users, exiting...");
                 System.exit(ServerConstants.MANAGER_APP_NOT_FOUND);
             } else {
                 Log.w(TAG, "Manager package lookup unavailable; keeping server alive", result.failure);
@@ -161,8 +208,8 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         waitSystemService(Context.USER_SERVICE);
         waitSystemService(Context.APP_OPS_SERVICE);
 
-        ManagerApplicationLookup.Result<ApplicationInfo> lookup = lookupManagerApplication();
-        ApplicationInfo ai = lookup.application;
+        ManagerApplicationLookup.Result<ManagerUserResolver.Match<ApplicationInfo>> lookup = lookupManagerApplication();
+        ApplicationInfo ai = lookup.application != null ? lookup.application.value : null;
         if (ai == null) {
             if (lookup.confirmedMissing) {
                 Log.e(TAG, "Manager application " + MANAGER_APPLICATION_ID + " is confirmed missing");
@@ -173,7 +220,11 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
 
         assert ai != null;
-        managerAppId = ai.uid;
+        // ApplicationInfo.uid carries the user id when resolved from a secondary user (HSUM);
+        // caller checks compare app ids, so store the user-independent part.
+        managerAppId = UserHandleCompat.getAppId(ai.uid);
+        LOGGER.i("manager resolved in user %d (headless system user mode: %s)",
+                managerUserId, Boolean.toString(isHeadlessSystemUserModeNoThrow()));
 
         configManager = getConfigManager();
         clientManager = getClientManager();
@@ -423,7 +474,9 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             LOGGER.w("Manager package info not found for user %d via reflection, proceeding with start activity anyway", userId);
         }
 
-        int managerUserId = isWorkProfileUser ? 0 : userId;
+        int managerUserId = ManagerUserResolver.managerUiUserId(userId, isWorkProfileUser,
+                getProfileGroupIdNoThrow(userInfo),
+                getManagerUserId());
         Bundle request = new Bundle();
         request.putInt("uid", callingUid);
         request.putInt("pid", callingPid);
@@ -785,7 +838,9 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     static void sendBinderToManager(Binder binder, int userId) {
-        if (userId != 0) {
+        // The user resolved at startup is known to host the manager; probe the others so HSUM
+        // devices do not attempt (and retry) provider dispatch into user 0.
+        if (userId != managerUserId) {
             try {
                 if (Android17Compat.getApplicationInfoOrThrow(MANAGER_APPLICATION_ID, 0, userId) == null) {
                     LOGGER.d("Manager app not installed in user %d, skipping binder dispatch", userId);
