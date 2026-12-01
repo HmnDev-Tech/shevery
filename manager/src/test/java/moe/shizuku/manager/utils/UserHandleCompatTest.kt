@@ -1,6 +1,8 @@
 package moe.shizuku.manager.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UserHandleCompatTest {
@@ -26,5 +28,21 @@ class UserHandleCompatTest {
 
         assertEquals(100, UserHandleCompat.getUserId(10010456))
         assertEquals(10456, UserHandleCompat.getAppId(10010456))
+    }
+
+    @Test
+    fun standardDeviceTreatsOnlyUserZeroAsPrimary() {
+        assertTrue(UserHandleCompat.isPrimaryUser(0, headlessSystemUserMode = false, isProfile = false))
+        // Secondary users and work profiles on a phone keep the previous behavior.
+        assertFalse(UserHandleCompat.isPrimaryUser(10, headlessSystemUserMode = false, isProfile = false))
+        assertFalse(UserHandleCompat.isPrimaryUser(10, headlessSystemUserMode = false, isProfile = true))
+    }
+
+    @Test
+    fun headlessSystemUserModeTreatsSecondaryFullUserAsPrimary() {
+        assertTrue(UserHandleCompat.isPrimaryUser(10, headlessSystemUserMode = true, isProfile = false))
+        assertFalse(UserHandleCompat.isPrimaryUser(11, headlessSystemUserMode = true, isProfile = true))
+        // The headless system user never hosts the interactive manager.
+        assertFalse(UserHandleCompat.isPrimaryUser(0, headlessSystemUserMode = true, isProfile = false))
     }
 }
