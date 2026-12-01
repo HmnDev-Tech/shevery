@@ -50,6 +50,10 @@ public class ShizukuShellLoader {
         }
     };
 
+    private static int callingUserId() {
+        return Os.getuid() / 100000;
+    }
+
     private static void requestForBinder() throws RemoteException {
         Bundle data = new Bundle();
         data.putBinder("binder", receiverBinder);
@@ -87,10 +91,15 @@ public class ShizukuShellLoader {
                 args[2] = intent;
                 int intIndex = 0;
                 int booleanIndex = 0;
+                int userIdIndex = BroadcastUserArgs.userIdParameterIndex(paramTypes);
                 for (int i = 3; i < paramTypes.length; i++) {
                     Class<?> t = paramTypes[i];
                     if (t == boolean.class) {
                         args[i] = booleanIndex++ == 0;
+                    } else if (i == userIdIndex) {
+                        // userId: target the caller's user so HSUM secondary users reach the manager.
+                        args[i] = callingUserId();
+                        intIndex++;
                     } else if (t == int.class) {
                         args[i] = isAppOpParameter(paramTypes, i, intIndex) ? -1 : 0;
                         intIndex++;
@@ -107,7 +116,7 @@ public class ShizukuShellLoader {
                 }
             } else {
                 am.broadcastIntent(null, intent, null, null, 0, null, null,
-                        null, -1, null, true, false, 0);
+                        null, -1, null, true, false, callingUserId());
             }
         } catch (Throwable e) {
             if ((Build.VERSION.SDK_INT != Build.VERSION_CODES.O && Build.VERSION.SDK_INT != Build.VERSION_CODES.O_MR1)
