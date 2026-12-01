@@ -45,7 +45,12 @@ public class ServiceStarter {
 
     private static final String USER_SERVICE_CMD_FORMAT = "(CLASSPATH='%s' %s%s /system/bin " +
             "--nice-name='%s' moe.shizuku.starter.ServiceStarter " +
-            "--token='%s' --package='%s' --class='%s' --uid=%d%s)&";
+            "--token='%s' --package='%s' --class='%s' --uid=%d --manager-user=%d%s)&";
+
+    private static final String ARG_MANAGER_USER = "--manager-user=";
+
+    /** User that hosts the manager; secondary user on Headless System User Mode devices. */
+    private static int managerUserId = 0;
 
     // DeathRecipient will automatically be unlinked when all references to the
     // binder is dropped, so we hold the reference here.
@@ -53,11 +58,31 @@ public class ServiceStarter {
     private static IBinder shizukuBinder;
 
     public static String commandForUserService(String appProcess, String managerApkPath, String token, String packageName, String classname, String processNameSuffix, int callingUid, boolean debug) {
+        return commandForUserService(appProcess, managerApkPath, token, packageName, classname, processNameSuffix, callingUid, 0, debug);
+    }
+
+    public static String commandForUserService(String appProcess, String managerApkPath, String token, String packageName, String classname, String processNameSuffix, int callingUid, int managerUserId, boolean debug) {
         String processName = String.format("%s:%s", packageName, processNameSuffix);
         return String.format(Locale.ENGLISH, USER_SERVICE_CMD_FORMAT,
                 managerApkPath, appProcess, debug ? (" " + DEBUG_ARGS) : "",
                 processName,
-                token, packageName, classname, callingUid, debug ? (" " + "--debug-name=" + processName) : "");
+                token, packageName, classname, callingUid, managerUserId, debug ? (" " + "--debug-name=" + processName) : "");
+    }
+
+    /** Returns the {@code --manager-user=} value, or 0 when absent or malformed. */
+    static int parseManagerUserId(String[] args) {
+        if (args == null) return 0;
+        for (String arg : args) {
+            if (arg != null && arg.startsWith(ARG_MANAGER_USER)) {
+                try {
+                    int userId = Integer.parseInt(arg.substring(ARG_MANAGER_USER.length()));
+                    return Math.max(userId, 0);
+                } catch (NumberFormatException ignored) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
     }
 
     public static void main(String[] args) {
@@ -69,6 +94,7 @@ public class ServiceStarter {
         String token;
 
         UserService.setTag(TAG);
+        managerUserId = parseManagerUserId(args);
         Pair<IBinder, String> result = UserService.create(args);
 
         if (result == null) {
@@ -96,7 +122,7 @@ public class ServiceStarter {
     private static boolean sendBinder(IBinder binder, String token, boolean retry) {
         String packageName = "com.hamondev.shevery";
         String name = packageName + ".shizuku";
-        int userId = 0;
+        int userId = managerUserId;
         IContentProvider provider = null;
 
         try {
