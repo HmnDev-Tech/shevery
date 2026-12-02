@@ -1,13 +1,6 @@
 package rikka.shizuku.server.util
 
-/**
- * Resolves which Android user hosts the manager application.
- *
- * On standard devices the manager lives in user 0 (`UserHandle.USER_SYSTEM`). On devices running
- * in Headless System User Mode (HSUM), user 0 only hosts system services and the interactive
- * user is a secondary user (typically user 10), so the manager may be absent from user 0.
- * User 0 is always probed first so single-user devices keep their previous behavior.
- */
+/** Finds the user hosting the manager; user 0 first, then secondary users for HSUM devices. */
 object ManagerUserResolver {
 
     const val USER_SYSTEM = 0
@@ -22,10 +15,7 @@ object ManagerUserResolver {
 
     class Match<T>(@JvmField val userId: Int, @JvmField val value: T)
 
-    /**
-     * Orders the users to probe: user 0, then the foreground user, then the remaining known users
-     * in ascending order. Negative ids (e.g. `USER_ALL`, `USER_NULL`) are ignored.
-     */
+    /** User 0, then the foreground user, then the rest ascending; negative ids are ignored. */
     @JvmStatic
     fun candidateUsers(knownUserIds: Collection<Int>?, currentUserId: Int?): List<Int> {
         val ordered = LinkedHashSet<Int>()
@@ -37,13 +27,7 @@ object ManagerUserResolver {
         return ordered.toList()
     }
 
-    /**
-     * Returns the first candidate user for which [query] yields a value.
-     *
-     * A user that is confirmed to lack the package (`null`) is skipped. If no user matches and at
-     * least one query threw, the first failure is rethrown so that callers never mistake a
-     * transient package manager failure for a confirmed uninstall.
-     */
+    /** Rethrows the first failure when nothing matches, so a failed query never confirms an uninstall. */
     @JvmStatic
     @Throws(Exception::class)
     fun <T> findFirst(candidates: List<Int>, query: UserQuery<T>): Match<T>? {
@@ -62,12 +46,7 @@ object ManagerUserResolver {
         return null
     }
 
-    /**
-     * Returns the user that should show manager UI on behalf of [userId].
-     *
-     * Managed (work) profiles do not run the manager themselves, so their requests are routed to
-     * the profile parent. On HSUM the parent is the secondary human user rather than user 0.
-     */
+    /** Routes managed profile requests to the profile parent, or to [managerUserId] if unknown. */
     @JvmStatic
     fun managerUiUserId(
         userId: Int,

@@ -19,7 +19,6 @@ import moe.shizuku.manager.model.ServiceStatus
 import moe.shizuku.manager.utils.Logger.Companion.LOGGER
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.ShizukuSystemApis
-import moe.shizuku.manager.utils.UserHandleCompat
 import rikka.lifecycle.Resource
 import rikka.shizuku.Shizuku
 
@@ -62,7 +61,7 @@ class HomeViewModel : ViewModel() {
         val permissionTest =
             Shizuku.checkRemotePermission("android.permission.GRANT_RUNTIME_PERMISSIONS") == PackageManager.PERMISSION_GRANTED
 
-        ShizukuSystemApis.checkPermission(Manifest.permission.PRIVILEGED_API, BuildConfig.APPLICATION_ID, UserHandleCompat.myUserId())
+        ShizukuSystemApis.checkPermission(Manifest.permission.PRIVILEGED_API, BuildConfig.APPLICATION_ID, 0)
         return ServiceStatus(uid, apiVersion, patchVersion, seContext, permissionTest, readServerPid())
     }
 

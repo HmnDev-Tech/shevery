@@ -26,16 +26,13 @@ object UserHandleCompat {
     fun myUserId(): Int = MY_USER_ID
 
     /**
-     * Whether [userId] is the user that owns starting and controlling the server.
-     *
-     * On standard devices this is user 0. In Headless System User Mode (HSUM, e.g. GooglebookOS),
-     * user 0 runs no UI and the interactive human user is a secondary full user (typically 10);
-     * profiles (work, private, clone) never qualify.
+     * The user that starts and controls the server: user 0, or the main human user in Headless
+     * System User Mode. [isMainUser] is null when the platform cannot report it.
      */
     @JvmStatic
-    fun isPrimaryUser(userId: Int, headlessSystemUserMode: Boolean, isProfile: Boolean): Boolean =
+    fun isPrimaryUser(userId: Int, headlessSystemUserMode: Boolean, isProfile: Boolean, isMainUser: Boolean?): Boolean =
         if (headlessSystemUserMode) {
-            userId != USER_SYSTEM && !isProfile
+            userId != USER_SYSTEM && !isProfile && isMainUser != false
         } else {
             userId == USER_SYSTEM
         }
@@ -43,9 +40,9 @@ object UserHandleCompat {
     @JvmStatic
     fun isPrimaryUser(context: Context): Boolean {
         val userId = myUserId()
-        val headless = isHeadlessSystemUserMode()
-        if (!headless) return userId == USER_SYSTEM
-        return isPrimaryUser(userId, headlessSystemUserMode = true, isProfile = isProfileUser(context))
+        if (!isHeadlessSystemUserMode()) return userId == USER_SYSTEM
+        val userManager = context.getSystemService(UserManager::class.java)
+        return isPrimaryUser(userId, true, isProfileUser(userManager), isMainUser(userManager))
     }
 
     @JvmStatic
@@ -53,7 +50,6 @@ object UserHandleCompat {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             return runCatching { UserManager.isHeadlessSystemUserMode() }.getOrDefault(false)
         }
-        // Before Android 14 the mode is only exposed through the read-only system property.
         return runCatching {
             Class.forName("android.os.SystemProperties")
                 .getMethod("getBoolean", String::class.java, Boolean::class.javaPrimitiveType)
@@ -61,8 +57,8 @@ object UserHandleCompat {
         }.getOrDefault(false)
     }
 
-    private fun isProfileUser(context: Context): Boolean {
-        val userManager = context.getSystemService(UserManager::class.java) ?: return false
+    private fun isProfileUser(userManager: UserManager?): Boolean {
+        if (userManager == null) return false
         return runCatching {
             when {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> userManager.isProfile
@@ -70,5 +66,13 @@ object UserHandleCompat {
                 else -> false
             }
         }.getOrDefault(false)
+    }
+
+    /** `UserManager.isMainUser()` is a system API (Android 14+), reached through the hidden API exemption. */
+    private fun isMainUser(userManager: UserManager?): Boolean? {
+        if (userManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        return runCatching {
+            UserManager::class.java.getMethod("isMainUser").invoke(userManager) as Boolean
+        }.getOrNull()
     }
 }

@@ -49,17 +49,13 @@ public class ServiceStarter {
 
     private static final String ARG_MANAGER_USER = "--manager-user=";
 
-    /** User that hosts the manager; secondary user on Headless System User Mode devices. */
-    private static int managerUserId = 0;
+    /** Manager user; a secondary user in Headless System User Mode. */
+    private static int providerUserId = 0;
 
     // DeathRecipient will automatically be unlinked when all references to the
     // binder is dropped, so we hold the reference here.
     @SuppressWarnings("FieldCanBeLocal")
     private static IBinder shizukuBinder;
-
-    public static String commandForUserService(String appProcess, String managerApkPath, String token, String packageName, String classname, String processNameSuffix, int callingUid, boolean debug) {
-        return commandForUserService(appProcess, managerApkPath, token, packageName, classname, processNameSuffix, callingUid, 0, debug);
-    }
 
     public static String commandForUserService(String appProcess, String managerApkPath, String token, String packageName, String classname, String processNameSuffix, int callingUid, int managerUserId, boolean debug) {
         String processName = String.format("%s:%s", packageName, processNameSuffix);
@@ -94,7 +90,7 @@ public class ServiceStarter {
         String token;
 
         UserService.setTag(TAG);
-        managerUserId = parseManagerUserId(args);
+        providerUserId = parseManagerUserId(args);
         Pair<IBinder, String> result = UserService.create(args);
 
         if (result == null) {
@@ -122,7 +118,7 @@ public class ServiceStarter {
     private static boolean sendBinder(IBinder binder, String token, boolean retry) {
         String packageName = "com.hamondev.shevery";
         String name = packageName + ".shizuku";
-        int userId = managerUserId;
+        int userId = providerUserId;
         IContentProvider provider = null;
 
         try {

@@ -32,17 +32,22 @@ class UserHandleCompatTest {
 
     @Test
     fun standardDeviceTreatsOnlyUserZeroAsPrimary() {
-        assertTrue(UserHandleCompat.isPrimaryUser(0, headlessSystemUserMode = false, isProfile = false))
-        // Secondary users and work profiles on a phone keep the previous behavior.
-        assertFalse(UserHandleCompat.isPrimaryUser(10, headlessSystemUserMode = false, isProfile = false))
-        assertFalse(UserHandleCompat.isPrimaryUser(10, headlessSystemUserMode = false, isProfile = true))
+        assertTrue(UserHandleCompat.isPrimaryUser(0, false, false, null))
+        assertFalse(UserHandleCompat.isPrimaryUser(10, false, false, true))
+        assertFalse(UserHandleCompat.isPrimaryUser(10, false, true, null))
     }
 
     @Test
-    fun headlessSystemUserModeTreatsSecondaryFullUserAsPrimary() {
-        assertTrue(UserHandleCompat.isPrimaryUser(10, headlessSystemUserMode = true, isProfile = false))
-        assertFalse(UserHandleCompat.isPrimaryUser(11, headlessSystemUserMode = true, isProfile = true))
-        // The headless system user never hosts the interactive manager.
-        assertFalse(UserHandleCompat.isPrimaryUser(0, headlessSystemUserMode = true, isProfile = false))
+    fun headlessSystemUserModeTreatsMainUserAsPrimary() {
+        assertTrue(UserHandleCompat.isPrimaryUser(10, true, false, true))
+        assertFalse(UserHandleCompat.isPrimaryUser(0, true, false, null))
+        assertFalse(UserHandleCompat.isPrimaryUser(11, true, true, null))
+    }
+
+    @Test
+    fun headlessSystemUserModeExcludesSecondHumanUser() {
+        assertFalse(UserHandleCompat.isPrimaryUser(11, true, false, false))
+        // Without a main user signal every full user still qualifies.
+        assertTrue(UserHandleCompat.isPrimaryUser(11, true, false, null))
     }
 }

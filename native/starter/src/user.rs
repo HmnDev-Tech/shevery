@@ -1,11 +1,4 @@
-//! Multi-user aware lookup of the manager APK.
-//!
-//! `pm path <pkg>` without `--user` queries `USER_SYSTEM` (user 0). On devices
-//! running in Headless System User Mode (HSUM), user 0 hosts only system
-//! services and the manager is typically installed for a secondary user such
-//! as user 10, so the plain query returns nothing. The resolver below keeps
-//! the plain query as the first attempt (no behavior change on single-user
-//! devices) and then falls back to `pm path --user <id>` for every known user.
+//! Manager APK lookup that falls back to secondary users when user 0 lacks it (HSUM).
 
 /// Primary system user id (`UserHandle.USER_SYSTEM`).
 pub const USER_SYSTEM: u32 = 0;
@@ -40,8 +33,7 @@ pub fn parse_current_user(output: &str) -> Option<u32> {
         .find_map(|line| line.trim().parse::<u32>().ok())
 }
 
-/// Orders the users to probe: user 0 first (backwards compatible), then the
-/// foreground user (the human user on HSUM), then the remaining users ascending.
+/// User 0, then the foreground user, then the remaining users ascending.
 pub fn candidate_users(known: &[u32], current: Option<u32>) -> Vec<u32> {
     let mut rest: Vec<u32> = known.to_vec();
     rest.sort_unstable();

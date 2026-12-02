@@ -102,10 +102,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
     }
 
-    /**
-     * User that hosts the manager application. User 0 on standard devices; a secondary user
-     * (typically 10) on devices running in Headless System User Mode.
-     */
+    /** User that hosts the manager; a secondary user in Headless System User Mode. */
     private static volatile int managerUserId = ManagerUserResolver.USER_SYSTEM;
 
     public static int getManagerUserId() {
@@ -136,30 +133,18 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
     }
 
-    private static boolean isHeadlessSystemUserModeNoThrow() {
-        try {
-            return BuildUtils.atLeast34() && android.os.UserManager.isHeadlessSystemUserMode();
-        } catch (Throwable tr) {
-            return false;
-        }
-    }
-
     private static ManagerApplicationLookup.Result<ManagerUserResolver.Match<ApplicationInfo>> lookupManagerApplication() {
         return ManagerApplicationLookup.resolve(
                 () -> {
                     List<Integer> candidates = ManagerUserResolver.candidateUsers(
                             UserManagerApis.getUserIdsNoThrow(), getCurrentUserIdNoThrow());
-                    ManagerUserResolver.Match<ApplicationInfo> match = ManagerUserResolver.findFirst(candidates, userId -> {
+                    return ManagerUserResolver.findFirst(candidates, userId -> {
                         ApplicationInfo info = Android17Compat.getApplicationInfoOrThrow(MANAGER_APPLICATION_ID, 0, userId);
                         if (info != null && (info.sourceDir == null || info.sourceDir.isEmpty())) {
                             throw new IllegalStateException("Manager APK path is unavailable");
                         }
                         return info;
                     });
-                    if (match != null) {
-                        managerUserId = match.userId;
-                    }
-                    return match;
                 },
                 () -> {
                     Android17Compat.invalidate("package");
@@ -184,6 +169,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         managerLookupExecutor.execute(() -> {
             ManagerApplicationLookup.Result<ManagerUserResolver.Match<ApplicationInfo>> result = lookupManagerApplication();
             if (result.application != null) {
+                managerUserId = result.application.userId;
                 ApkChangedObservers.stop(managerApkListener);
                 ApkChangedObservers.start(result.application.value.sourceDir, managerApkListener);
             } else if (result.confirmedMissing) {
@@ -220,11 +206,10 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
 
         assert ai != null;
-        // ApplicationInfo.uid carries the user id when resolved from a secondary user (HSUM);
-        // caller checks compare app ids, so store the user-independent part.
+        managerUserId = lookup.application.userId;
+        // ai.uid includes the user id when the manager lives in a secondary user.
         managerAppId = UserHandleCompat.getAppId(ai.uid);
-        LOGGER.i("manager resolved in user %d (headless system user mode: %s)",
-                managerUserId, Boolean.toString(isHeadlessSystemUserModeNoThrow()));
+        LOGGER.i("manager resolved in user %d", managerUserId);
 
         configManager = getConfigManager();
         clientManager = getClientManager();
@@ -474,9 +459,8 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             LOGGER.w("Manager package info not found for user %d via reflection, proceeding with start activity anyway", userId);
         }
 
-        int managerUserId = ManagerUserResolver.managerUiUserId(userId, isWorkProfileUser,
-                getProfileGroupIdNoThrow(userInfo),
-                getManagerUserId());
+        int uiUserId = ManagerUserResolver.managerUiUserId(userId, isWorkProfileUser,
+                getProfileGroupIdNoThrow(userInfo), managerUserId);
         Bundle request = new Bundle();
         request.putInt("uid", callingUid);
         request.putInt("pid", callingPid);
@@ -486,9 +470,9 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         if (clientInfo != null && clientInfo.uid == callingUid) {
             request.putParcelable("applicationInfo", clientInfo);
         }
-        String token = registerPermissionRequest(managerUserId, request);
+        String token = registerPermissionRequest(uiUserId, request);
         if (token == null) {
-            LOGGER.w("Unable to register permission confirmation in user %d", managerUserId);
+            LOGGER.w("Unable to register permission confirmation in user %d", uiUserId);
             clientRecord.dispatchRequestPermissionResult(requestCode, false, 0);
             return;
         }
@@ -497,7 +481,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 .setComponent(new ComponentName(MANAGER_APPLICATION_ID, "moe.shizuku.manager.authorization.RequestPermissionActivity"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
                 .putExtra(ServerConstants.EXTRA_PERMISSION_REQUEST_TOKEN, token);
-        ActivityManagerApis.startActivityNoThrow(intent, null, managerUserId);
+        ActivityManagerApis.startActivityNoThrow(intent, null, uiUserId);
     }
 
     private String registerPermissionRequest(int userId, Bundle request) {
@@ -838,8 +822,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     static void sendBinderToManager(Binder binder, int userId) {
-        // The user resolved at startup is known to host the manager; probe the others so HSUM
-        // devices do not attempt (and retry) provider dispatch into user 0.
+        // Only the resolved manager user skips the probe (user 0 lacks the manager in HSUM).
         if (userId != managerUserId) {
             try {
                 if (Android17Compat.getApplicationInfoOrThrow(MANAGER_APPLICATION_ID, 0, userId) == null) {

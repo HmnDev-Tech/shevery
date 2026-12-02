@@ -19,13 +19,6 @@ public class ServiceStarterTest {
     }
 
     @Test
-    public void legacyOverloadDefaultsToSystemUser() {
-        String cmd = ServiceStarter.commandForUserService("/system/bin/app_process", "/data/app/base.apk",
-                "token", "com.example", "com.example.Service", "svc", 10123, false);
-        assertTrue(cmd.contains(" --manager-user=0)&"));
-    }
-
-    @Test
     public void parseManagerUserIdHandlesStandardAndHsumArgs() {
         assertEquals(0, ServiceStarter.parseManagerUserId(new String[]{"--token=t", "--uid=10123"}));
         assertEquals(0, ServiceStarter.parseManagerUserId(new String[]{"--manager-user=0"}));
