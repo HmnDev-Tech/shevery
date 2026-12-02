@@ -26,13 +26,19 @@ object UserHandleCompat {
     fun myUserId(): Int = MY_USER_ID
 
     /**
-     * The user that starts and controls the server: user 0, or the main human user in Headless
-     * System User Mode. [isMainUser] is null when the platform cannot report it.
+     * The user that starts and controls the server: user 0, or in Headless System User Mode the
+     * main user. Devices without a main user fall back to admin users. Null means unknown.
      */
     @JvmStatic
-    fun isPrimaryUser(userId: Int, headlessSystemUserMode: Boolean, isProfile: Boolean, isMainUser: Boolean?): Boolean =
+    fun isPrimaryUser(
+        userId: Int,
+        headlessSystemUserMode: Boolean,
+        isProfile: Boolean,
+        isMainUser: Boolean?,
+        isAdmin: Boolean?
+    ): Boolean =
         if (headlessSystemUserMode) {
-            userId != USER_SYSTEM && !isProfile && isMainUser != false
+            userId != USER_SYSTEM && !isProfile && (isMainUser == true || isAdmin != false)
         } else {
             userId == USER_SYSTEM
         }
@@ -42,7 +48,8 @@ object UserHandleCompat {
         val userId = myUserId()
         if (!isHeadlessSystemUserMode()) return userId == USER_SYSTEM
         val userManager = context.getSystemService(UserManager::class.java)
-        return isPrimaryUser(userId, true, isProfileUser(userManager), isMainUser(userManager))
+        return isPrimaryUser(userId, true, isProfileUser(userManager),
+            queryUserFlag(userManager, "isMainUser"), queryUserFlag(userManager, "isAdminUser"))
     }
 
     @JvmStatic
@@ -68,11 +75,9 @@ object UserHandleCompat {
         }.getOrDefault(false)
     }
 
-    /** `UserManager.isMainUser()` is a system API (Android 14+), reached through the hidden API exemption. */
-    private fun isMainUser(userManager: UserManager?): Boolean? {
-        if (userManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
-        return runCatching {
-            UserManager::class.java.getMethod("isMainUser").invoke(userManager) as Boolean
-        }.getOrNull()
+    /** System APIs on the calling user, reached through the hidden API exemption. */
+    private fun queryUserFlag(userManager: UserManager?, method: String): Boolean? {
+        if (userManager == null) return null
+        return runCatching { UserManager::class.java.getMethod(method).invoke(userManager) as Boolean }.getOrNull()
     }
 }

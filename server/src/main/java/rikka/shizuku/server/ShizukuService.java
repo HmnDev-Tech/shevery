@@ -113,6 +113,26 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         return Android17Compat.getApplicationInfo(MANAGER_APPLICATION_ID, 0, managerUserId);
     }
 
+    /** Users to dispatch to; always includes the manager and foreground users. */
+    public static List<Integer> getUserIdsNoThrow() {
+        return ManagerUserResolver.dispatchUsers(queryUserIdsNoThrow(), managerUserId, getCurrentUserIdNoThrow());
+    }
+
+    // The hidden-compat user id helper silently falls back to user 0 alone when getUsers fails.
+    @Nullable
+    private static List<Integer> queryUserIdsNoThrow() {
+        try {
+            List<Integer> userIds = new ArrayList<>();
+            for (UserInfo user : UserManagerApis.getUsers(true, true, true)) {
+                userIds.add(user.id);
+            }
+            return userIds;
+        } catch (Throwable tr) {
+            LOGGER.w(tr, "getUsers");
+            return null;
+        }
+    }
+
     @Nullable
     private static Integer getCurrentUserIdNoThrow() {
         try {
@@ -137,7 +157,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         return ManagerApplicationLookup.resolve(
                 () -> {
                     List<Integer> candidates = ManagerUserResolver.candidateUsers(
-                            UserManagerApis.getUserIdsNoThrow(), getCurrentUserIdNoThrow());
+                            queryUserIdsNoThrow(), getCurrentUserIdNoThrow());
                     return ManagerUserResolver.findFirst(candidates, userId -> {
                         ApplicationInfo info = Android17Compat.getApplicationInfoOrThrow(MANAGER_APPLICATION_ID, 0, userId);
                         if (info != null && (info.sourceDir == null || info.sourceDir.isEmpty())) {
@@ -156,7 +176,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     private final Handler mainHandler = new Handler(Looper.myLooper());
     private final ShizukuClientManager clientManager;
     private final ShizukuConfigManager configManager;
-    private final int managerAppId;
+    private volatile int managerAppId;
     private Runnable heartbeatRunnable;
     private final ApkChangedListener managerApkListener = this::onManagerApkChanged;
     private final ExecutorService managerLookupExecutor = Executors.newSingleThreadExecutor(task -> {
@@ -170,6 +190,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             ManagerApplicationLookup.Result<ManagerUserResolver.Match<ApplicationInfo>> result = lookupManagerApplication();
             if (result.application != null) {
                 managerUserId = result.application.userId;
+                managerAppId = UserHandleCompat.getAppId(result.application.value.uid);
                 ApkChangedObservers.stop(managerApkListener);
                 ApkChangedObservers.start(result.application.value.sourceDir, managerApkListener);
             } else if (result.confirmedMissing) {
@@ -685,7 +706,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         List<PackageInfo> list = new ArrayList<>();
         List<Integer> users = new ArrayList<>();
         if (userId == -1) {
-            users.addAll(UserManagerApis.getUserIdsNoThrow());
+            users.addAll(getUserIdsNoThrow());
         } else {
             users.add(userId);
         }
@@ -773,7 +794,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     void sendBinderToClient() {
-        for (int userId : UserManagerApis.getUserIdsNoThrow()) {
+        for (int userId : getUserIdsNoThrow()) {
             sendBinderToClient(this, userId);
         }
     }
@@ -816,7 +837,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     private static void sendBinderToManager(Binder binder) {
-        for (int userId : UserManagerApis.getUserIdsNoThrow()) {
+        for (int userId : getUserIdsNoThrow()) {
             sendBinderToManager(binder, userId);
         }
     }

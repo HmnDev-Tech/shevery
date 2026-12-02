@@ -13,6 +13,7 @@ import android.os.Parcel;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.os.SystemProperties;
+import android.os.UserManager;
 import android.system.Os;
 import android.text.TextUtils;
 
@@ -52,8 +53,19 @@ public class ShizukuShellLoader {
     };
 
     private static int targetUserId() {
-        boolean headless = SystemProperties.getBoolean("ro.fw.mu.headless_system_user", false);
+        boolean headless = isHeadlessSystemUserMode();
         return ShellUserTarget.targetUserId(Os.getuid(), headless, headless ? currentUserId() : -1);
+    }
+
+    // Some HSUM devices do not set the property, so prefer the platform API.
+    private static boolean isHeadlessSystemUserMode() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                return UserManager.isHeadlessSystemUserMode();
+            } catch (Throwable ignored) {
+            }
+        }
+        return SystemProperties.getBoolean("ro.fw.mu.headless_system_user", false);
     }
 
     private static int currentUserId() {

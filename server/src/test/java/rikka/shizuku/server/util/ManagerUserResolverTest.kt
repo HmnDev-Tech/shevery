@@ -21,6 +21,16 @@ class ManagerUserResolverTest {
     }
 
     @Test
+    fun dispatchUsersKeepsManagerUserWhenUserQueryFails() {
+        // Standard device: unchanged.
+        assertEquals(listOf(0, 10), ManagerUserResolver.dispatchUsers(listOf(10, 0), 0, 0))
+        // HSUM device where getUsers() failed and only user 0 was reported.
+        assertEquals(listOf(0, 10), ManagerUserResolver.dispatchUsers(listOf(0), 10, 10))
+        assertEquals(listOf(10), ManagerUserResolver.dispatchUsers(null, 10, null))
+        assertEquals(listOf(0, 10, 11), ManagerUserResolver.dispatchUsers(listOf(0, 11, -1), 10, -10000))
+    }
+
+    @Test
     fun standardDeviceResolvesUserZeroWithSingleQuery() {
         val queried = ArrayList<Int>()
         val match = ManagerUserResolver.findFirst(listOf(0, 10)) { userId ->

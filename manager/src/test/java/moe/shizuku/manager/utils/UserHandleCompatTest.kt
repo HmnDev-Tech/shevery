@@ -32,22 +32,23 @@ class UserHandleCompatTest {
 
     @Test
     fun standardDeviceTreatsOnlyUserZeroAsPrimary() {
-        assertTrue(UserHandleCompat.isPrimaryUser(0, false, false, null))
-        assertFalse(UserHandleCompat.isPrimaryUser(10, false, false, true))
-        assertFalse(UserHandleCompat.isPrimaryUser(10, false, true, null))
+        assertTrue(UserHandleCompat.isPrimaryUser(0, false, false, null, null))
+        assertFalse(UserHandleCompat.isPrimaryUser(10, false, false, true, true))
+        assertFalse(UserHandleCompat.isPrimaryUser(10, false, true, null, null))
     }
 
     @Test
     fun headlessSystemUserModeTreatsMainUserAsPrimary() {
-        assertTrue(UserHandleCompat.isPrimaryUser(10, true, false, true))
-        assertFalse(UserHandleCompat.isPrimaryUser(0, true, false, null))
-        assertFalse(UserHandleCompat.isPrimaryUser(11, true, true, null))
+        assertTrue(UserHandleCompat.isPrimaryUser(10, true, false, true, true))
+        assertFalse(UserHandleCompat.isPrimaryUser(0, true, false, null, null))
+        assertFalse(UserHandleCompat.isPrimaryUser(11, true, true, null, null))
     }
 
     @Test
-    fun headlessSystemUserModeExcludesSecondHumanUser() {
-        assertFalse(UserHandleCompat.isPrimaryUser(11, true, false, false))
-        // Without a main user signal every full user still qualifies.
-        assertTrue(UserHandleCompat.isPrimaryUser(11, true, false, null))
+    fun headlessSystemUserModeWithoutMainUserFallsBackToAdmin() {
+        // Seen on a GooglebookOS device: user 10 is an admin, and no main user exists.
+        assertTrue(UserHandleCompat.isPrimaryUser(10, true, false, false, true))
+        assertFalse(UserHandleCompat.isPrimaryUser(11, true, false, false, false))
+        assertTrue(UserHandleCompat.isPrimaryUser(11, true, false, null, null))
     }
 }

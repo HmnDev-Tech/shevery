@@ -27,6 +27,16 @@ object ManagerUserResolver {
         return ordered.toList()
     }
 
+    /** Known users plus the manager and foreground users, ascending; negative ids are ignored. */
+    @JvmStatic
+    fun dispatchUsers(knownUserIds: Collection<Int>?, managerUserId: Int, currentUserId: Int?): List<Int> {
+        val users = sortedSetOf<Int>()
+        knownUserIds.orEmpty().filterTo(users) { it >= 0 }
+        if (managerUserId >= 0) users.add(managerUserId)
+        if (currentUserId != null && currentUserId >= 0) users.add(currentUserId)
+        return users.toList()
+    }
+
     /** Rethrows the first failure when nothing matches, so a failed query never confirms an uninstall. */
     @JvmStatic
     @Throws(Exception::class)
