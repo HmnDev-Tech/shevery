@@ -13,13 +13,11 @@
     <string name="tasker_blurb_condition">Shevery: سرور در حال اجرا است</string>
     <string name="tasker_save">ذخیره</string>
     <string name="tasker_cancel">لغو</string>
-
-    <!-- Automation Alert Notifications -->
     <string name="notification_channel_automation_alerts">اتوماسیون Alerts</string>
-    <string name="notification_auth_missing_title">Auth token required</string>
-    <string name="notification_auth_missing_message">Add the “auth” extra to your intent. You can find your token under تنظیمات → اتوماسیون.</string>
-    <string name="notification_auth_invalid_title">Invalid auth token</string>
-    <string name="notification_auth_invalid_message">Make sure the token in your intent matches the one in Shevery تنظیمات.</string>
+    <string name="notification_auth_missing_title">توکن احراز هویت الزامی است</string>
+    <string name="notification_auth_missing_message">مقدار اضافی «auth» را به اینتنت خود اضافه کنید. توکن خود را می‌توانید در بخش اتوماسیون در تنظیمات پیدا کنید.</string>
+    <string name="notification_auth_invalid_title">توکن احراز هویت نامعتبر است</string>
+    <string name="notification_auth_invalid_message">اطمینان حاصل کنید که توکن موجود در اینتنت شما با توکن موجود در تنظیمات Shevery مطابقت دارد.</string>
     <string name="notification_connectors_disabled_title">اتوماسیون connectors disabled</string>
-    <string name="notification_connectors_disabled_message">An automation intent was blocked because Shevery connectors are disabled in تنظیمات. Tap to enable.</string>
+    <string name="notification_connectors_disabled_message">یک اینتنت اتوماسیون مسدود شد زیرا اتصال‌دهنده‌های Shevery در تنظیمات غیرفعال هستند. برای فعال‌سازی ضربه بزنید.</string>
 </resources>

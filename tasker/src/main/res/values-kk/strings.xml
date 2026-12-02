@@ -1,25 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tasker_plugin_name">Shevery Tasker</string>
-    <string name="tasker_command_start">Start server</string>
-    <string name="tasker_command_stop">Stop server</string>
-    <string name="tasker_command_restart">Restart server</string>
-    <string name="tasker_command_toggle">Toggle server</string>
-    <string name="tasker_blurb_start">Shevery: start server</string>
-    <string name="tasker_blurb_stop">Shevery: stop server</string>
-    <string name="tasker_blurb_restart">Shevery: restart server</string>
-    <string name="tasker_blurb_toggle">Shevery: toggle server</string>
-    <string name="tasker_condition_running">Server is running</string>
-    <string name="tasker_blurb_condition">Shevery: server is running</string>
-    <string name="tasker_save">Save</string>
-    <string name="tasker_cancel">Cancel</string>
-
-    <!-- Automation Alert Notifications -->
-    <string name="notification_channel_automation_alerts">Автоматтандыру Alerts</string>
-    <string name="notification_auth_missing_title">Auth token required</string>
-    <string name="notification_auth_missing_message">Add the “auth” extra to your intent. You can find your token under Баптаулар → Автоматтандыру.</string>
-    <string name="notification_auth_invalid_title">Invalid auth token</string>
-    <string name="notification_auth_invalid_message">Make sure the token in your intent matches the one in Shevery Баптаулар.</string>
-    <string name="notification_connectors_disabled_title">Автоматтандыру connectors disabled</string>
-    <string name="notification_connectors_disabled_message">An automation intent was blocked because Shevery connectors are disabled in Баптаулар. Tap to enable.</string>
+    <string name="tasker_command_start">Серверді іске қосу</string>
+    <string name="tasker_command_stop">Серверді тоқтату</string>
+    <string name="tasker_command_restart">Серверді қайта іске қосу</string>
+    <string name="tasker_command_toggle">Серверді ауыстырып қосу</string>
+    <string name="tasker_blurb_start">Shevery: серверді іске қосу</string>
+    <string name="tasker_blurb_stop">Shevery: серверді тоқтату</string>
+    <string name="tasker_blurb_restart">Shevery: серверді қайта іске қосу</string>
+    <string name="tasker_blurb_toggle">Shevery: серверді ауыстырып қосу</string>
+    <string name="tasker_condition_running">Сервер жұмыс істеп тұр</string>
+    <string name="tasker_blurb_condition">Shevery: сервер жұмыс істеп тұр</string>
+    <string name="tasker_save">Сақтау</string>
+    <string name="tasker_cancel">Болдырмау</string>
+    <string name="notification_channel_automation_alerts">Автоматтандыру ескертулері</string>
+    <string name="notification_auth_missing_title">Auth токені қажет</string>
+    <string name="notification_auth_missing_message">Интентке «auth» қосымша параметрін (extra) қосыңыз. Токеніңізді Баптаулар → Автоматтандыру бөлімінен таба аласыз.</string>
+    <string name="notification_auth_invalid_title">Жарамсыз auth токені</string>
+    <string name="notification_auth_invalid_message">Интенттегі токеннің Shevery Баптауларындағы токенмен сәйкес келетініне көз жеткізіңіз.</string>
+    <string name="notification_connectors_disabled_title">Автоматтандыру коннекторлары өшірулі</string>
+    <string name="notification_connectors_disabled_message">Баптауларда Shevery коннекторлары өшірулі болғандықтан, автоматтандыру интенті бұғатталды. Қосу үшін түртіңіз.</string>
 </resources>

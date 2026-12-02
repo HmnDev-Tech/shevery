@@ -2252,16 +2252,23 @@ private fun buildLocaleOptions(context: android.content.Context, currentTag: Str
         if (index == 0) {
             LocaleOption(tag.toString(), context.getString(rikka.core.R.string.follow_system), null)
         } else {
-            val locale = Locale.forLanguageTag(displayLocaleTags[index].toString())
-            val localeName = if (!TextUtils.isEmpty(locale.script)) {
-                locale.getDisplayScript(locale)
-            } else {
-                locale.getDisplayName(locale)
+            val displayTag = displayLocaleTags[index].toString()
+            val locale = Locale.forLanguageTag(displayTag)
+            val localeName = when {
+                displayTag.equals("kk-Latn", ignoreCase = true) -> "Qazaqsha (Latyn)"
+                !TextUtils.isEmpty(locale.script) -> locale.getDisplayScript(locale)
+                else -> locale.getDisplayName(locale)
             }
-            val localizedLocaleName = if (!TextUtils.isEmpty(locale.script)) {
-                locale.getDisplayScript(currentLocale)
-            } else {
-                locale.getDisplayName(currentLocale)
+            val localizedLocaleName = when {
+                displayTag.equals("kk-Latn", ignoreCase = true) -> {
+                    if (currentLocale.toLanguageTag().equals("kk-Latn", ignoreCase = true)) {
+                        "Qazaqsha (Latyn)"
+                    } else {
+                        locale.getDisplayName(currentLocale)
+                    }
+                }
+                !TextUtils.isEmpty(locale.script) -> locale.getDisplayScript(currentLocale)
+                else -> locale.getDisplayName(currentLocale)
             }
             LocaleOption(
                 tag = tag.toString(),

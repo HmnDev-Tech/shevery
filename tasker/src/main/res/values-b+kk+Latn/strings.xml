@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasker_plugin_name">Shevery Tasker</string>
+    <string name="tasker_command_start">Serverdi iske qosý</string>
+    <string name="tasker_command_stop">Serverdi toqtatý</string>
+    <string name="tasker_command_restart">Serverdi qaıta iske qosý</string>
+    <string name="tasker_command_toggle">Serverdi aýystyryp qosý</string>
+    <string name="tasker_blurb_start">Shevery: serverdi iske qosý</string>
+    <string name="tasker_blurb_stop">Shevery: serverdi toqtatý</string>
+    <string name="tasker_blurb_restart">Shevery: serverdi qaıta iske qosý</string>
+    <string name="tasker_blurb_toggle">Shevery: serverdi aýystyryp qosý</string>
+    <string name="tasker_condition_running">Server jumys istep tur</string>
+    <string name="tasker_blurb_condition">Shevery: server jumys istep tur</string>
+    <string name="tasker_save">Saqtaý</string>
+    <string name="tasker_cancel">Boldyrmaý</string>
+    <string name="notification_channel_automation_alerts">Avtomattandyrý eskertýleri</string>
+    <string name="notification_auth_missing_title">Auth tokeni qajet</string>
+    <string name="notification_auth_missing_message">Intentke «auth» qosymsha parametrin (extra) qosyńyz. Tokenińizdi Baptaýlar → Avtomattandyrý bóliminen taba alasyz.</string>
+    <string name="notification_auth_invalid_title">Jaramsyz auth tokeni</string>
+    <string name="notification_auth_invalid_message">Intenttegi tokenniń Shevery Baptaýlaryndaǵy tokenmen sáıkes keletinine kóz jetkizińiz.</string>
+    <string name="notification_connectors_disabled_title">Avtomattandyrý konnektorlary óshirýli</string>
+    <string name="notification_connectors_disabled_message">Baptaýlarda Shevery konnektorlary óshirýli bolǵandyqtan, avtomattandyrý ıntenti buǵattaldy. Qosý úshin túrtińiz.</string>
+</resources>
