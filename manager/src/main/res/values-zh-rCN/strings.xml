@@ -808,4 +808,220 @@
     <string name="home_shizuku_deprecated_banner_title"><![CDATA[Shizuku API 已弃用]]></string>
     <string name="home_shizuku_deprecated_banner_body"><![CDATA[Shevery 现已改用原生 Shevery API。如需支持仍依赖 Shizuku 的旧版应用，请使用兼容性存根将权限与 API 桥接到 Shevery。]]></string>
     <string name="home_shizuku_deprecated_banner_button"><![CDATA[兼容性存根]]></string>
+
+    <!-- Home - Server status -->
+    <string name="home_server_starting"><![CDATA[正在启动服务]]></string>
+    <string name="home_server_stopping"><![CDATA[正在停止服务]]></string>
+    <string name="home_server_crashed"><![CDATA[连接已断开]]></string>
+    <string name="home_status_unavailable"><![CDATA[服务详情不可用]]></string>
+    <string name="home_service"><![CDATA[系统服务]]></string>
+    <string name="home_granted_count"><![CDATA[已授权 %1$d 个]]></string>
+    <string name="home_server_running"><![CDATA[服务运行中]]></string>
+    <string name="home_server_stopped"><![CDATA[服务已停止]]></string>
+    <string name="home_server_checking"><![CDATA[正在检查服务]]></string>
+    <string name="home_installed_version"><![CDATA[Shevery %1$s]]></string>
+    <string name="home_server_metadata"><![CDATA[%1$s · API %2$s\nUID %3$d · PID %4$s]]></string>
+    <string name="home_launch_root"><![CDATA[Root]]></string>
+    <string name="home_launch_adb"><![CDATA[ADB]]></string>
+    <string name="home_pid_unavailable"><![CDATA[不可用]]></string>
+    <string name="home_server_restart_to_update"><![CDATA[重新启动服务以完成更新。]]></string>
+    <string name="home_start_root"><![CDATA[通过 Root 启动]]></string>
+    <string name="home_connection_actions"><![CDATA[连接]]></string>
+    <string name="home_tool_actions"><![CDATA[工具]]></string>
+
+    <!-- Home - Diagnostics notice -->
+    <string name="home_shizuconfig_notice_title"><![CDATA[诊断功能已迁移至 ShizuConfig]]></string>
+    <string name="home_shizuconfig_notice_body"><![CDATA[模块目录中已提供 ShizuConfig 模块。安装并运行其 Action 即可进行诊断。]]></string>
+
+    <!-- ADB pairing -->
+    <string name="adb_pairing_manual_input"><![CDATA[手动输入]]></string>
+
+    <!-- TCP Mode -->
+    <string name="settings_tcp_port_title"><![CDATA[TCP 模式端口]]></string>
+    <string name="settings_tcp_port_summary"><![CDATA[端口 %1$d]]></string>
+    <string name="settings_tcp_port_dialog_message"><![CDATA[为 ADB TCP 模式选择自定义 TCP 端口（1–65535），或点击刷新图标随机生成。]]></string>
+    <string name="settings_tcp_port_randomize_title"><![CDATA[启动时随机生成 TCP 端口]]></string>
+    <string name="settings_tcp_port_randomize_summary"><![CDATA[每次 Shevery 将 ADB 切换为 TCP 模式时随机选择端口]]></string>
+    <string name="settings_tcp_port_randomize_action"><![CDATA[随机生成端口]]></string>
+
+    <!-- Developer options hide -->
+    <string name="developer_options_hide_title"><![CDATA[隐藏开发者选项]]></string>
+    <string name="developer_options_hide_open_summary"><![CDATA[当选中的应用位于前台时临时关闭开发者选项]]></string>
+    <string name="developer_options_hide_warning"><![CDATA[这会更改设备全局的开发者选项设置，并非仅对选中的应用隐藏。需要授予使用情况访问权限以及修改安全设置的权限。如果您强制停止 Shevery，Android 会在再次打开 Shevery 之前阻止清理。]]></string>
+    <string name="developer_options_hide_permission_required"><![CDATA[请使用 Shizuku 启动 Shevery，或将其配置为设备所有者，以便更改开发者选项。]]></string>
+    <string name="developer_options_hide_notification_channel"><![CDATA[开发者选项隐藏]]></string>
+    <string name="developer_options_hide_notification_title"><![CDATA[正在管理开发者选项]]></string>
+    <string name="developer_options_hide_notification_summary"><![CDATA[仅当选中的应用位于前台时才会关闭开发者选项]]></string>
+
+    <!-- Firewall additions -->
+    <string name="network_firewall_auto_on_install_title"><![CDATA[安装应用时自动启用防火墙（实验性）]]></string>
+    <string name="network_firewall_auto_on_install_summary"><![CDATA[自动阻止新安装应用的网络访问]]></string>
+    <string name="network_firewall_system_uid_unsupported"><![CDATA[无法阻止系统 UID]]></string>
+
+    <!-- Lab -->
+    <string name="lab_title"><![CDATA[实验室]]></string>
+    <string name="lab_summary"><![CDATA[校准手势、调整外观并运行诊断]]></string>
+    <string name="lab_guide_overview"><![CDATA[实验室包含手势校准、深色界面、动效与服务诊断。]]></string>
+    <string name="lab_guide_steps"><![CDATA[选择灵敏度预设并开始测试，摇晃设备即可看到计数增加。]]></string>
+    <string name="lab_guide_limits"><![CDATA[校准期间将暂停自动弹出引导。诊断导出仅包含状态快照。]]></string>
+    <string name="lab_calibration"><![CDATA[摇晃灵敏度]]></string>
+    <string name="lab_shake_low"><![CDATA[低]]></string>
+    <string name="lab_shake_medium"><![CDATA[标准]]></string>
+    <string name="lab_shake_high"><![CDATA[高]]></string>
+    <string name="lab_shake_preset"><![CDATA[%1$.1f g · %2$d 个峰值]]></string>
+    <string name="lab_test_start"><![CDATA[开始摇晃测试]]></string>
+    <string name="lab_test_stop"><![CDATA[停止摇晃测试]]></string>
+    <string name="lab_test_hits"><![CDATA[检测到摇晃：%d 次]]></string>
+    <string name="lab_reduced_motion"><![CDATA[简化动效]]></string>
+    <string name="lab_reduced_motion_summary"><![CDATA[使用标准弹簧动画和线性进度条。]]></string>
+    <string name="lab_ipc_title"><![CDATA[IPC 诊断包]]></string>
+    <string name="lab_ipc_summary"><![CDATA[查看并导出 Binder 与连接器状态。]]></string>
+    <string name="lab_binder_connected"><![CDATA[Binder 已连接 · UID %d]]></string>
+    <string name="lab_binder_disconnected"><![CDATA[Binder 未连接]]></string>
+    <string name="lab_connectors_on"><![CDATA[连接器已启用]]></string>
+    <string name="lab_connectors_off"><![CDATA[连接器已禁用]]></string>
+    <string name="lab_shevery_connected"><![CDATA[Shevery Binder 已连接]]></string>
+    <string name="lab_shevery_disconnected"><![CDATA[Shevery Binder 未连接]]></string>
+    <string name="lab_home_diagnostics_title"><![CDATA[显示主页诊断面板]]></string>
+    <string name="lab_home_diagnostics_summary"><![CDATA[在主界面显示可选的诊断信息卡片]]></string>
+    <string name="lab_device_info_title"><![CDATA[设备信息]]></string>
+    <string name="lab_device_info_summary"><![CDATA[查看并导出 Android 版本、CPU 架构与 Shevery 构建信息]]></string>
+    <string name="lab_debug_status_title"><![CDATA[调试状态]]></string>
+    <string name="lab_debug_status_summary"><![CDATA[检查 USB 调试、无线调试及已配置的 TCP 端口]]></string>
+    <string name="lab_device_model"><![CDATA[设备：%1$s %2$s]]></string>
+    <string name="lab_device_android"><![CDATA[Android：%1$s（API %2$d）]]></string>
+    <string name="lab_device_abis"><![CDATA[CPU 架构：%1$s]]></string>
+    <string name="lab_device_app"><![CDATA[Shevery：%1$s（%2$d）]]></string>
+    <string name="lab_device_package"><![CDATA[包名：%1$s]]></string>
+    <string name="lab_debug_usb"><![CDATA[USB 调试：%1$s]]></string>
+    <string name="lab_debug_wireless"><![CDATA[无线调试：%1$s]]></string>
+    <string name="lab_debug_tcp"><![CDATA[Shevery 的 TCP 模式：%1$s]]></string>
+    <string name="lab_debug_configured_port"><![CDATA[已配置的 TCP 端口：%1$d]]></string>
+    <string name="lab_status_enabled"><![CDATA[开启]]></string>
+    <string name="lab_status_disabled"><![CDATA[关闭]]></string>
+    <string name="lab_status_unavailable"><![CDATA[不可用]]></string>
+    <string name="lab_behavior_title"><![CDATA[应用行为]]></string>
+    <string name="lab_version_welcome"><![CDATA[更新后显示欢迎屏幕]]></string>
+    <string name="lab_version_welcome_summary"><![CDATA[首次打开不同版本时显示更新内容。]]></string>
+    <string name="lab_accessibility_quick_check"><![CDATA[提高无障碍检查频率]]></string>
+    <string name="lab_accessibility_quick_check_summary"><![CDATA[启用保活时，将固定服务的检查间隔从每分钟缩短为每 15 秒。]]></string>
+
+    <!-- Modules -->
+    <string name="modules_scroll_top"><![CDATA[滚动到顶部]]></string>
+    <string name="modules_status_ready"><![CDATA[模块子系统已就绪]]></string>
+    <string name="modules_status_offline"><![CDATA[服务离线]]></string>
+    <string name="modules_status_summary"><![CDATA[已启用 %1$d/%2$d 个模块 · %3$s 策略]]></string>
+    <string name="modules_saved_logs"><![CDATA[上次运行日志]]></string>
+    <string name="modules_no_saved_logs"><![CDATA[尚未保存任何脚本日志。]]></string>
+    <string name="modules_standard_trust"><![CDATA[默认策略]]></string>
+    <string name="modules_status_disabled"><![CDATA[已禁用]]></string>
+    <string name="modules_service_running"><![CDATA[服务运行中]]></string>
+    <string name="modules_service_stopped"><![CDATA[服务已停止]]></string>
+    <string name="modules_stop_service"><![CDATA[停止服务]]></string>
+    <string name="modules_live_log_copied"><![CDATA[输出已复制。]]></string>
+    <string name="modules_update_no_source"><![CDATA[更新失败：没有有效的更新源。]]></string>
+
+    <!-- About -->
+    <string name="about_version_unknown"><![CDATA[未知]]></string>
+    <string name="about_open_source"><![CDATA[开源项目]]></string>
+    <string name="about_description_title"><![CDATA[什么是 Shizuku？]]></string>
+    <string name="about_description_body"><![CDATA[Shizuku 通过由 ADB 或 Root 启动的服务，将已获授权的应用连接到系统 API。]]></string>
+    <string name="about_versioning"><![CDATA[版本号规则]]></string>
+    <string name="about_versioning_summary"><![CDATA[Shevery 的发行版本号形如 15.0、15.1，内部版本代码则跟随 Git 提交次数。]]></string>
+    <string name="about_wiki"><![CDATA[Wiki]]></string>
+    <string name="about_releases"><![CDATA[发行版]]></string>
+    <string name="about_telegram"><![CDATA[Telegram]]></string>
+    <string name="about_donate"><![CDATA[捐赠]]></string>
+    <string name="about_credits"><![CDATA[致谢]]></string>
+    <string name="about_resources"><![CDATA[资源与社区]]></string>
+    <string name="about_build_value"><![CDATA[构建 %d]]></string>
+    <string name="about_license_value"><![CDATA[Apache License 2.0]]></string>
+    <string name="about_version_value"><![CDATA[版本 %s]]></string>
+    <string name="about_project_details"><![CDATA[构建与项目]]></string>
+    <string name="about_build_type"><![CDATA[构建类型：%1$s]]></string>
+    <string name="about_support_title"><![CDATA[支持项目]]></string>
+    <string name="about_support_message"><![CDATA[通过加密货币转账支持开发。点击地址即可复制。]]></string>
+    <string name="about_wallet_copied"><![CDATA[已复制：%1$s]]></string>
+    <string name="about_support_warning"><![CDATA[发送资金前请确认网络。向不受支持的网络转账将无法找回。]]></string>
+
+    <!-- Logs -->
+    <string name="logs_title"><![CDATA[日志]]></string>
+    <string name="logs_subtitle"><![CDATA[Shevery 诊断信息与最近的应用日志]]></string>
+    <string name="logs_loading"><![CDATA[正在收集日志…]]></string>
+    <string name="logs_entries"><![CDATA[最近记录]]></string>
+    <string name="logs_search"><![CDATA[搜索日志]]></string>
+    <string name="logs_clear_search"><![CDATA[清除搜索]]></string>
+    <string name="logs_issues_only"><![CDATA[警告与错误]]></string>
+    <string name="logs_empty"><![CDATA[暂无日志记录。]]></string>
+    <string name="logs_no_match"><![CDATA[没有符合当前筛选条件的记录。]]></string>
+    <string name="logs_unavailable"><![CDATA[无法读取 Android 日志缓冲区。]]></string>
+    <string name="logs_copy"><![CDATA[复制报告]]></string>
+    <string name="logs_save"><![CDATA[保存报告]]></string>
+    <string name="logs_copied"><![CDATA[报告已复制。]]></string>
+    <string name="logs_saved"><![CDATA[报告已保存。]]></string>
+    <string name="logs_save_failed"><![CDATA[无法保存报告。]]></string>
+
+    <!-- Permission Manager -->
+    <string name="permission_manager_title"><![CDATA[权限管理器]]></string>
+    <string name="permission_manager_no_results"><![CDATA[未找到应用]]></string>
+    <string name="permission_manager_load_failed"><![CDATA[无法加载已安装的应用]]></string>
+    <string name="permission_manager_change_failed"><![CDATA[Android 未确认权限更改。请检查 Shevery 是否正在运行，以及 Android 是否允许此更改。]]></string>
+    <string name="permission_manager_retry"><![CDATA[重试]]></string>
+
+    <!-- GitHub -->
+    <string name="github_sign_in"><![CDATA[使用 GitHub 登录]]></string>
+    <string name="github_oauth_description"><![CDATA[连接 GitHub 以浏览公开仓库并检查更新。]]></string>
+    <string name="github_oauth_browser_instructions"><![CDATA[打开 GitHub 并输入此一次性代码以连接 Shevery。]]></string>
+    <string name="github_oauth_unavailable"><![CDATA[此版本不支持 GitHub 登录。]]></string>
+    <string name="github_oauth_copy_code"><![CDATA[复制代码]]></string>
+    <string name="github_oauth_open_browser"><![CDATA[打开 GitHub]]></string>
+    <string name="github_oauth_get_code"><![CDATA[获取登录代码]]></string>
+    <string name="github_oauth_failed"><![CDATA[GitHub 登录失败，请重试。]]></string>
+    <string name="github_oauth_denied"><![CDATA[GitHub 授权已被拒绝。]]></string>
+    <string name="github_oauth_expired"><![CDATA[GitHub 代码已过期，请获取新代码。]]></string>
+    <string name="github_oauth_disconnect"><![CDATA[断开 GitHub]]></string>
+    <string name="github_oauth_disconnect_description"><![CDATA[移除本设备上保存的访问权限。您可以在 GitHub 设置中撤销。]]></string>
+
+    <!-- Settings additions -->
+    <string name="settings_state_on"><![CDATA[开启]]></string>
+    <string name="settings_state_off"><![CDATA[关闭]]></string>
+    <string name="settings_loading"><![CDATA[加载中…]]></string>
+    <string name="settings_autoscale_app"><![CDATA[应用自动缩放（实验性）]]></string>
+    <string name="settings_autoscale_app_summary"><![CDATA[根据应用自身的布局自动调整界面尺寸和文字缩放，而不套用设备的显示缩放]]></string>
+    <string name="settings_application_debugging"><![CDATA[USB 与无线调试]]></string>
+    <string name="settings_application_tcp"><![CDATA[通过 TCP 使用 ADB]]></string>
+    <string name="settings_application_compatibility"><![CDATA[兼容性]]></string>
+    <string name="settings_appearance_navigation"><![CDATA[导航]]></string>
+    <string name="settings_contributors_credits"><![CDATA[贡献者与致谢]]></string>
+    <string name="settings_contributors_summary"><![CDATA[Shevery 背后的人与项目]]></string>
+    <string name="settings_recommendations"><![CDATA[推荐]]></string>
+    <string name="settings_recommendations_summary"><![CDATA[使用 Shizuku 的精选应用]]></string>
+    <string name="settings_contributors"><![CDATA[贡献者]]></string>
+
+    <!-- Backup & restore messages -->
+    <string name="settings_backup_done"><![CDATA[备份完成]]></string>
+    <string name="settings_restore_done"><![CDATA[恢复完成]]></string>
+    <string name="settings_backup_error"><![CDATA[备份失败：%1$s]]></string>
+    <string name="settings_restore_error"><![CDATA[恢复失败：%1$s]]></string>
+    <string name="settings_restart_requested"><![CDATA[已请求重新启动]]></string>
+    <string name="settings_banner_dismissed"><![CDATA[更新横幅已关闭]]></string>
+    <string name="settings_trust_revoked"><![CDATA[模块信任已撤销]]></string>
+
+    <!-- Diagnostics additions -->
+    <string name="diagnostics_server_pid"><![CDATA[服务 PID]]></string>
+
+    <!-- Version welcome & changelog -->
+    <string name="version_welcome_title"><![CDATA[欢迎使用 Shevery]]></string>
+    <string name="version_welcome_body"><![CDATA[前往主页前，先看看此版本有哪些变化。]]></string>
+    <string name="version_welcome_continue"><![CDATA[继续]]></string>
+    <string name="version_changelog_title"><![CDATA[更新内容]]></string>
+    <string name="version_changelog_loading"><![CDATA[正在从 GitHub 加载更新内容…]]></string>
+    <string name="version_changelog_error"><![CDATA[无法从 GitHub 加载更新内容。]]></string>
+    <string name="version_changelog_retry"><![CDATA[重试]]></string>
+    <string name="version_changelog_empty"><![CDATA[此版本暂无更新内容。]]></string>
+    <string name="version_changelog_commits"><![CDATA[本次更新包含的提交]]></string>
+    <string name="version_changelog_github"><![CDATA[在 GitHub 上查看完整对比]]></string>
+
+    <!-- Accessibility -->
+    <string name="accessibility_daemon_restored"><![CDATA[已恢复 %1$d 个固定服务]]></string>
 </resources>
