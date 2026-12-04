@@ -39,7 +39,7 @@ object ShizukuReceiverStarter {
     }
 
     fun start(context: Context, forceStart: Boolean = false) {
-        if ((UserHandleCompat.myUserId() > 0 || ShizukuStateMachine.isRunning()) && !forceStart) return
+        if ((!UserHandleCompat.isPrimaryUser(context) || ShizukuStateMachine.isRunning()) && !forceStart) return
 
         if (!adbStarting.compareAndSet(false, true)) {
             Log.i(AppConstants.TAG, "adbStart already in progress, skipping")

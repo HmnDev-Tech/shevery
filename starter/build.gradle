@@ -22,4 +22,6 @@ dependencies {
     implementation libs.hidden.compat
     compileOnly libs.hidden.stub
     implementation libs.refine.runtime
+
+    testImplementation 'junit:junit:4.13.2'
 }

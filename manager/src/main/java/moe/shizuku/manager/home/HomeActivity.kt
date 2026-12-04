@@ -281,6 +281,8 @@ abstract class HomeActivity : AppActivity() {
 
         isAppUnlocked.value = !SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.APP_OPEN) || AuthManager.isAppOpenSessionValid()
 
+        val isPrimaryUser = UserHandleCompat.isPrimaryUser(this)
+
         setContent {
             val serviceResource by homeModel.serviceStatus.observeAsState()
             val serverState by homeModel.serverState.collectAsState()
@@ -569,7 +571,7 @@ abstract class HomeActivity : AppActivity() {
                                         serverState = serverState,
                                         grantedResource = grantedResource,
                                         localNetworkPermissionState = localNetworkPermissionState,
-                                        isPrimaryUser = UserHandleCompat.myUserId() == 0,
+                                        isPrimaryUser = isPrimaryUser,
                                         isRooted = EnvironmentUtils.isRooted(),
                                         onRefresh = {
                                             appsModel.load()
