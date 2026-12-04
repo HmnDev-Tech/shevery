@@ -12,7 +12,6 @@ use jni::sys::{
     jboolean, jbyteArray, jclass, jint, jlong, jobject, jstring, JNIEnv, JNINativeMethod, JNI_ERR,
     JNI_FALSE, JNI_TRUE, JNI_VERSION_1_6,
 };
-use rand::RngCore;
 use sha2::{Digest, Sha256, Sha512};
 use std::ffi::CString;
 use std::os::raw::c_void;
@@ -72,7 +71,7 @@ impl PairingContext {
         let point_n = CompressedEdwardsY(N_BYTES).decompress()?;
 
         let mut private_tmp = [0u8; 64];
-        rand::thread_rng().fill_bytes(&mut private_tmp);
+        rand::fill(&mut private_tmp);
         let private_scalar = Scalar::from_bytes_mod_order_wide(&private_tmp) * Scalar::from(8u64);
         zeroize_slice(&mut private_tmp);
         let p_point = EdwardsPoint::mul_base(&private_scalar);
@@ -179,9 +178,9 @@ impl PairingContext {
         let next_seq = seq.checked_add(1)?;
         let mut nonce_bytes = [0u8; 12];
         nonce_bytes[..8].copy_from_slice(&seq.to_le_bytes());
-        let nonce = Nonce::from_slice(&nonce_bytes);
+        let nonce = Nonce::from(nonce_bytes);
 
-        let ciphertext = cipher.encrypt(nonce, plaintext).ok()?;
+        let ciphertext = cipher.encrypt(&nonce, plaintext).ok()?;
         self.enc_sequence = next_seq;
         Some(ciphertext)
     }
@@ -192,9 +191,9 @@ impl PairingContext {
         let next_seq = seq.checked_add(1)?;
         let mut nonce_bytes = [0u8; 12];
         nonce_bytes[..8].copy_from_slice(&seq.to_le_bytes());
-        let nonce = Nonce::from_slice(&nonce_bytes);
+        let nonce = Nonce::from(nonce_bytes);
 
-        let plaintext = cipher.decrypt(nonce, ciphertext).ok()?;
+        let plaintext = cipher.decrypt(&nonce, ciphertext).ok()?;
         self.dec_sequence = next_seq;
         Some(plaintext)
     }
@@ -225,18 +224,16 @@ pub unsafe extern "C" fn jni_PairingContext_Constructor(
     is_client: jboolean,
     j_password: jbyteArray,
 ) -> jlong {
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return 0,
-    };
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
 
-    let pswd_arr = JByteArray::from_raw(j_password);
+    let pswd_arr = JByteArray::from_raw(env, j_password);
     let mut password = match env.convert_byte_array(&pswd_arr) {
         Ok(p) => p,
         Err(_) => return 0,
     };
 
-    let res = match PairingContext::new(is_client != 0, &password) {
+    let res = match PairingContext::new(is_client, &password) {
         Some(ctx) => Box::into_raw(Box::new(ctx)) as jlong,
         None => 0,
     };
@@ -253,10 +250,8 @@ pub unsafe extern "C" fn jni_PairingContext_Msg(
     if ptr == 0 {
         return std::ptr::null_mut();
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
 
     // Safety: Transmuting non-zero pointer created by Box::into_raw in jni_PairingContext_Constructor.
     // Invariant: The pointer is valid and properly aligned until jni_PairingContext_Destroy is invoked.
@@ -277,12 +272,10 @@ pub unsafe extern "C" fn jni_PairingContext_InitCipher(
     if ptr == 0 {
         return JNI_FALSE;
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return JNI_FALSE,
-    };
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
 
-    let their_msg_arr = JByteArray::from_raw(j_their_msg);
+    let their_msg_arr = JByteArray::from_raw(env, j_their_msg);
     let their_msg = match env.convert_byte_array(&their_msg_arr) {
         Ok(m) => m,
         Err(_) => return JNI_FALSE,
@@ -307,12 +300,10 @@ pub unsafe extern "C" fn jni_PairingContext_Encrypt(
     if ptr == 0 {
         return std::ptr::null_mut();
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
 
-    let in_arr = JByteArray::from_raw(j_in);
+    let in_arr = JByteArray::from_raw(env, j_in);
     let in_bytes = match env.convert_byte_array(&in_arr) {
         Ok(b) => b,
         Err(_) => return std::ptr::null_mut(),
@@ -339,12 +330,10 @@ pub unsafe extern "C" fn jni_PairingContext_Decrypt(
     if ptr == 0 {
         return std::ptr::null_mut();
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
 
-    let in_arr = JByteArray::from_raw(j_in);
+    let in_arr = JByteArray::from_raw(env, j_in);
     let in_bytes = match env.convert_byte_array(&in_arr) {
         Ok(b) => b,
         Err(_) => return std::ptr::null_mut(),
@@ -381,14 +370,12 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_adb_AdbProtocolNative_nat
     arg1: jint,
     j_data: jbyteArray,
 ) -> jbyteArray {
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
     let data_vec = if j_data.is_null() {
         None
     } else {
-        let arr = JByteArray::from_raw(j_data);
+        let arr = JByteArray::from_raw(env, j_data);
         match env.convert_byte_array(&arr) {
             Ok(v) => Some(v),
             Err(_) => return std::ptr::null_mut(),
@@ -409,11 +396,9 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_adb_AdbProtocolNative_nat
     if j_data.is_null() {
         return 0;
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return 0,
-    };
-    let arr = JByteArray::from_raw(j_data);
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
+    let arr = JByteArray::from_raw(env, j_data);
     match env.convert_byte_array(&arr) {
         Ok(v) => protocol::checksum_adb_data(&v),
         Err(_) => 0,
@@ -430,14 +415,12 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_adb_AdbProtocolNative_nat
     magic: jint,
     j_data: jbyteArray,
 ) -> jboolean {
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return JNI_FALSE,
-    };
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
     let data_vec = if j_data.is_null() {
         None
     } else {
-        let arr = JByteArray::from_raw(j_data);
+        let arr = JByteArray::from_raw(env, j_data);
         match env.convert_byte_array(&arr) {
             Ok(v) => Some(v),
             Err(_) => return JNI_FALSE,
@@ -462,12 +445,10 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_adb_AdbProtocolNative_nat
     if j_modulus_be.is_null() || j_name.is_null() {
         return std::ptr::null_mut();
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
-    let mod_arr = JByteArray::from_raw(j_modulus_be);
-    let name_arr = JByteArray::from_raw(j_name);
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
+    let mod_arr = JByteArray::from_raw(env, j_modulus_be);
+    let name_arr = JByteArray::from_raw(env, j_name);
     let modulus = match env.convert_byte_array(&mod_arr) {
         Ok(v) => v,
         Err(_) => return std::ptr::null_mut(),
@@ -499,23 +480,21 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_stealth_StealthNative_nat
     if j_data.is_null() || j_old.is_null() || j_repl.is_null() {
         return std::ptr::null_mut();
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
-    let data = match env.convert_byte_array(&JByteArray::from_raw(j_data)) {
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
+    let data = match env.convert_byte_array(&JByteArray::from_raw(env, j_data)) {
         Ok(v) => v,
         Err(_) => return std::ptr::null_mut(),
     };
-    let old = match env.convert_byte_array(&JByteArray::from_raw(j_old)) {
+    let old = match env.convert_byte_array(&JByteArray::from_raw(env, j_old)) {
         Ok(v) => v,
         Err(_) => return std::ptr::null_mut(),
     };
-    let repl = match env.convert_byte_array(&JByteArray::from_raw(j_repl)) {
+    let repl = match env.convert_byte_array(&JByteArray::from_raw(env, j_repl)) {
         Ok(v) => v,
         Err(_) => return std::ptr::null_mut(),
     };
-    let swapped = stealth::swap_filtered(&data, &old, &repl, is_utf16 != 0);
+    let swapped = stealth::swap_filtered(&data, &old, &repl, is_utf16);
     env.byte_array_from_slice(&swapped)
         .map(|a| a.into_raw())
         .unwrap_or(std::ptr::null_mut())
@@ -531,17 +510,15 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_stealth_StealthNative_nat
     if j_axml.is_null() || j_app_name.is_null() {
         return std::ptr::null_mut();
     }
-    let mut env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
-    let axml = match env.convert_byte_array(&JByteArray::from_raw(j_axml)) {
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
+    let axml = match env.convert_byte_array(&JByteArray::from_raw(env, j_axml)) {
         Ok(v) => v,
         Err(_) => return std::ptr::null_mut(),
     };
-    let jstr = JString::from_raw(j_app_name);
-    let app_name: String = match env.get_string(&jstr) {
-        Ok(s) => s.into(),
+    let jstr = JString::from_raw(env, j_app_name);
+    let app_name: String = match jstr.try_to_string(env) {
+        Ok(s) => s,
         Err(_) => return std::ptr::null_mut(),
     };
     let patched = stealth::patch_manifest_label(&axml, &app_name);
@@ -559,11 +536,9 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_stealth_StealthNative_nat
     if j_data.is_null() {
         return 0;
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return 0,
-    };
-    let data = match env.convert_byte_array(&JByteArray::from_raw(j_data)) {
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
+    let data = match env.convert_byte_array(&JByteArray::from_raw(env, j_data)) {
         Ok(v) => v,
         Err(_) => return 0,
     };
@@ -579,11 +554,9 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_stealth_StealthNative_nat
     if j_data.is_null() {
         return std::ptr::null_mut();
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
-    let data = match env.convert_byte_array(&JByteArray::from_raw(j_data)) {
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
+    let data = match env.convert_byte_array(&JByteArray::from_raw(env, j_data)) {
         Ok(v) => v,
         Err(_) => return std::ptr::null_mut(),
     };
@@ -604,19 +577,17 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_stealth_StealthNative_nat
     if j_s1.is_null() || j_s2.is_null() || j_eocd.is_null() {
         return std::ptr::null_mut();
     }
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
-    let s1 = match env.convert_byte_array(&JByteArray::from_raw(j_s1)) {
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
+    let s1 = match env.convert_byte_array(&JByteArray::from_raw(env, j_s1)) {
         Ok(v) => v,
         Err(_) => return std::ptr::null_mut(),
     };
-    let s2 = match env.convert_byte_array(&JByteArray::from_raw(j_s2)) {
+    let s2 = match env.convert_byte_array(&JByteArray::from_raw(env, j_s2)) {
         Ok(v) => v,
         Err(_) => return std::ptr::null_mut(),
     };
-    let eocd = match env.convert_byte_array(&JByteArray::from_raw(j_eocd)) {
+    let eocd = match env.convert_byte_array(&JByteArray::from_raw(env, j_eocd)) {
         Ok(v) => v,
         Err(_) => return std::ptr::null_mut(),
     };
@@ -637,13 +608,11 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_module_ModuleNative_nativ
     if j_dir_path.is_null() {
         return std::ptr::null_mut();
     }
-    let mut env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => return std::ptr::null_mut(),
-    };
-    let jstr = JString::from_raw(j_dir_path);
-    let dir_path: String = match env.get_string(&jstr) {
-        Ok(s) => s.into(),
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
+    let jstr = JString::from_raw(env, j_dir_path);
+    let dir_path: String = match jstr.try_to_string(env) {
+        Ok(s) => s,
         Err(_) => return std::ptr::null_mut(),
     };
     match module_io::compute_module_fingerprint(&dir_path) {
@@ -662,15 +631,14 @@ pub unsafe extern "system" fn Java_moe_shizuku_manager_module_ModuleNative_nativ
     fd: jint,
     max_chars: jint,
 ) -> jstring {
-    let env = match jni::JNIEnv::from_raw(raw_env as *mut _) {
-        Ok(e) => e,
-        Err(_) => {
-            if fd >= 0 {
-                libc::close(fd);
-            }
-            return std::ptr::null_mut();
+    if raw_env.is_null() {
+        if fd >= 0 {
+            libc::close(fd);
         }
-    };
+        return std::ptr::null_mut();
+    }
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
     let text = module_io::read_fd_tail(fd, max_chars.max(0) as usize);
     env.new_string(text)
         .map(|s| s.into_raw())
@@ -685,17 +653,13 @@ unsafe fn register_optional_class(
     let Ok(c_name) = CString::new(class_name) else {
         return;
     };
-    let cls = (**env).FindClass.unwrap()(env, c_name.as_ptr());
+    let cls = ((**env).v1_6.FindClass)(env, c_name.as_ptr());
     if cls.is_null() {
-        if let Some(clear) = (**env).ExceptionClear {
-            clear(env);
-        }
+        ((**env).v1_6.ExceptionClear)(env);
         return;
     }
-    if (**env).RegisterNatives.unwrap()(env, cls, methods.as_ptr(), methods.len() as jint) != 0 {
-        if let Some(clear) = (**env).ExceptionClear {
-            clear(env);
-        }
+    if ((**env).v1_6.RegisterNatives)(env, cls, methods.as_ptr(), methods.len() as jint) != 0 {
+        ((**env).v1_6.ExceptionClear)(env);
     }
 }
 
@@ -705,13 +669,13 @@ pub extern "system" fn JNI_OnLoad(vm: *mut jni::sys::JavaVM, _reserved: *mut c_v
     // Invariant: vm pointer is validated and JNI_VERSION_1_6 requested.
     unsafe {
         let mut env_ptr: *mut c_void = std::ptr::null_mut();
-        if (**vm).GetEnv.unwrap()(vm, &mut env_ptr, JNI_VERSION_1_6) != 0 {
+        if ((**vm).v1_2.GetEnv)(vm, &mut env_ptr, JNI_VERSION_1_6) != 0 {
             return JNI_ERR;
         }
         let env = env_ptr as *mut JNIEnv;
 
         let class_name = CString::new("moe/shizuku/manager/adb/PairingContext").unwrap();
-        let class = (**env).FindClass.unwrap()(env, class_name.as_ptr());
+        let class = ((**env).v1_6.FindClass)(env, class_name.as_ptr());
         if class.is_null() {
             return JNI_ERR;
         }
@@ -749,7 +713,7 @@ pub extern "system" fn JNI_OnLoad(vm: *mut jni::sys::JavaVM, _reserved: *mut c_v
             },
         ];
 
-        if (**env).RegisterNatives.unwrap()(
+        if ((**env).v1_6.RegisterNatives)(
             env,
             class,
             methods.as_ptr(),
