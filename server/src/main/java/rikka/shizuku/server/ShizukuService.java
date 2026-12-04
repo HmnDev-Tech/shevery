@@ -306,10 +306,21 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         if (UserHandleCompat.getAppId(callingUid) == managerAppId) {
             return true;
         }
-        if (clientRecord == null && checkCallingPermission() == PackageManager.PERMISSION_GRANTED) {
-            return true;
+        if (clientRecord != null) {
+            return false;
         }
-        return false;
+
+        // Keep metadata queries available to authorized legacy callers. Operations
+        // with a capability requirement must use the attached client's grant.
+        switch (func) {
+            case "getVersion":
+            case "getUid":
+            case "checkPermission":
+            case "getSELinuxContext":
+                return checkCallingPermission() == PackageManager.PERMISSION_GRANTED;
+            default:
+                return false;
+        }
     }
 
     @Override
