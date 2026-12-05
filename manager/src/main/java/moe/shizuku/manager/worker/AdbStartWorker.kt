@@ -1,5 +1,6 @@
 package moe.shizuku.manager.worker
 
+import android.Manifest.permission.NEARBY_WIFI_DEVICES
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -7,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.os.Build
 import android.provider.Settings
@@ -33,6 +35,7 @@ import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.receiver.SheveryControlReceiver
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
+import moe.shizuku.manager.service.StartupNotificationManager
 import moe.shizuku.manager.starter.Starter
 import moe.shizuku.server.IShizukuService
 import moe.shizuku.manager.utils.EnvironmentUtils
@@ -46,6 +49,8 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     companion object {
         const val UNIQUE_WORK_NAME = "adb_start_worker"
+        private const val SDK_ANDROID_17 = 37
+        private const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 
         fun enqueue(context: Context) {
             enqueueWithPolicy(context, ExistingWorkPolicy.REPLACE)
@@ -104,8 +109,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
         /** Banner state matching what will actually happen next: while Wi-Fi is
          *  the blocker show AWAITING_WIFI; otherwise RUNNING. */
         fun bannerStateFor(context: Context): ShizukuReceiverStarter.WorkerState =
-            // Matches the enqueue constraint: parked while no unmetered LAN exists.
-            if (!isUnmeteredNetworkAvailable(context)) {
+            if (EnvironmentUtils.isWifiRequired() && !isUnmeteredNetworkAvailable(context)) {
                 ShizukuReceiverStarter.WorkerState.AWAITING_WIFI
             } else {
                 ShizukuReceiverStarter.WorkerState.RUNNING
@@ -206,6 +210,17 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
             val tcpPort = EnvironmentUtils.getAdbTcpPort()
             var liveTcpPort = EnvironmentUtils.getLiveAdbTcpPort()
+            val directTcpOnly = EnvironmentUtils.isTelevision() || Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+
+            if (liveTcpPort <= 0 && (!AdbArm.canArm(applicationContext) ||
+                    (!directTcpOnly && !hasDiscoveryPermission()))) {
+                ShizukuReceiverStarter.updateNotification(applicationContext, ShizukuReceiverStarter.WorkerState.STOPPED)
+                StartupNotificationManager.showFailed(
+                    applicationContext,
+                    applicationContext.getString(R.string.notification_startup_no_permission)
+                )
+                return Result.failure()
+            }
 
             // Arm adbd through whichever path this install has: WRITE_SECURE_SETTINGS
             // writes everything (including adb_allowed_connection_time = 0, which keeps
@@ -213,34 +228,19 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
             // allowlists (ADB_ENABLED + adb_wifi_enabled). Skip flipping adb_wifi_enabled
             // when a configured TCP port (e.g. 5555) is already listening so we don't
             // restart adbd mid-session.
-            if (EnvironmentUtils.isWifiRequired() || liveTcpPort <= 0) {
+            if (liveTcpPort <= 0) {
                 AdbArm.arm(applicationContext)
-                if (liveTcpPort <= 0) {
-                    liveTcpPort = EnvironmentUtils.getLiveAdbTcpPort()
-                }
+                liveTcpPort = EnvironmentUtils.getLiveAdbTcpPort()
             }
 
-            val port = if (EnvironmentUtils.isTelevision()) {
-                // TV devices with a configured/static TCP port use TCP directly;
-                // avoid mDNS discovery which is unreliable on LEANBACK.
-                if (tcpPort > 0) tcpPort else throw SecurityException("TV device requires TCP ADB port to be configured")
-            } else if (!EnvironmentUtils.isWifiRequired() && liveTcpPort > 0) {
-
-                // A configured/static TCP port that is actually live can be used directly.
-
-                // NOTE: TCP mode alone does NOT imply the port is live: adbd's wireless
-                // debugging port is random per boot,and 5555 (TCP_MODE_PORT( exists only
-                // AFTER the first successful start rebinds adbd to it. When a configured port
-                // is stale (e.g., fresh reboot before the service started(, fall through to mDNS
-                // so the worker still discovers the live random wireless port.
+            val port = if (directTcpOnly) {
+                if (tcpPort > 0) tcpPort else throw SecurityException("TCP ADB port must be configured")
+            } else if (liveTcpPort > 0) {
                 liveTcpPort
             } else {
-                // mDNS advert can go stale when Wi-Fi drops and reconnects (the
-                // Framework never re-publishes _adb-tls-connect(; adbd's TLS
-                // listener usually survives on loopback though,cached last port probe
-                // finds it instantly,and a wrong-service connect dies fast (
-                // TLS/A_AUTH handshake(, so this fallback is safe.
-                if (liveTcpPort >   0) liveTcpPort else callbackFlow {
+                // A configured TCP port can be stale after a reboot. Discover
+                // the current wireless debugging port in that case.
+                callbackFlow {
                     val adbMdns = AdbMdns(applicationContext, AdbMdns.TLS_CONNECT) { p ->
                         if (p > 0) trySend(p)
                     }
@@ -267,7 +267,10 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                         timeoutJob = null
                         adbMdns.stop()
                         authWaitJob?.cancel()
-                        authWaitJob = null
+                        authWaitJob = this.launch {
+                            delay(30_000)
+                            close(TimeoutException("Timed out waiting for wireless debugging to return"))
+                        }
                         if (km.isKeyguardLocked) {
                             if (unlockReceiver == null) {
                                 val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
@@ -291,13 +294,6 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                                     filter,
                                     receiverFlags
                                 )
-                            }
-                            // Bound the unlock wait: an uncapped wait wedges the worker
-                            // when the flag flaps during Wi-Fi bring-up. This timeout is
-                            // transient, so a later retry (or the unlock) resumes us.
-                            authWaitJob = this.launch {
-                                delay(30_000)
-                                close(TimeoutException("Timed out waiting for unlock to authorize wireless debugging"))
                             }
                         } else {
                             // System cleared adb_wifi_enabled mid-run (typical during
@@ -421,6 +417,15 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
             )
             return Result.retry()
         }
+    }
+
+    private fun hasDiscoveryPermission(): Boolean {
+        val requiredPermission = when {
+            Build.VERSION.SDK_INT >= SDK_ANDROID_17 -> ACCESS_LOCAL_NETWORK
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> NEARBY_WIFI_DEVICES
+            else -> return true
+        }
+        return applicationContext.checkSelfPermission(requiredPermission) == PackageManager.PERMISSION_GRANTED
     }
 
     // Opt-in hammer for hostile ROMs: runs AFTER AdbStarter.start (incl. the
