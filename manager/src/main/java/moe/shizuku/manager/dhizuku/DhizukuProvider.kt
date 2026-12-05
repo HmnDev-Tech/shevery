@@ -42,10 +42,12 @@ class DhizukuProvider : ContentProvider() {
          * and unbindUserServiceByConnection in Dhizuku-API 2.7.0).
          */
         const val DHIZUKU_SERVER_VERSION_CODE = 8
-        const val DHIZUKU_COMPAT_VERSION_NAME = "2.7.0"
+        const val DHIZUKU_SERVER_VERSION_NAME = "0.2.0"
         const val EXTRA_DHIZUKU_SERVER_VERSION_CODE = "dhizuku_server_version_code"
         const val EXTRA_SHEVERY_VERSION_CODE = "shevery_version_code"
         const val EXTRA_SHEVERY_VERSION_NAME = "shevery_version_name"
+        private const val METHOD_FORWARDED_PERMISSION_GRANTED = "shevery_forwarded_permission_granted"
+        private const val EXTRA_ORIGINAL_CALLER_UID = "original_caller_uid"
 
         private val lockTaskListeners = RemoteCallbackList<IDhizukuLockTaskModeListener>()
 
@@ -278,45 +280,14 @@ class DhizukuProvider : ContentProvider() {
     private inner class DhizukuBinder : IDhizuku.Stub() {
 
         private fun isCallerAuthorized(): Boolean {
-            val callingUid = Binder.getCallingUid()
-            if (callingUid == Process.myUid()) return true
             val ctx = context ?: return false
-            return DhizukuAuthManager.isGranted(ctx, callingUid)
+            return hasOwnerAuthorization(ctx, Binder.getCallingUid())
         }
 
         private fun enforceCallerAuthorized(methodName: String) {
             if (!isCallerAuthorized()) {
                 throw SecurityException("Dhizuku: Unauthorized $methodName from UID ${Binder.getCallingUid()}")
             }
-        }
-
-        private fun resolveSheveryVersionCode(): Int {
-            val ctx = context
-            if (ctx != null) {
-                try {
-                    val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-                    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        pi.longVersionCode.toInt()
-                    } else {
-                        @Suppress("DEPRECATION")
-                        pi.versionCode
-                    }
-                } catch (_: Throwable) {}
-            }
-            return BuildConfig.VERSION_CODE
-        }
-
-        private fun resolveSheveryVersionName(): String {
-            val ctx = context
-            if (ctx != null) {
-                try {
-                    val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-                    if (!pi.versionName.isNullOrEmpty()) {
-                        return pi.versionName!!
-                    }
-                } catch (_: Throwable) {}
-            }
-            return BuildConfig.VERSION_NAME
         }
 
         private fun extractComponentName(bundle: Bundle?): ComponentName? {
@@ -406,9 +377,9 @@ class DhizukuProvider : ContentProvider() {
             }
         }
 
-        override fun getVersionCode(): Int = resolveSheveryVersionCode()
+        override fun getVersionCode(): Int = DHIZUKU_SERVER_VERSION_CODE
 
-        override fun getVersionName(): String = resolveSheveryVersionName()
+        override fun getVersionName(): String = DHIZUKU_SERVER_VERSION_NAME
 
         override fun isPermissionGranted(): Boolean = isCallerAuthorized()
 
@@ -748,6 +719,9 @@ class DhizukuProvider : ContentProvider() {
 
     private val binder = DhizukuBinder()
 
+    private fun hasOwnerAuthorization(ctx: Context, uid: Int): Boolean =
+        DeviceOwnerManager.isOwner(ctx) && DhizukuAuthManager.isGranted(ctx, uid)
+
     override fun onCreate(): Boolean = true
 
     override fun query(
@@ -769,24 +743,23 @@ class DhizukuProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val ctx = context
         if (DhizukuVariables.PROVIDER_METHOD_CLIENT == method) {
+            if (ctx == null || !DeviceOwnerManager.isOwner(ctx)) return null
             val bundle = Bundle()
             bundle.putBinder(DhizukuVariables.PARAM_DHIZUKU_BINDER, binder)
-            if (ctx != null) {
-                val ownerComponent = DeviceOwnerManager.getAdminComponent(ctx)
-                bundle.putParcelable(DhizukuVariables.PARAM_COMPONENT, ownerComponent)
-            }
+            bundle.putParcelable(DhizukuVariables.PARAM_COMPONENT, DeviceOwnerManager.getAdminComponent(ctx))
             bundle.putInt(EXTRA_DHIZUKU_SERVER_VERSION_CODE, DHIZUKU_SERVER_VERSION_CODE)
-            bundle.putInt(EXTRA_SHEVERY_VERSION_CODE, binder.versionCode)
-            bundle.putString(EXTRA_SHEVERY_VERSION_NAME, binder.versionName)
+            bundle.putInt(EXTRA_SHEVERY_VERSION_CODE, BuildConfig.VERSION_CODE)
+            bundle.putString(EXTRA_SHEVERY_VERSION_NAME, BuildConfig.VERSION_NAME)
             return bundle
         }
         if ("getBinder" == method) {
+            if (ctx == null || !DeviceOwnerManager.isOwner(ctx)) return null
             val bundle = Bundle()
             bundle.putBinder("binder", binder)
             return bundle
         }
         if ("get_owner_component" == method || "getOwnerComponent" == method) {
-            if (ctx != null) {
+            if (ctx != null && DeviceOwnerManager.isOwner(ctx)) {
                 val bundle = Bundle()
                 val ownerComponent = DeviceOwnerManager.getAdminComponent(ctx)
                 bundle.putParcelable("component", ownerComponent)
@@ -798,9 +771,18 @@ class DhizukuProvider : ContentProvider() {
             if (ctx != null) {
                 val bundle = Bundle()
                 val callingUid = Binder.getCallingUid()
-                bundle.putBoolean("granted", DhizukuAuthManager.isGranted(ctx, callingUid))
+                bundle.putBoolean("granted", hasOwnerAuthorization(ctx, callingUid))
                 return bundle
             }
+        }
+        if (method == METHOD_FORWARDED_PERMISSION_GRANTED) {
+            if (ctx == null || callingPackage != "com.rosan.dhizuku" ||
+                ctx.checkCallingPermission("com.hamondev.shevery.permission.MANAGER") !=
+                PackageManager.PERMISSION_GRANTED
+            ) return null
+
+            val uid = extras?.getInt(EXTRA_ORIGINAL_CALLER_UID, -1) ?: -1
+            return Bundle().apply { putBoolean("granted", uid >= 0 && hasOwnerAuthorization(ctx, uid)) }
         }
         if ("get_version_code" == method || "getVersionCode" == method) {
             val bundle = Bundle()

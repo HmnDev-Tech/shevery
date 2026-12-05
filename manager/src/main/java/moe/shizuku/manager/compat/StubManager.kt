@@ -66,9 +66,12 @@ object StubManager {
     internal fun supportsVerifiedPermissionRequests(info: android.content.pm.PackageInfo): Boolean =
         info.versionCode >= 2000000001
 
+    @Suppress("DEPRECATION")
     internal fun needsPermissionForwarderUpdate(context: Context, type: StubType): Boolean =
         try {
-            !supportsVerifiedPermissionRequests(context.packageManager.getPackageInfo(type.packageName, 0))
+            val installed = context.packageManager.getPackageInfo(type.packageName, 0)
+            val minimumVersion = if (type == StubType.DHIZUKU) 2000000002 else 2000000001
+            installed.versionCode < minimumVersion
         } catch (_: PackageManager.NameNotFoundException) {
             false
         }

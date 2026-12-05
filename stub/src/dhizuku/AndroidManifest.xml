@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <queries>
+        <package android:name="com.hamondev.shevery" />
+    </queries>
+
+    <uses-permission android:name="com.hamondev.shevery.permission.MANAGER" />
+
     <permission
         android:name="com.rosan.dhizuku.permission.API"
         android:description="@string/dhizuku_permission_description"

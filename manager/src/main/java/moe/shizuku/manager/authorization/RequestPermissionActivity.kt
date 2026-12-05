@@ -289,6 +289,13 @@ class RequestPermissionActivity : AppActivity() {
         val isDhizuku = registered == null && (dhizukuListener != null || callerIsDhizuku)
         val isOwner = DeviceOwnerManager.isOwner(this)
 
+        if (isDhizuku && !isOwner) {
+            runCatching { dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED) }
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+
         if (isDhizuku && DhizukuAuthManager.isGranted(this, uid)) {
             LOGGER.i("UID $uid already granted Dhizuku permission, confirming immediately")
             try {
@@ -420,8 +427,15 @@ class RequestPermissionActivity : AppActivity() {
                 fun confirmPermission(onetime: Boolean) {
                     fun proceed() {
                         if (isDhizuku) {
-                            DhizukuAuthManager.grant(this@RequestPermissionActivity, uid, onetime = onetime)
-                            if (isOwner) {
+                            val granted = DeviceOwnerManager.isOwner(this@RequestPermissionActivity) &&
+                                DhizukuAuthManager.grant(this@RequestPermissionActivity, uid, ai.packageName, onetime)
+                            if (!granted) {
+                                runCatching { dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED) }
+                                setResult(RESULT_CANCELED)
+                                finish()
+                                return
+                            }
+                            if (!onetime) {
                                 try {
                                     DeviceOwnerManager.setDelegatedScopes(
                                         this@RequestPermissionActivity,

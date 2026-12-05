@@ -495,7 +495,7 @@ object DeviceOwnerManager {
             val label = app.loadLabel(pm).toString()
             val icon = try { app.loadIcon(pm) } catch (_: Throwable) { null }
             val isDhizukuGranted = moe.shizuku.manager.dhizuku.DhizukuAuthManager.isGranted(context, app.uid)
-            val isOneTime = moe.shizuku.manager.dhizuku.DhizukuAuthManager.isOneTime(app.uid)
+            val isOneTime = moe.shizuku.manager.dhizuku.DhizukuAuthManager.isOneTime(context, app.uid)
             DelegatedAppInfo(
                 packageName = app.packageName,
                 label = label,
