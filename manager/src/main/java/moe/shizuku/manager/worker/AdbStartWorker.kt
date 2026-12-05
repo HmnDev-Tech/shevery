@@ -209,7 +209,8 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val cr = applicationContext.contentResolver
 
             val tcpPort = EnvironmentUtils.getAdbTcpPort()
-            var liveTcpPort = EnvironmentUtils.getLiveAdbTcpPort()
+            val useDirectTcp = !EnvironmentUtils.isWifiRequired()
+            var liveTcpPort = if (useDirectTcp) EnvironmentUtils.getLiveAdbTcpPort() else -1
             val directTcpOnly = EnvironmentUtils.isTelevision() || Build.VERSION.SDK_INT < Build.VERSION_CODES.R
 
             if (liveTcpPort <= 0 && (!AdbArm.canArm(applicationContext) ||
@@ -230,7 +231,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
             // restart adbd mid-session.
             if (liveTcpPort <= 0) {
                 AdbArm.arm(applicationContext)
-                liveTcpPort = EnvironmentUtils.getLiveAdbTcpPort()
+                if (useDirectTcp) liveTcpPort = EnvironmentUtils.getLiveAdbTcpPort()
             }
 
             val port = if (directTcpOnly) {
