@@ -960,8 +960,9 @@ fun ExpressiveSegmentedToggle(
     title: String,
     checked: Boolean,
     summary: String? = null,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    ExpressiveSegmentedItem(index, count, icon, title, summary, checked = checked,
+    ExpressiveSegmentedItem(index, count, icon, title, summary, enabled = enabled, checked = checked,
         onClick = { onCheckedChange(!checked) })
 }

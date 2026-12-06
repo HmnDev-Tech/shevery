@@ -20,6 +20,12 @@ object EnvironmentUtils {
 
     private const val TAG = "EnvironmentUtils"
 
+    private val tcpModeSupported by lazy { !UserHandleCompat.isHeadlessSystemUserMode() }
+
+    // adbd did not listen on the TCP port on the only HSUM device tested.
+    @JvmStatic
+    fun isTcpModeSupported(): Boolean = tcpModeSupported
+
     @JvmStatic
     fun isWatch(context: Context): Boolean {
         return (context.getSystemService(UiModeManager::class.java).currentModeType

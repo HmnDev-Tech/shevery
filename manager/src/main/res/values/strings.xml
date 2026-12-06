@@ -367,6 +367,7 @@ With %1$s, in any terminal app, you can connect to and interact with the shell r
     <string name="dhizuku_warning_title">Warning: Dhizuku Mode</string>
     <string name="dhizuku_warning_message">Dhizuku is designed for Device Owner/admin privileges. Some shell and ADB-specific commands may not work properly or may be entirely unsupported when running Shevery via Dhizuku. Are you sure you want to proceed?</string>
     <string name="settings_tcp_mode">TCP Mode</string>
+    <string name="settings_tcp_mode_unavailable">Not available on this device</string>
     <string name="settings_tcp_mode_summary">Restart ADB startup onto a persistent TCP port so Shevery can reconnect without relying on the changing Wireless Debugging port.</string>
     <string name="settings_tcp_port_title">TCP Mode Port</string>
     <string name="settings_tcp_port_summary">Port %1$d</string>

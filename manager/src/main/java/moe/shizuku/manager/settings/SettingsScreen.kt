@@ -1413,13 +1413,17 @@ private fun LazyListScope.applicationSectionContent(
         }
     }
     item(key = "tcp") {
+        val tcpModeSupported = EnvironmentUtils.isTcpModeSupported()
         ExpressiveSegmentedSection(title = stringResource(R.string.settings_application_tcp)) {
             ExpressiveSegmentedToggle(
                 index = 0, count = 3,
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.settings_tcp_mode),
-                summary = stringResource(R.string.settings_tcp_mode_summary),
+                summary = stringResource(
+                    if (tcpModeSupported) R.string.settings_tcp_mode_summary else R.string.settings_tcp_mode_unavailable
+                ),
                 checked = tcpMode,
+                enabled = tcpModeSupported,
                 onCheckedChange = onTcpModeChange
             )
             ExpressiveSegmentedItem(
@@ -1427,6 +1431,7 @@ private fun LazyListScope.applicationSectionContent(
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.settings_tcp_port_title),
                 summary = stringResource(R.string.settings_tcp_port_summary, tcpModePort),
+                enabled = tcpModeSupported,
                 onClick = onOpenTcpPortDialog
             )
             ExpressiveSegmentedToggle(
@@ -1435,6 +1440,7 @@ private fun LazyListScope.applicationSectionContent(
                 title = stringResource(R.string.settings_tcp_port_randomize_title),
                 summary = stringResource(R.string.settings_tcp_port_randomize_summary),
                 checked = tcpPortRandomized,
+                enabled = tcpModeSupported,
                 onCheckedChange = onTcpPortRandomizeChange
             )
         }
