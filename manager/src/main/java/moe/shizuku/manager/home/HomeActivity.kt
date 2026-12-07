@@ -281,6 +281,8 @@ abstract class HomeActivity : AppActivity() {
 
         isAppUnlocked.value = !SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.APP_OPEN) || AuthManager.isAppOpenSessionValid()
 
+        val canStartServer = UserHandleCompat.canStartServer(this)
+
         setContent {
             val serviceResource by homeModel.serviceStatus.observeAsState()
             val serverState by homeModel.serverState.collectAsState()
@@ -375,6 +377,7 @@ abstract class HomeActivity : AppActivity() {
 
                     val isAdbRunning = status.uid != 0
                     val needsTcpPrompt = isAdbRunning &&
+                        EnvironmentUtils.isTcpModeSupported() &&
                         !ShizukuSettings.isTcpMode() &&
                         !ShizukuSettings.isTcpModePromptSuppressed()
 
@@ -569,7 +572,7 @@ abstract class HomeActivity : AppActivity() {
                                         serverState = serverState,
                                         grantedResource = grantedResource,
                                         localNetworkPermissionState = localNetworkPermissionState,
-                                        isPrimaryUser = UserHandleCompat.myUserId() == 0,
+                                        isPrimaryUser = canStartServer,
                                         isRooted = EnvironmentUtils.isRooted(),
                                         onRefresh = {
                                             appsModel.load()

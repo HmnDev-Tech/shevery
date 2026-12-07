@@ -14,6 +14,7 @@ import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.application
 import moe.shizuku.manager.service.WatchdogManager
 import rikka.shizuku.Shizuku
+import rikka.shizuku.server.ktx.workerHandler
 
 /**
  * Centralized state machine for the Shizuku server lifecycle.
@@ -51,6 +52,9 @@ object ShizukuStateMachine {
         listenersRegistered = true
         Shizuku.addBinderReceivedListenerSticky(
             Shizuku.OnBinderReceivedListener { set(State.RUNNING) }
+        )
+        Shizuku.addBinderReceivedListenerSticky(
+            Shizuku.OnBinderReceivedListener { UserHandleCompat.saveServerUserInfo() }, workerHandler
         )
         Shizuku.addBinderDeadListener(
             Shizuku.OnBinderDeadListener { setDead() }

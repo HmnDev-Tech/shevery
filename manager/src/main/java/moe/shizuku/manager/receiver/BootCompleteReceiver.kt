@@ -29,7 +29,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
             return
         }
 
-        if (UserHandleCompat.myUserId() > 0 || Shizuku.pingBinder()) {
+        if (!UserHandleCompat.isPrimaryUser(context) || Shizuku.pingBinder()) {
             // Server already alive (or secondary user): still ensure ErrorProtect
             // watchdog keeps running so later deaths are caught.
             try {
