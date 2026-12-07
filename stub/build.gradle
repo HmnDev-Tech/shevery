@@ -17,6 +17,8 @@ android {
         dhizuku {
             dimension 'stubType'
             applicationId "com.rosan.dhizuku"
+            versionCode 2000000002
+            versionName "14.6.7"
         }
     }
     buildFeatures {
@@ -49,20 +51,22 @@ def registerStubApkCopyTask(String variantName) {
     tasks.register("copy${capitalized}StubApk") {
         dependsOn("assemble${capitalized}")
 
+        def shizukuApkFiles = fileTree(layout.buildDirectory.dir("outputs/apk/shizuku/${variantName}")) {
+            include '*.apk'
+        }
+        def dhizukuApkFiles = fileTree(layout.buildDirectory.dir("outputs/apk/dhizuku/${variantName}")) {
+            include '*.apk'
+        }
         def stubPath = rootProject.layout.projectDirectory.dir("manager/build/generated/stub/${variantName}/assets")
+        inputs.files(shizukuApkFiles, dhizukuApkFiles)
         outputs.files(
             stubPath.file("shevery-stub.apk"),
             stubPath.file("shevery-dhizuku-stub.apk")
         )
 
         doLast {
-            def shizukuApk = fileTree(layout.buildDirectory.dir("outputs/apk/shizuku/${variantName}")) {
-                include '*.apk'
-            }.files.find { it.name.endsWith(".apk") }
-
-            def dhizukuApk = fileTree(layout.buildDirectory.dir("outputs/apk/dhizuku/${variantName}")) {
-                include '*.apk'
-            }.files.find { it.name.endsWith(".apk") }
+            def shizukuApk = shizukuApkFiles.files.find { it.name.endsWith(".apk") }
+            def dhizukuApk = dhizukuApkFiles.files.find { it.name.endsWith(".apk") }
 
             if (shizukuApk == null) {
                 throw new GradleException("Stub Shizuku ${variantName} APK was not found")

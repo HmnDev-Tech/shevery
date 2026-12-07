@@ -184,7 +184,7 @@ class ShizukuManagerProvider : ShizukuProvider() {
                             putParcelable(EXTRA_BINDER_SHEVERY, container)
                         }
                     } catch (e: Throwable) {
-                        LOGGER.e(e, "attachUserService fast-path $token")
+                        LOGGER.e(e, "attachUserService fast-path")
                         null
                     }
                 }
@@ -203,7 +203,7 @@ class ShizukuManagerProvider : ShizukuProvider() {
                             reply!!.putParcelable(EXTRA_BINDER, container)
                             reply!!.putParcelable(EXTRA_BINDER_SHEVERY, container)
                         } catch (e: Throwable) {
-                            LOGGER.e(e, "attachUserService $token")
+                            LOGGER.e(e, "attachUserService")
                             reply = null
                         }
 

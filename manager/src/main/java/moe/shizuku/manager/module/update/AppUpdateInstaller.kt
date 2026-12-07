@@ -11,39 +11,22 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import androidx.core.content.ContextCompat
-import java.io.File
 import java.io.Closeable
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Streams the downloaded update APK into a [PackageInstaller] session — the same
- * in-app install flow MorpheApp's manager uses for its own updates(.
- *
- * No Shizuku silent path: Shevery is the manager itself, not a Shizuku client of its
- * own server, so athe silently-install route isn't naturally available. The system
- * confirm dialog (which is normal for a self-update) is always shown.
- If the session
- * install cannot run for any reason, the caller falls back to opening the download
- * URL in the browser — athe pre-in-app behavior — so the user is never stranded.
-
- * The status broadcast is delivered to a receiver registered programmatically; if the
- * process is replaced before athe final status arrives (i.e. the user confirmed(, that
- * broadcast is simply dropped — the install itself is owned by the system and carries on
- * regardless, so nothing depends on us surviving.
-
- * @param apkFile APK staged by [AppUpdateDownloader] (deleted by the caller after success(.
- */
+/** Installs an update signed by the current app's key using Android's confirmation flow. */
 object AppUpdateInstaller {
 
     private const val ACTION_INSTALL_STATUS = "moe.shizuku.manager.action.APP_UPDATE_INSTALL_STATUS"
     private const val INSTALL_TIMEOUT_MINUTES = 5L
 
     sealed interface Result {
-        /** Install session is committed; the system confirm dialog is (about to be( shown. */
-        data class UserActionRequired(val confirmIntent: Intent?): Result
-        /** Install finished without needing user action (rare — mostly post-process-death(;nothing to do. */
+        /** Android is waiting for the user to confirm the committed session. */
+        data class UserActionRequired(val sessionId: Int, val confirmIntent: Intent): Result
+        /** The install finished without further user action. */
         data class Success(val statusCode: Int): Result
         /** Session failed or timed out; caller should offer the browser fallback. */
         data class Failed(val statusCode: Int?, val message: String): Result
@@ -58,38 +41,44 @@ object AppUpdateInstaller {
                 "Update APK is not signed by the key that signed the installed app."
             )
         }
-        val sessionId: Int
+        val installer = pm.packageInstaller
+        var createdSessionId: Int? = null
+        var keepSession = false
         try {
             val params = PackageInstaller.SessionParams(
-                            PackageInstaller.SessionParams.MODE_FULL_INSTALL,
-                        ).apply {
-                            setOriginatingUid(Process.myUid())
-                        }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) { // 34: this package may replace itself
-                params.setRequestUpdateOwnership(true)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { // 31: always surface the explicit user confirm
-                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
-            }
-            sessionId = pm.packageInstaller.createSession(params)
-            val session = pm.packageInstaller.openSession(sessionId)
-            try {
-                apkFile.inputStream().use { input ->
-                    val output = session.openWrite("base.apk", 0, apkFile.length() )
-                    input.copyTo(output, 64 * 1024)
-                    session.fsync(output)
-                    output.close()
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL,
+            ).apply {
+                setOriginatingUid(Process.myUid())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    setRequestUpdateOwnership(true)
                 }
-                return@withContext awaitStatus(appContext, sessionId) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+                }
+            }
+            val sessionId = installer.createSession(params)
+            createdSessionId = sessionId
+            val result = installer.openSession(sessionId).use { session ->
+                apkFile.inputStream().use { input ->
+                    session.openWrite("base.apk", 0, apkFile.length()).use { output ->
+                        input.copyTo(output, 64 * 1024)
+                        session.fsync(output)
+                    }
+                }
+                awaitStatus(appContext, sessionId) {
                     session.commit(commitIntent(appContext, sessionId).intentSender)
                 }
-            } finally {
-                session.close()
             }
+            keepSession = result is Result.UserActionRequired || result is Result.Success
+            result
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return@withContext Result.Failed(null, e.message ?: e.javaClass.simpleName)
+            Result.Failed(null, e.message ?: e.javaClass.simpleName)
+        } finally {
+            if (!keepSession) {
+                createdSessionId?.let { runCatching { installer.abandonSession(it) } }
+            }
         }
     }
 
@@ -160,7 +149,7 @@ object AppUpdateInstaller {
                 val result = when (status) {
                     PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                         val confirm = confirmIntent(intent)
-                        if (confirm != null) Result.UserActionRequired(confirm)
+                        if (confirm != null) Result.UserActionRequired(sessionId, confirm)
                         else Result.Failed(status, "Missing installation confirmation")
                     }
                     PackageInstaller.STATUS_SUCCESS -> Result.Success(status)
