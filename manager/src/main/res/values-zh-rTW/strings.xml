@@ -253,6 +253,7 @@
     <string name="dhizuku_warning_message"><![CDATA[Dhizuku 專為裝置所有者特權設計。部分 Shell 和 ADB 指令可能無法正常工作。是否繼續？]]></string>
     <string name="settings_tcp_mode"><![CDATA[TCP 模式]]></string>
     <string name="settings_tcp_mode_summary"><![CDATA[在 TCP 5555 連接埠上重啟 ADB 服務，無需依賴無線偵錯連接埠變動即可重新連接。]]></string>
+    <string name="settings_tcp_mode_unavailable">此裝置不支援此功能</string>
     <string name="settings_restart_dialog_title"><![CDATA[需要重新啟動]]></string>
     <string name="settings_restart_dialog_message"><![CDATA[Shevery 需要重新啟動以套用 TCP 模式設定。]]></string>
     <string name="settings_auto_disable_usb_debugging"><![CDATA[自動關閉 USB 偵錯]]></string>
@@ -300,6 +301,12 @@
     <string name="update_settings_github"><![CDATA[GitHub]]></string>
     <string name="modules_catalog"><![CDATA[目錄]]></string>
     <string name="modules_catalog_title"><![CDATA[模組目錄]]></string>
+    <string name="modules_catalog_danger_title">模組可能不安全</string>
+    <string name="modules_catalog_danger_summary">此模組的內容異常大，可能會造成問題：</string>
+    <string name="modules_catalog_banner_too_large">橫幅過大：%1$d KB（上限 %2$d KB）</string>
+    <string name="modules_catalog_danger_confirm">仍要繼續嗎？</string>
+    <string name="modules_catalog_continue">繼續</string>
+    <string name="modules_catalog_go_back">返回</string>
     <string name="modules_catalog_empty"><![CDATA[未找到模組]]></string>
     <string name="modules_catalog_sort_newest"><![CDATA[最新]]></string>
     <string name="modules_catalog_sort_oldest"><![CDATA[最早]]></string>

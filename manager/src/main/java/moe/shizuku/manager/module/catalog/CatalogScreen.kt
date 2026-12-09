@@ -142,7 +142,7 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
     var token by remember { mutableStateOf<String?>(TokenStore.getToken(context)) }
     var pendingDangerModule by remember { mutableStateOf<DiscoveredModule?>(null) }
     var showDangerDialog by remember { mutableStateOf(false) }
-    var dangerReason by remember { mutableStateOf<String?>(null) }
+    var oversizedBannerBytes by remember { mutableStateOf<Long?>(null) }
     val client = remember { OkHttpClient() }
 
     LaunchedEffect(token) {
@@ -256,10 +256,10 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
                     },
                     onCardClick = {
                         scope.launch {
-                            val isDanger = withContext(Dispatchers.IO) { checkModuleDanger(client, it) }
-                            if (isDanger != null) {
+                            val bannerBytes = findOversizedBanner(client, it)
+                            if (bannerBytes != null) {
                                 pendingDangerModule = it
-                                dangerReason = isDanger
+                                oversizedBannerBytes = bannerBytes
                                 showDangerDialog = true
                             } else {
                                 detailModule = it
@@ -328,20 +328,25 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
         if (showDangerDialog) {
             AlertDialog(
                 onDismissRequest = { showDangerDialog = false; pendingDangerModule = null },
-                title = { Text("Potentially unsafe module") },
+                title = { Text(stringResource(R.string.modules_catalog_danger_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "This module has unusually large content that may cause issues:",
+                            text = stringResource(R.string.modules_catalog_danger_summary),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        dangerReason?.let {
+                        oversizedBannerBytes?.let { size ->
                             Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.errorContainer) {
-                                Text(it, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                                Text(
+                                    stringResource(R.string.modules_catalog_banner_too_large, size / 1024, MAX_BANNER_BYTES / 1024),
+                                    modifier = Modifier.padding(12.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
                             }
                         }
-                        Text("Do you want to continue anyway?", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.modules_catalog_danger_confirm), style = MaterialTheme.typography.bodyMedium)
                     }
                 },
                 confirmButton = {
@@ -349,10 +354,12 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
                         showDangerDialog = false
                         detailModule = pendingDangerModule
                         pendingDangerModule = null
-                    }) { Text("Continue") }
+                    }) { Text(stringResource(R.string.modules_catalog_continue)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDangerDialog = false; pendingDangerModule = null }) { Text("Go back") }
+                    TextButton(onClick = { showDangerDialog = false; pendingDangerModule = null }) {
+                        Text(stringResource(R.string.modules_catalog_go_back))
+                    }
                 },
                 shape = MaterialTheme.shapes.extraLarge,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -361,7 +368,7 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
     }
 }
 
-private suspend fun checkModuleDanger(client: OkHttpClient, module: DiscoveredModule): String? {
+private suspend fun findOversizedBanner(client: OkHttpClient, module: DiscoveredModule): Long? {
     return withContext(Dispatchers.IO) {
         val owner = module.repoFullName.substringBefore('/')
         val repo = module.repoFullName.substringAfter('/')
@@ -378,8 +385,7 @@ private suspend fun checkModuleDanger(client: OkHttpClient, module: DiscoveredMo
                 client.newCall(req).execute().use { resp ->
                     if (resp.isSuccessful) {
                         val size = resp.header("Content-Length")?.toLongOrNull() ?: 0L
-                        if (size > MAX_BANNER_BYTES) return@withContext "Banner too large: ${size / 1024}KB (max ${MAX_BANNER_BYTES / 1024}KB)"
-                        return@withContext null
+                        return@withContext size.takeIf { it > MAX_BANNER_BYTES }
                     }
                 }
             } catch (_: Exception) {}

@@ -208,15 +208,39 @@ pub fn patch_manifest_label(axml: &[u8], app_name: &str) -> Vec<u8> {
                     break;
                 }
             }
-        } else if chunk_type == 0x0102 && label_attr_name_idx >= 0 && pos + 26 <= out.len() {
-            let attr_start = read_u16_le(&out, pos + 20) as usize;
-            let attr_size = read_u16_le(&out, pos + 22) as usize;
-            let attr_count = read_u16_le(&out, pos + 24) as usize;
+        } else if chunk_type == 0x0102 && label_attr_name_idx >= 0 && csize >= 36 {
+            // A permission group may have its own label before the application.
+            let name_index = read_i32_le(&out, pos + 20);
+            if name_index < 0 || name_index >= string_count {
+                break;
+            }
+            let name_entry = offsets_base + name_index as usize * 4;
+            if name_entry + 4 > out.len() {
+                break;
+            }
+            let name_offset = read_i32_le(&out, name_entry);
+            if name_offset < 0 {
+                break;
+            }
+            let name_start = pool_data_base + name_offset as usize;
+            let is_application = if is_utf8 {
+                out.get(name_start..name_start + 14) == Some(b"\x0b\x0bapplication\0")
+            } else {
+                out.get(name_start..name_start + 26)
+                    == Some(b"\x0b\0a\0p\0p\0l\0i\0c\0a\0t\0i\0o\0n\0\0\0")
+            };
+            if !is_application {
+                pos += csize;
+                continue;
+            }
+            let attr_start = read_u16_le(&out, pos + 24) as usize;
+            let attr_size = read_u16_le(&out, pos + 26) as usize;
+            let attr_count = read_u16_le(&out, pos + 28) as usize;
             if attr_size >= 20 {
                 let attrs_base = pos + 16 + attr_start;
                 for a in 0..attr_count {
                     let attr_pos = attrs_base + a * attr_size;
-                    if attr_pos + 20 > out.len() {
+                    if attr_pos + 20 > pos + csize {
                         break;
                     }
                     let attr_name_idx = read_i32_le(&out, attr_pos + 4);

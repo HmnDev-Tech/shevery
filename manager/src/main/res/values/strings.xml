@@ -553,6 +553,12 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <!-- Module Catalog -->
     <string name="modules_catalog">Catalog</string>
     <string name="modules_catalog_title">Module Catalog</string>
+    <string name="modules_catalog_danger_title">Potentially unsafe module</string>
+    <string name="modules_catalog_danger_summary">This module has unusually large content that may cause issues:</string>
+    <string name="modules_catalog_banner_too_large">Banner too large: %1$d KB (max %2$d KB)</string>
+    <string name="modules_catalog_danger_confirm">Do you want to continue anyway?</string>
+    <string name="modules_catalog_continue">Continue</string>
+    <string name="modules_catalog_go_back">Go back</string>
     <string name="modules_catalog_empty">No modules found — check your token and internet connection, then try again</string>
     <string name="modules_catalog_empty_retry">Try again</string>
     <string name="modules_catalog_sort_newest">Newest</string>
