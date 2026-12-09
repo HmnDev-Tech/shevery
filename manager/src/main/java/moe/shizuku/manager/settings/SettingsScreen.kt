@@ -2133,8 +2133,7 @@ private fun ContributorsCreditsScreen(onNavigateUp: () -> Unit) {
         item {
             SettingsGroup(title = stringResource(R.string.about_credits)) {
                 Text(
-                    text = "Projects this fork is built on — code and ideas taken over with thanks, " +
-                        "their authors did not commit to this repository.",
+                    text = stringResource(R.string.about_credits_description),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -2172,11 +2171,10 @@ private fun RecommendationsScreen(onNavigateUp: () -> Unit) {
         item {
             SettingsGroup(title = stringResource(R.string.settings_recommendations)) {
                 Text(
-                    text = if (isLive) {
-                        "Shizuku-powered apps from GitHub. Tap Refresh to reload the list."
-                    } else {
-                        "Shizuku-powered apps (offline list). Sign in with GitHub in Settings for a live GitHub list. Tap Refresh to retry."
-                    },
+                    text = stringResource(
+                        if (isLive) R.string.settings_recommendations_live_summary
+                        else R.string.settings_recommendations_offline_summary
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -2197,17 +2195,20 @@ private fun RecommendationsScreen(onNavigateUp: () -> Unit) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
                         Text(
-                            text = if (isLive) "Live from GitHub" else "Offline",
+                            text = stringResource(
+                                if (isLive) R.string.settings_recommendations_live_status
+                                else R.string.settings_recommendations_offline_status
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                SectionHeader("Apps that need Shizuku")
+                SectionHeader(stringResource(R.string.settings_recommendations_shizuku_apps))
                 if (apps.isEmpty() && isLoading) {
                     Text(
-                        text = "Loading…",
+                        text = stringResource(R.string.settings_loading),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)

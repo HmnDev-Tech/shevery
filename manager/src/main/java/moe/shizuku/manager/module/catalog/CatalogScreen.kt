@@ -618,7 +618,7 @@ private fun ModuleDetailScreen(
                             onClick = { onInstall() }
                         ) {
                             Icon(painterResource(R.drawable.ic_symbol_update_24), null, modifier = Modifier.size(18.dp).padding(end = 6.dp))
-                            Text("Update", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.modules_update_button), style = MaterialTheme.typography.labelLarge)
                         }
                     } else {
                         FilledTonalButton(
@@ -686,10 +686,10 @@ private fun ModuleDetailScreen(
                             onColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         if (module.isOfficial) {
-                            DetailChip(text = "Official", color = MaterialTheme.colorScheme.tertiaryContainer, onColor = MaterialTheme.colorScheme.onTertiaryContainer)
+                            DetailChip(text = stringResource(R.string.modules_catalog_sort_official), color = MaterialTheme.colorScheme.tertiaryContainer, onColor = MaterialTheme.colorScheme.onTertiaryContainer)
                         }
                         if (installed) {
-                            DetailChip(text = "Installed", color = MaterialTheme.colorScheme.primaryContainer, onColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                            DetailChip(text = stringResource(R.string.modules_tab_installed), color = MaterialTheme.colorScheme.primaryContainer, onColor = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         if (module.isOutdated()) {
                             DetailChip(text = stringResource(R.string.modules_catalog_long_non_updating), color = MaterialTheme.colorScheme.errorContainer, onColor = MaterialTheme.colorScheme.onErrorContainer)
@@ -717,7 +717,7 @@ private fun ModuleDetailScreen(
                             }
                         } else {
                             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-                                Text("README not available", modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.modules_catalog_readme_unavailable), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -798,7 +798,7 @@ private fun CatalogModuleCard(
                 module.version?.let { DetailChip(text = it, color = MaterialTheme.colorScheme.secondaryContainer, onColor = MaterialTheme.colorScheme.onSecondaryContainer) }
                 DetailChip(text = "${module.stars}", icon = { Icon(painterResource(R.drawable.ic_symbol_star_24), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer) }, color = MaterialTheme.colorScheme.secondaryContainer, onColor = MaterialTheme.colorScheme.onSecondaryContainer)
                 if (module.isOfficial) DetailChip(text = stringResource(R.string.modules_catalog_sort_official), color = MaterialTheme.colorScheme.tertiaryContainer, onColor = MaterialTheme.colorScheme.onTertiaryContainer)
-                if (installed) DetailChip(text = "Installed", color = MaterialTheme.colorScheme.primaryContainer, onColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                if (installed) DetailChip(text = stringResource(R.string.modules_tab_installed), color = MaterialTheme.colorScheme.primaryContainer, onColor = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             module.repoDescription?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             AnimatedVisibility(visible = installing, enter = fadeIn(), exit = fadeOut()) { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }

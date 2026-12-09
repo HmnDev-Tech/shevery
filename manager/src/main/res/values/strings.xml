@@ -46,6 +46,7 @@
     <string name="dialog_adb_port">Port</string>
     <string name="dialog_adb_invalid_port">Port is an integer ranging from 1 to 65535.</string>
     <string name="adb_pairing">Pairing</string>
+    <string name="adb_pairing_foreground_denied">OP_START_FOREGROUND is denied. What are you doing?</string>
     <string name="dialog_adb_pairing_title">Pair with device</string>
     <string name="dialog_adb_pairing_discovery">Searching for pairing service</string>
     <string name="dialog_adb_pairing_paring_code">Pairing code</string>
@@ -553,6 +554,7 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <!-- Module Catalog -->
     <string name="modules_catalog">Catalog</string>
     <string name="modules_catalog_title">Module Catalog</string>
+    <string name="modules_catalog_readme_unavailable">README not available</string>
     <string name="modules_catalog_danger_title">Potentially unsafe module</string>
     <string name="modules_catalog_danger_summary">This module has unusually large content that may cause issues:</string>
     <string name="modules_catalog_banner_too_large">Banner too large: %1$d KB (max %2$d KB)</string>
@@ -817,6 +819,7 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="security_auth_prompt_server">Control Shevery server</string>
     <string name="security_auth_prompt_stubs">Manage compatibility stubs</string>
     <string name="security_auth_prompt_title">Authenticate to manage Shevery</string>
+    <string name="security_auth_failed">Authentication failed</string>
     <string name="security_locked_desc">Authentication is required to use Shevery</string>
     <string name="security_locked_title">Shevery is locked</string>
     <string name="security_protected_actions_title">Protected Actions</string>
@@ -914,6 +917,7 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="about_telegram">Telegram</string>
     <string name="about_donate">Donate</string>
     <string name="about_credits">Credits</string>
+    <string name="about_credits_description">Projects this fork is built on — code and ideas taken over with thanks, their authors did not commit to this repository.</string>
     <string name="about_resources">Resources and community</string>
     <string name="about_build_value">Build %d</string>
     <string name="about_license_value">Apache License 2.0</string>
@@ -961,6 +965,11 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="settings_contributors_credits">Contributors and credits</string>
     <string name="settings_contributors_summary">The people and projects behind Shevery</string>
     <string name="settings_recommendations">Recommendations</string>
+    <string name="settings_recommendations_live_summary">Shizuku-powered apps from GitHub. Tap Refresh to reload the list.</string>
+    <string name="settings_recommendations_offline_summary">Shizuku-powered apps (offline list). Sign in with GitHub in Settings for a live GitHub list. Tap Refresh to retry.</string>
+    <string name="settings_recommendations_live_status">Live from GitHub</string>
+    <string name="settings_recommendations_offline_status">Offline</string>
+    <string name="settings_recommendations_shizuku_apps">Apps that need Shizuku</string>
     <string name="settings_recommendations_summary">Selected apps that use Shizuku</string>
     <string name="settings_contributors">Contributors</string>
     <string name="settings_loading">Loading…</string>

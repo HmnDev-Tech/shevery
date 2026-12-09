@@ -33,6 +33,7 @@
     <string name="dialog_adb_port"><![CDATA[連接埠]]></string>
     <string name="dialog_adb_invalid_port"><![CDATA[連接埠必須是 1 到 65535 之間的整數。]]></string>
     <string name="adb_pairing"><![CDATA[配對]]></string>
+    <string name="adb_pairing_foreground_denied">系統拒絕了 OP_START_FOREGROUND 操作</string>
     <string name="dialog_adb_pairing_title"><![CDATA[配對裝置]]></string>
     <string name="dialog_adb_pairing_discovery"><![CDATA[正在搜尋配對服務]]></string>
     <string name="dialog_adb_pairing_paring_code"><![CDATA[配對碼]]></string>
@@ -301,6 +302,7 @@
     <string name="update_settings_github"><![CDATA[GitHub]]></string>
     <string name="modules_catalog"><![CDATA[目錄]]></string>
     <string name="modules_catalog_title"><![CDATA[模組目錄]]></string>
+    <string name="modules_catalog_readme_unavailable">沒有可用的 README</string>
     <string name="modules_catalog_danger_title">模組可能不安全</string>
     <string name="modules_catalog_danger_summary">此模組的內容異常大，可能會造成問題：</string>
     <string name="modules_catalog_banner_too_large">橫幅過大：%1$d KB（上限 %2$d KB）</string>
@@ -761,6 +763,7 @@
     <string name="security_auth_prompt_server"><![CDATA[控制 Shevery 伺服器]]></string>
     <string name="security_auth_prompt_stubs"><![CDATA[管理相容性橋接套件]]></string>
     <string name="security_auth_prompt_title"><![CDATA[驗證以管理 Shevery]]></string>
+    <string name="security_auth_failed">身分驗證失敗</string>
     <string name="security_locked_desc"><![CDATA[需要驗證才能使用 Shevery]]></string>
     <string name="security_locked_title"><![CDATA[Shevery 已鎖定]]></string>
     <string name="security_protected_actions_title"><![CDATA[受保護的動作]]></string>
@@ -880,6 +883,7 @@
     <string name="about_telegram"><![CDATA[Telegram]]></string>
     <string name="about_donate"><![CDATA[捐贈]]></string>
     <string name="about_credits"><![CDATA[致謝]]></string>
+    <string name="about_credits_description">感謝以下專案提供程式碼與構想。這些專案的作者未直接向此儲存庫提交程式碼。</string>
     <string name="about_resources"><![CDATA[資源與社群]]></string>
     <string name="about_build_value"><![CDATA[建置 %d]]></string>
     <string name="about_license_value"><![CDATA[Apache License 2.0]]></string>
@@ -924,6 +928,11 @@
     <string name="settings_contributors_credits"><![CDATA[貢獻者與致謝]]></string>
     <string name="settings_contributors_summary"><![CDATA[Shevery 背後的人與專案]]></string>
     <string name="settings_recommendations"><![CDATA[推薦]]></string>
+    <string name="settings_recommendations_live_summary">這是來自 GitHub 的 Shizuku 應用程式清單。點選「重新整理」即可重新載入。</string>
+    <string name="settings_recommendations_offline_summary">這是離線的 Shizuku 應用程式清單。請在設定中登入 GitHub 以取得最新清單，或點選「重新整理」重試。</string>
+    <string name="settings_recommendations_live_status">來自 GitHub 的最新清單</string>
+    <string name="settings_recommendations_offline_status">離線</string>
+    <string name="settings_recommendations_shizuku_apps">需要 Shizuku 的應用程式</string>
     <string name="settings_recommendations_summary"><![CDATA[使用 Shizuku 的精選應用程式]]></string>
     <string name="settings_contributors"><![CDATA[貢獻者]]></string>
     <string name="settings_loading"><![CDATA[載入中…]]></string>
