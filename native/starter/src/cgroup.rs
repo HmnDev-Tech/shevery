@@ -13,7 +13,9 @@ fn switch_cgroup_dir(cgroup: &str, pid: libc::pid_t) -> bool {
         .append(true)
         .open(&procs_path)
     {
-        return writeln!(file, "{}", pid).is_ok();
+        // cgroup.procs interprets each write separately. Send the PID and LF together.
+        let entry = format!("{pid}\n");
+        return file.write(entry.as_bytes()).is_ok_and(|written| written == entry.len());
     }
     false
 }

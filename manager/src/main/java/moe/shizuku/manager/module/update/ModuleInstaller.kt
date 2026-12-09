@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import moe.shizuku.manager.module.catalog.TokenStore
@@ -39,27 +40,28 @@ class ModuleInstaller private constructor() {
         repo: String,
         subPath: String? = null,
         onLog: (String) -> Unit = {},
-        onProgress: (Float?) -> Unit = {}
+        onProgress: (Float?) -> Unit = {},
+        expectedModuleId: String? = null
     ): Result<moe.shizuku.manager.module.AdbModule> = withContext(Dispatchers.IO) {
         try {
             cleanupOldZips(context)
 
             val installMode = ModuleSettings.getInstallMode()
-            val githubPat = TokenStore.getToken(context)
-            Log.d(TAG, "Installing $moduleId mode=$installMode token=${if (githubPat.isNullOrBlank()) "null" else "set"}")
+            val githubToken = TokenStore.getToken(context)
+            Log.d(TAG, "Installing $moduleId mode=$installMode token=${if (githubToken.isNullOrBlank()) "null" else "set"}")
             onLog("- Repository: $owner/$repo${if (!subPath.isNullOrBlank()) " ($subPath)" else ""}")
             onLog("- Install mode: ${if (installMode == ModuleSettings.InstallMode.SOURCES) "Build from sources" else "Release ZIP"}")
             onProgress(0.02f)
 
             val zipUri = when (installMode) {
                 ModuleSettings.InstallMode.SOURCES -> {
-                    buildFromSources(context, moduleId, owner, repo, subPath, githubPat, onLog, onProgress)
+                    buildFromSources(context, moduleId, owner, repo, subPath, githubToken, onLog, onProgress)
                 }
                 ModuleSettings.InstallMode.RELEASE -> {
-                    downloadRelease(context, moduleId, owner, repo, githubPat, onLog, onProgress)
+                    downloadRelease(context, moduleId, owner, repo, githubToken, onLog, onProgress)
                         ?: run {
                             onLog("- Release ZIP unavailable, falling back to building from sources...")
-                            buildFromSources(context, moduleId, owner, repo, subPath, githubPat, onLog, onProgress)
+                            buildFromSources(context, moduleId, owner, repo, subPath, githubToken, onLog, onProgress)
                         }
                 }
             }
@@ -68,7 +70,7 @@ class ModuleInstaller private constructor() {
                 return@withContext Result.failure(Exception("Failed to prepare module ZIP"))
             }
 
-            val module = AdbModuleManager.install(context, zipUri, onLog = onLog, onProgress = onProgress)
+            val module = AdbModuleManager.install(context, zipUri, onLog = onLog, onProgress = onProgress, expectedModuleId = expectedModuleId)
             Result.success(module)
         } catch (ce: CancellationException) {
             throw ce
@@ -85,13 +87,13 @@ class ModuleInstaller private constructor() {
         owner: String,
         repo: String,
         subPath: String?,
-        githubPat: String?,
+        githubToken: String?,
         onLog: (String) -> Unit,
         onProgress: (Float?) -> Unit
     ): Uri? {
         val repoUrl = "https://api.github.com/repos/$owner/$repo"
         onLog("- Querying GitHub repository metadata ($owner/$repo)...")
-        val repoRequest = buildGitHubRequest(repoUrl, githubPat)
+        val repoRequest = buildGitHubRequest(repoUrl, githubToken)
         val repoResponse = client.newCall(repoRequest).execute()
 
         val defaultBranch = repoResponse.use { resp ->
@@ -111,7 +113,7 @@ class ModuleInstaller private constructor() {
         val url = contentsUrl(owner, repo, rootPath, defaultBranch)
         onLog("- Listing directory contents: /${rootPath}")
 
-        val request = buildGitHubRequest(url, githubPat)
+        val request = buildGitHubRequest(url, githubToken)
         val response = client.newCall(request).execute()
 
         response.use { resp ->
@@ -144,7 +146,7 @@ class ModuleInstaller private constructor() {
 
                 onLog("- Scanning subdirectory: /$dirPath")
                 val dirUrl = contentsUrl(owner, repo, dirPath, defaultBranch)
-                val dirRequest = buildGitHubRequest(dirUrl, githubPat)
+                val dirRequest = buildGitHubRequest(dirUrl, githubToken)
                 val dirResponse = client.newCall(dirRequest).execute()
 
                 dirResponse.use { dirResp ->
@@ -178,7 +180,7 @@ class ModuleInstaller private constructor() {
                 context = context,
                 moduleId = moduleId,
                 files = allFiles,
-                githubPat = githubPat,
+                githubToken = githubToken,
                 subPath = subPath,
                 onLog = onLog,
                 onProgress = onProgress
@@ -204,14 +206,14 @@ class ModuleInstaller private constructor() {
         moduleId: String,
         owner: String,
         repo: String,
-        githubPat: String?,
+        githubToken: String?,
         onLog: (String) -> Unit,
         onProgress: (Float?) -> Unit
     ): Uri? {
         val url = "https://api.github.com/repos/$owner/$repo/releases/latest"
         onLog("- Checking latest GitHub release for $owner/$repo...")
 
-        val request = buildGitHubRequest(url, githubPat)
+        val request = buildGitHubRequest(url, githubToken)
         val response = client.newCall(request).execute()
 
         val release = response.use { resp ->
@@ -247,7 +249,7 @@ class ModuleInstaller private constructor() {
         return try {
             onLog("- Downloading ${zipAsset.name}...")
             onProgress(0.10f)
-            val downloadRequest = buildGitHubRequest(downloadUrl, githubPat)
+            val downloadRequest = buildGitHubRequest(downloadUrl, githubToken)
             val downloadResponse = client.newCall(downloadRequest).execute()
 
             downloadResponse.use { dlResp ->
@@ -337,14 +339,16 @@ class ModuleInstaller private constructor() {
     }
 }
 
-internal fun buildGitHubRequest(url: String, githubPat: String?): Request {
+internal fun buildGitHubRequest(url: String, githubToken: String?): Request {
     val builder = Request.Builder()
         .url(url)
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
 
-    if (!githubPat.isNullOrBlank()) {
-        builder.header("Authorization", "Bearer $githubPat")
+    if (!githubToken.isNullOrBlank() &&
+        url.toHttpUrlOrNull()?.let { it.isHttps && it.host == "api.github.com" && it.port == 443 } == true
+    ) {
+        builder.header("Authorization", "Bearer $githubToken")
     }
 
     return builder.build()

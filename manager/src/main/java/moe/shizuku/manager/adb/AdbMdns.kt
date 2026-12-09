@@ -26,53 +26,70 @@ class AdbMdns(
     @Volatile
     private var serviceName: String? = null
     private val discoveryGeneration = java.util.concurrent.atomic.AtomicInteger()
-    private val listener = DiscoveryListener(this)
+    private var listener: DiscoveryListener? = null
     private val nsdManager: NsdManager = context.getSystemService(NsdManager::class.java)
     private val knownServices = HashSet<String>()
     private val servicesLock = Any()
 
     fun start() {
-        if (running) return
-        discoveryGeneration.incrementAndGet()
-        running = true
-        try {
-            nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to start service discovery", e)
-            running = false
+        synchronized(servicesLock) {
+            if (running) return
+            val generation = discoveryGeneration.incrementAndGet()
+            val current = DiscoveryListener(this, generation)
+            listener = current
+            running = true
+            try {
+                nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, current)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start service discovery", e)
+                onDiscoveryFailed(generation)
+            }
         }
     }
 
     fun stop() {
-        if (!running) return
-        discoveryGeneration.incrementAndGet()
-        running = false
-        serviceName = null
-        synchronized(servicesLock) {
-            knownServices.clear()
+        val current = synchronized(servicesLock) {
+            val active = listener ?: return
+            clearDiscovery()
+            active
         }
-        removeQueuedResolves(this)
         try {
-            nsdManager.stopServiceDiscovery(listener)
+            nsdManager.stopServiceDiscovery(current)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to stop service discovery: ${e.message}")
         }
     }
 
-    private fun onServiceFound(info: NsdServiceInfo) {
+    private fun onDiscoveryFailed(generation: Int) {
         synchronized(servicesLock) {
-            if (!running || !knownServices.add(info.serviceName)) return
+            if (generation == discoveryGeneration.get()) clearDiscovery()
         }
-        enqueueResolve(this, info)
     }
 
-    private fun onServiceLost(info: NsdServiceInfo) {
+    private fun clearDiscovery() {
+        val generation = discoveryGeneration.getAndIncrement()
+        running = false
+        serviceName = null
+        listener = null
+        knownServices.clear()
+        removeQueuedResolves(this, generation)
+    }
+
+    private fun onServiceFound(info: NsdServiceInfo, generation: Int) {
         synchronized(servicesLock) {
-            knownServices.remove(info.serviceName)
+            if (!running || generation != discoveryGeneration.get() || !knownServices.add(info.serviceName)) return
         }
-        if (running && info.serviceName == serviceName) {
-            serviceName = null
-            observer.onChanged(-1)
+        enqueueResolve(this, info, generation)
+    }
+
+    private fun onServiceLost(info: NsdServiceInfo, generation: Int) {
+        synchronized(servicesLock) {
+            if (generation != discoveryGeneration.get()) return
+            knownServices.remove(info.serviceName)
+            if (info.serviceName == serviceName) {
+                serviceName = null
+                observer.onChanged(-1)
+            }
         }
     }
 
@@ -80,9 +97,11 @@ class AdbMdns(
         // Validate that the resolved host is on a local network interface
         // before attempting to connect. This prevents connecting to stale
         // or remote mDNS announcements that somehow pass discovery.
-        val host = resolvedService.host
-        if (running && generation == discoveryGeneration.get() && isPortInUse(resolvedService.port)) {
-            if ((host == null || isLocalAddress(host)) && running && generation == discoveryGeneration.get()) {
+        if (!running || generation != discoveryGeneration.get()) return
+        val host = resolvedService.host ?: return
+        if (resolvedService.port in 1..65535 && isLocalAddress(host) && isPortInUse(resolvedService.port)) {
+            synchronized(servicesLock) {
+                if (generation != discoveryGeneration.get() || resolvedService.serviceName !in knownServices) return
                 serviceName = resolvedService.serviceName
                 observer.onChanged(resolvedService.port)
             }
@@ -134,13 +153,14 @@ class AdbMdns(
         true
     }
 
-    internal class DiscoveryListener(private val adbMdns: AdbMdns) : NsdManager.DiscoveryListener {
+    private class DiscoveryListener(private val adbMdns: AdbMdns, private val generation: Int) : NsdManager.DiscoveryListener {
         override fun onDiscoveryStarted(serviceType: String) {
             Log.v(TAG, "onDiscoveryStarted: $serviceType")
         }
 
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
             Log.v(TAG, "onStartDiscoveryFailed: $serviceType, $errorCode")
+            adbMdns.onDiscoveryFailed(generation)
         }
 
         override fun onDiscoveryStopped(serviceType: String) {
@@ -154,13 +174,13 @@ class AdbMdns(
         override fun onServiceFound(serviceInfo: NsdServiceInfo) {
             Log.v(TAG, "onServiceFound: ${serviceInfo.serviceName}")
 
-            adbMdns.onServiceFound(serviceInfo)
+            adbMdns.onServiceFound(serviceInfo, generation)
         }
 
         override fun onServiceLost(serviceInfo: NsdServiceInfo) {
             Log.v(TAG, "onServiceLost: ${serviceInfo.serviceName}")
 
-            adbMdns.onServiceLost(serviceInfo)
+            adbMdns.onServiceLost(serviceInfo, generation)
         }
     }
 
@@ -201,16 +221,16 @@ class AdbMdns(
         private var activeResolve: ResolveRequest? = null
         private var delayedDispatch: Runnable? = null
 
-        private fun enqueueResolve(owner: AdbMdns, info: NsdServiceInfo) {
+        private fun enqueueResolve(owner: AdbMdns, info: NsdServiceInfo, generation: Int) {
             synchronized(resolveLock) {
-                resolveQueue.addLast(ResolveRequest(owner, info, owner.discoveryGeneration.get()))
+                resolveQueue.addLast(ResolveRequest(owner, info, generation))
             }
             dispatchNextResolve()
         }
 
-        private fun removeQueuedResolves(owner: AdbMdns) {
+        private fun removeQueuedResolves(owner: AdbMdns, generation: Int) {
             synchronized(resolveLock) {
-                resolveQueue.removeAll { it.owner === owner }
+                resolveQueue.removeAll { it.owner === owner && it.generation == generation }
             }
             dispatchNextResolve()
         }

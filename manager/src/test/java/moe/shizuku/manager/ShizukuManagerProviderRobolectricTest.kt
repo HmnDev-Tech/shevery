@@ -5,11 +5,14 @@ import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.Bundle
 import com.hamondev.shevery.api.SheveryApiConstants
+import moe.shizuku.manager.authorization.PermissionRequests
+import rikka.shizuku.server.ServerConstants
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +75,40 @@ class ShizukuManagerProviderRobolectricTest {
         } catch (e: SecurityException) {
             assertEquals("Unauthorized binder delivery from uid=$UNTRUSTED_UID", e.message)
         }
+    }
+
+    @Test
+    fun sendBinderRejectsUnrelatedSystemUidEvenWithoutExtras() {
+        ShadowBinder.setCallingUid(1000)
+        assertThrows(SecurityException::class.java) {
+            provider.call(SheveryApiConstants.METHOD_SEND_BINDER, null, null)
+        }
+    }
+
+    @Test
+    fun permissionRequestCanOnlyBeRegisteredByServerAndConsumedOnce() {
+        val request = Bundle().apply {
+            putInt("uid", UNTRUSTED_UID)
+            putInt("pid", 123)
+            putInt("requestCode", 7)
+            putString("packageName", "test.client")
+        }
+        val method = ServerConstants.METHOD_REGISTER_PERMISSION_REQUEST
+        ShadowBinder.setCallingUid(UNTRUSTED_UID)
+        assertThrows(SecurityException::class.java) { provider.call(method, null, request) }
+        assertNull(PermissionRequests.consume("unknown-token"))
+
+        ShadowBinder.setCallingUid(2000)
+        val result = provider.call(method, null, request)
+        val token = result?.getString(ServerConstants.EXTRA_PERMISSION_REQUEST_TOKEN)
+        assertNotNull(token)
+        request.putInt("uid", MY_UID)
+        val registered = PermissionRequests.consume(token)
+        assertEquals(UNTRUSTED_UID, registered?.getInt("uid"))
+        assertEquals("test.client", registered?.getString("packageName"))
+        assertEquals(123, registered?.getInt("pid"))
+        assertEquals(7, registered?.getInt("requestCode"))
+        assertNull(PermissionRequests.consume(token))
     }
 
     @Test

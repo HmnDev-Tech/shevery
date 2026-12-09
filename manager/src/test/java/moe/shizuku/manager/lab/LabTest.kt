@@ -1,6 +1,7 @@
 package moe.shizuku.manager.lab
 
 import java.io.File
+import moe.shizuku.manager.R
 import moe.shizuku.manager.guide.ShakeGesture
 import moe.shizuku.manager.guide.ShakeSensitivity
 import moe.shizuku.manager.module.AdbModule
@@ -25,6 +26,19 @@ class LabTest {
     fun diagnosticReportIncludesOnlyStatusFields() {
         assertEquals("Shizuku connected\nShevery disconnected\nConnectors disabled",
             diagnosticBundle("Shizuku connected", "Shevery disconnected", "Connectors disabled"))
+    }
+
+    @Test
+    fun readsEnabledAndDisabledDebuggingStates() {
+        assertEquals(R.string.lab_status_enabled, debuggingStatusLabel(1))
+        assertEquals(R.string.lab_status_disabled, debuggingStatusLabel(0))
+    }
+
+    @Test
+    fun missingOrUnexpectedDebuggingValuesAreUnavailable() {
+        assertEquals(R.string.lab_status_unavailable, debuggingStatusLabel(null))
+        assertEquals(R.string.lab_status_unavailable, debuggingStatusLabel(-1))
+        assertEquals(R.string.lab_status_unavailable, debuggingStatusLabel(2))
     }
 
     @Test

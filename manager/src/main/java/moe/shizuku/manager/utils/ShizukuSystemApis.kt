@@ -30,6 +30,9 @@ object ShizukuSystemApis {
     private var getApplicationInfoMethod: Method? = null
 
     @Volatile
+    private var sUserManager: Any? = null
+
+    @Volatile
     private var sPermissionManager: Any? = null
     @Volatile
     private var grantRuntimePermissionMethod: Method? = null
@@ -152,6 +155,42 @@ object ShizukuSystemApis {
             }
         }
         return method.invoke(target, *finalArgs)
+    }
+
+    @Synchronized
+    private fun getUserManager(): Any? {
+        if (sUserManager == null) {
+            sUserManager = try {
+                Class.forName("android.os.IUserManager\$Stub")
+                    .getDeclaredMethod("asInterface", IBinder::class.java)
+                    .invoke(null, ShizukuBinderWrapper(ServiceManager.getService("user")))
+            } catch (e: Throwable) {
+                null
+            }
+        }
+        return sUserManager
+    }
+
+    fun getMainUserId(): Int? {
+        if (!Shizuku.pingBinder()) return null
+        val userManager = getUserManager() ?: return null
+        return try {
+            userManager.javaClass.getMethod("getMainUserId").invoke(userManager) as Int
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    fun getUserFlags(userId: Int): Int? {
+        if (!Shizuku.pingBinder()) return null
+        val userManager = getUserManager() ?: return null
+        return try {
+            val info = userManager.javaClass.getMethod("getUserInfo", Int::class.javaPrimitiveType)
+                .invoke(userManager, userId) ?: return null
+            info.javaClass.getField("flags").getInt(info)
+        } catch (e: Throwable) {
+            null
+        }
     }
 
     private val users = arrayListOf<UserInfoCompat>()

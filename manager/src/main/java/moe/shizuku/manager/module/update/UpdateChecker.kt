@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -25,7 +26,7 @@ class UpdateChecker private constructor() {
     suspend fun checkUpdate(
         module: AdbModule,
         catalogModules: List<DiscoveredModule> = emptyList(),
-        githubPat: String? = null
+        githubToken: String? = null
     ): UpdateResult = withContext(Dispatchers.IO) {
         try {
             val moduleProp = readModuleProp(module)
@@ -33,7 +34,7 @@ class UpdateChecker private constructor() {
 
             // 1. Check via explicit updateJson if provided in module.prop
             if (!updateJsonUrl.isNullOrBlank()) {
-                val jsonResult = checkViaUpdateJson(module, updateJsonUrl, githubPat)
+                val jsonResult = checkViaUpdateJson(module, updateJsonUrl, githubToken)
                 if (jsonResult.hasUpdate) {
                     return@withContext jsonResult
                 }
@@ -45,7 +46,7 @@ class UpdateChecker private constructor() {
             }
 
             if (matchingCatalog != null) {
-                return@withContext checkViaCatalog(module, matchingCatalog, githubPat)
+                return@withContext checkViaCatalog(module, matchingCatalog, githubToken)
             }
 
             // 3. Fallback: check if module.prop contains repository url
@@ -56,7 +57,7 @@ class UpdateChecker private constructor() {
                 if (parts.size >= 2) {
                     val owner = parts[0]
                     val repoName = parts[1].removeSuffix(".git")
-                    return@withContext checkViaReleases(module, owner, repoName, githubPat)
+                    return@withContext checkViaReleases(module, owner, repoName, githubToken)
                 }
             }
 
@@ -100,9 +101,9 @@ class UpdateChecker private constructor() {
     private fun checkViaUpdateJson(
         module: AdbModule,
         updateJsonUrl: String,
-        githubPat: String?
+        githubToken: String?
     ): UpdateResult {
-        val request = buildRequest(updateJsonUrl, githubPat)
+        val request = buildRequest(updateJsonUrl, githubToken)
         val response = client.newCall(request).execute()
 
         val unsuccessful = UpdateResult(
@@ -151,7 +152,7 @@ class UpdateChecker private constructor() {
     private fun checkViaCatalog(
         module: AdbModule,
         catalog: DiscoveredModule,
-        githubPat: String?
+        githubToken: String?
     ): UpdateResult {
         val owner = catalog.repoFullName.substringBefore('/')
         val repo = catalog.repoFullName.substringAfter('/')
@@ -175,7 +176,7 @@ class UpdateChecker private constructor() {
 
         if (hasUpdate) {
             try {
-                val rel = fetchLatestRelease(owner, repo, githubPat)
+                val rel = fetchLatestRelease(owner, repo, githubToken)
                 if (rel != null) {
                     val zipAsset = rel.assets.firstOrNull { asset ->
                         asset.name.endsWith(".zip", ignoreCase = true) &&
@@ -211,11 +212,11 @@ class UpdateChecker private constructor() {
         module: AdbModule,
         owner: String,
         repoName: String,
-        githubPat: String?
+        githubToken: String?
     ): UpdateResult {
         val url = "https://api.github.com/repos/$owner/$repoName/releases/latest"
 
-        val request = buildRequest(url, githubPat)
+        val request = buildRequest(url, githubToken)
         val response = client.newCall(request).execute()
 
         val unsuccessful = UpdateResult(
@@ -273,9 +274,9 @@ class UpdateChecker private constructor() {
         }
     }
 
-    private fun fetchLatestRelease(owner: String, repo: String, githubPat: String?): GitHubRelease? {
+    private fun fetchLatestRelease(owner: String, repo: String, githubToken: String?): GitHubRelease? {
         val url = "https://api.github.com/repos/$owner/$repo/releases/latest"
-        val request = buildRequest(url, githubPat)
+        val request = buildRequest(url, githubToken)
         val response = client.newCall(request).execute()
         return response.use { resp ->
             rateLimit.update(resp.headers)
@@ -285,26 +286,17 @@ class UpdateChecker private constructor() {
         }
     }
 
-    private fun buildRequest(url: String, githubPat: String?): Request {
+    private fun buildRequest(url: String, githubToken: String?): Request {
         val builder = Request.Builder()
             .url(url)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
 
-        if (!githubPat.isNullOrBlank() && isGitHubDomain(url)) {
-            builder.header("Authorization", "Bearer $githubPat")
+        if (!githubToken.isNullOrBlank() && url.toHttpUrlOrNull()?.let { it.isHttps && it.host == "api.github.com" && it.port == 443 } == true) {
+            builder.header("Authorization", "Bearer $githubToken")
         }
 
         return builder.build()
-    }
-
-    private fun isGitHubDomain(url: String): Boolean {
-        return try {
-            val host = java.net.URL(url).host.lowercase()
-            host == "api.github.com" || host.endsWith(".api.github.com")
-        } catch (_: Exception) {
-            false
-        }
     }
 
     fun compareSemanticVersions(v1: String, v2: String): Int {

@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -21,9 +22,10 @@ import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.MonospaceLog
-import moe.shizuku.manager.ui.compose.SettingsGroup
-import moe.shizuku.manager.ui.compose.SettingsRow
+import moe.shizuku.manager.ui.compose.ExpressiveSegmentedItem
+import moe.shizuku.manager.ui.compose.ExpressiveSegmentedSection
 import rikka.core.util.ClipboardUtils
+import rikka.shizuku.Shizuku
 
 @Composable
 fun DeviceOwnerContent(
@@ -36,12 +38,20 @@ fun DeviceOwnerContent(
     var isOwner by remember { mutableStateOf(DeviceOwnerManager.isOwner(context)) }
     var isDeviceOwnerActive by remember { mutableStateOf(DeviceOwnerManager.isDeviceOwner(context)) }
     var isProfileOwnerActive by remember { mutableStateOf(DeviceOwnerManager.isProfileOwner(context)) }
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Device Owner, 1 = Profile Owner
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Device Owner, 1 = Profile Owner
     var showDeactivateDialog by remember { mutableStateOf(false) }
     var isActivating by remember { mutableStateOf(false) }
 
-    val isShizukuRunning = remember {
-        try { rikka.shizuku.Shizuku.pingBinder() } catch (_: Throwable) { false }
+    var isShizukuRunning by remember { mutableStateOf(Shizuku.pingBinder()) }
+    DisposableEffect(Unit) {
+        val received = Shizuku.OnBinderReceivedListener { isShizukuRunning = true }
+        val dead = Shizuku.OnBinderDeadListener { isShizukuRunning = false }
+        Shizuku.addBinderDeadListener(dead)
+        Shizuku.addBinderReceivedListenerSticky(received)
+        onDispose {
+            Shizuku.removeBinderReceivedListener(received)
+            Shizuku.removeBinderDeadListener(dead)
+        }
     }
 
     val currentCommand = remember(selectedTab, context) {
@@ -61,7 +71,10 @@ fun DeviceOwnerContent(
         else -> stringResource(R.string.profile_owner_inactive_desc)
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         // Status Card
         Card(
             shape = MaterialTheme.shapes.extraLarge,
@@ -148,25 +161,29 @@ fun DeviceOwnerContent(
         }
 
         if (isOwner) {
-            SettingsGroup(title = stringResource(R.string.device_owner_features_title)) {
-                SettingsRow(
+            ExpressiveSegmentedSection(stringResource(R.string.device_owner_features_title)) {
+                ExpressiveSegmentedItem(
+                    index = 0,
+                    count = 2,
                     icon = R.drawable.ic_security_24dp,
                     title = stringResource(R.string.device_owner_delegation_title),
                     summary = stringResource(R.string.device_owner_delegation_summary),
                     onClick = onOpenDelegation
                 )
-                SettingsRow(
+                ExpressiveSegmentedItem(
+                    index = 1,
+                    count = 2,
                     icon = R.drawable.ic_device_owner_24dp,
                     title = stringResource(R.string.device_owner_transfer_title),
                     summary = stringResource(R.string.device_owner_transfer_summary),
                     onClick = onOpenTransfer
                 )
             }
-            
-            Spacer(modifier = Modifier.height(16.dp))
 
-            SettingsGroup(title = stringResource(R.string.device_owner_danger_zone_title)) {
-                SettingsRow(
+            ExpressiveSegmentedSection(stringResource(R.string.device_owner_danger_zone_title)) {
+                ExpressiveSegmentedItem(
+                    index = 0,
+                    count = 1,
                     icon = R.drawable.ic_delete_24,
                     title = if (isProfileOwnerActive) stringResource(R.string.profile_owner_deactivate_title) else stringResource(R.string.device_owner_deactivate_title),
                     summary = if (isProfileOwnerActive) stringResource(R.string.profile_owner_deactivate_summary) else stringResource(R.string.device_owner_deactivate_summary),

@@ -1,10 +1,10 @@
 mod cgroup;
 mod misc;
 mod selinux;
+mod user;
 
 use std::io::Write;
 use std::path::Path;
-use std::process::Command;
 
 const EXIT_SUCCESS: i32 = 0;
 const EXIT_FATAL_SET_CLASSPATH: i32 = 3;
@@ -356,20 +356,11 @@ fn main() {
     }
 
     if apk_path.is_empty() {
-        if let Ok(output) = Command::new("pm")
-            .arg("path")
-            .arg(PACKAGE_NAME)
-            .output()
-        {
-            if let Ok(text) = std::str::from_utf8(&output.stdout) {
-                for line in text.lines() {
-                    let trimmed = line.trim();
-                    if let Some(stripped) = trimmed.strip_prefix("package:") {
-                        apk_path = stripped.trim().to_string();
-                        break;
-                    }
-                }
+        if let Some(apk) = user::resolve_manager_apk(PACKAGE_NAME, user::run_command) {
+            if let Some(user_id) = apk.user_id {
+                println!("info: manager resolved for user {}", user_id);
             }
+            apk_path = apk.path;
         }
     }
 

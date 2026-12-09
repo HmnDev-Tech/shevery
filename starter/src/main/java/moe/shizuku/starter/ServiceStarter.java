@@ -43,21 +43,45 @@ public class ServiceStarter {
         }
     }
 
-    private static final String USER_SERVICE_CMD_FORMAT = "(CLASSPATH='%s' %s%s /system/bin " +
-            "--nice-name='%s' moe.shizuku.starter.ServiceStarter " +
-            "--token='%s' --package='%s' --class='%s' --uid=%d%s)&";
+    private static final String USER_SERVICE_CMD_FORMAT = "(CLASSPATH=%s %s%s /system/bin " +
+            "--nice-name=%s moe.shizuku.starter.ServiceStarter " +
+            "--token=%s --package=%s --class=%s --uid=%d --manager-user=%d%s)&";
+
+    private static final String ARG_MANAGER_USER = "--manager-user=";
+
+    private static int providerUserId = 0;
 
     // DeathRecipient will automatically be unlinked when all references to the
     // binder is dropped, so we hold the reference here.
     @SuppressWarnings("FieldCanBeLocal")
     private static IBinder shizukuBinder;
 
-    public static String commandForUserService(String appProcess, String managerApkPath, String token, String packageName, String classname, String processNameSuffix, int callingUid, boolean debug) {
+    public static String commandForUserService(String appProcess, String managerApkPath, String token, String packageName, String classname, String processNameSuffix, int callingUid, int managerUserId, boolean debug) {
         String processName = String.format("%s:%s", packageName, processNameSuffix);
         return String.format(Locale.ENGLISH, USER_SERVICE_CMD_FORMAT,
-                managerApkPath, appProcess, debug ? (" " + DEBUG_ARGS) : "",
-                processName,
-                token, packageName, classname, callingUid, debug ? (" " + "--debug-name=" + processName) : "");
+                quoteShellArgument(managerApkPath), quoteShellArgument(appProcess), debug ? (" " + DEBUG_ARGS) : "",
+                quoteShellArgument(processName),
+                quoteShellArgument(token), quoteShellArgument(packageName), quoteShellArgument(classname),
+                callingUid, managerUserId, debug ? " --debug-name=" + quoteShellArgument(processName) : "");
+    }
+
+    private static String quoteShellArgument(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    static int parseManagerUserId(String[] args) {
+        if (args == null) return 0;
+        for (String arg : args) {
+            if (arg != null && arg.startsWith(ARG_MANAGER_USER)) {
+                try {
+                    int userId = Integer.parseInt(arg.substring(ARG_MANAGER_USER.length()));
+                    return Math.max(userId, 0);
+                } catch (NumberFormatException ignored) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
     }
 
     public static void main(String[] args) {
@@ -69,6 +93,7 @@ public class ServiceStarter {
         String token;
 
         UserService.setTag(TAG);
+        providerUserId = parseManagerUserId(args);
         Pair<IBinder, String> result = UserService.create(args);
 
         if (result == null) {
@@ -96,7 +121,7 @@ public class ServiceStarter {
     private static boolean sendBinder(IBinder binder, String token, boolean retry) {
         String packageName = "com.hamondev.shevery";
         String name = packageName + ".shizuku";
-        int userId = 0;
+        int userId = providerUserId;
         IContentProvider provider = null;
 
         try {

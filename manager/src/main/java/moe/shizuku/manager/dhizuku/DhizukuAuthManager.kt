@@ -1,63 +1,76 @@
 package moe.shizuku.manager.dhizuku
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Process
+import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import java.util.concurrent.ConcurrentHashMap
 
 object DhizukuAuthManager {
 
     private const val PREFS_NAME = "dhizuku_permissions"
-    private const val KEY_GRANTED_UIDS = "granted_uids"
+    private const val LEGACY_GRANTED_UIDS = "granted_uids"
+    private const val INSTALL_GRANT_PREFIX = "installed_uid_"
 
-    // In-memory set for one-time (session-only, until app terminates or reboot) grants
-    private val sessionGrantedUids = ConcurrentHashMap.newKeySet<Int>()
+    private val sessionGrants = ConcurrentHashMap<Int, String>()
 
-    fun grant(context: Context, uid: Int, onetime: Boolean) {
+    @Synchronized
+    fun grant(context: Context, uid: Int, packageName: String, onetime: Boolean): Boolean {
+        val packages = context.packageManager.getPackagesForUid(uid) ?: return false
+        if (packageName !in packages) return false
+        val identity = installedIdentity(context.packageManager, uid, packages) ?: return false
         if (onetime) {
-            sessionGrantedUids.add(uid)
+            sessionGrants[uid] = identity
         } else {
-            sessionGrantedUids.remove(uid)
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val current = prefs.getStringSet(KEY_GRANTED_UIDS, emptySet())?.toMutableSet() ?: mutableSetOf()
-            current.add(uid.toString())
-            prefs.edit().putStringSet(KEY_GRANTED_UIDS, current).apply()
+            preferences(context).edit().putString("$INSTALL_GRANT_PREFIX$uid", identity).apply()
+            sessionGrants.remove(uid)
         }
+        return true
     }
 
-    fun isOneTime(uid: Int): Boolean {
-        return sessionGrantedUids.contains(uid)
+    fun isOneTime(context: Context, uid: Int): Boolean {
+        val grantedIdentity = sessionGrants[uid] ?: return false
+        val pm = context.packageManager
+        val packages = pm.getPackagesForUid(uid) ?: return false
+        return grantedIdentity == installedIdentity(pm, uid, packages)
     }
 
+    @Synchronized
     fun revoke(context: Context, uid: Int) {
-        sessionGrantedUids.remove(uid)
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val current = prefs.getStringSet(KEY_GRANTED_UIDS, emptySet())?.toMutableSet() ?: return
-        if (current.remove(uid.toString())) {
-            prefs.edit().putStringSet(KEY_GRANTED_UIDS, current).apply()
-        }
+        sessionGrants.remove(uid)
+        preferences(context).edit().remove("$INSTALL_GRANT_PREFIX$uid").apply()
     }
 
     fun isGranted(context: Context, uid: Int): Boolean {
         if (uid == Process.myUid()) return true
-        if (sessionGrantedUids.contains(uid)) return true
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val persistent = prefs.getStringSet(KEY_GRANTED_UIDS, emptySet()) ?: emptySet()
-        if (persistent.contains(uid.toString())) return true
-
-        val pkgs = context.packageManager.getPackagesForUid(uid) ?: return false
-        for (pkg in pkgs) {
-            if (moe.shizuku.manager.deviceowner.DeviceOwnerManager.getDelegatedScopes(context, pkg).isNotEmpty()) {
-                return true
-            }
+        val pm = context.packageManager
+        val packages = pm.getPackagesForUid(uid) ?: return false
+        val session = sessionGrants[uid]
+        val persistent = preferences(context).getString("$INSTALL_GRANT_PREFIX$uid", null)
+        if (session != null || persistent != null) {
+            val identity = installedIdentity(pm, uid, packages)
+            if (identity != null && (identity == session || identity == persistent)) return true
         }
-        return false
+        return packages.any { DeviceOwnerManager.getDelegatedScopes(context, it).isNotEmpty() }
     }
 
-    fun getAllGrantedUids(context: Context): Set<Int> {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val persistent = prefs.getStringSet(KEY_GRANTED_UIDS, emptySet()) ?: emptySet()
-        val result = sessionGrantedUids.toMutableSet()
-        persistent.mapNotNullTo(result) { it.toIntOrNull() }
-        return result
+    private fun preferences(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).also { prefs ->
+            // A UID alone cannot identify the app that originally received a legacy grant.
+            if (prefs.contains(LEGACY_GRANTED_UIDS)) prefs.edit().remove(LEGACY_GRANTED_UIDS).apply()
+        }
+
+    private fun installedIdentity(pm: PackageManager, uid: Int, packages: Array<String>): String? {
+        if (packages.isEmpty()) return null
+        val installs = packages.sorted().map { packageName ->
+            val info = try {
+                pm.getPackageInfo(packageName, 0)
+            } catch (_: PackageManager.NameNotFoundException) {
+                return null
+            }
+            if (info.applicationInfo?.uid != uid || info.firstInstallTime <= 0L) return null
+            "$packageName:${info.firstInstallTime}"
+        }
+        return installs.joinToString(",")
     }
 }

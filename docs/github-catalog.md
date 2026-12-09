@@ -7,7 +7,7 @@ Online module discovery system for Shevery ADB modules.
 Modules are discovered via GitHub Topics search (`topic:shevery-modules`). Module authors tag their repos with this topic. No central registry required.
 
 **Flow:**
-1. User enters GitHub PAT (Personal Access Token) on first launch
+1. User signs in through GitHub using the one-time code shown in Shevery
 2. App searches GitHub: `GET /search/repositories?q=topic:shevery-modules`
 3. Each repo is validated — checks for `module.prop` in root or subdirectories
 4. Modules are cached locally (6h TTL)
@@ -34,10 +34,9 @@ Modules are discovered via GitHub Topics search (`topic:shevery-modules`). Modul
 
 ## Security
 
-- Token stored encrypted on-device via `TokenStore` using AndroidX Security `EncryptedSharedPreferences` backed by `MasterKey` (AES256-GCM / AES256-SIV) with automatic migration from legacy plaintext storage
-- Token validated for `ghp_`/`github_pat_` prefix (30+ chars)
+- Token stored encrypted on-device via `TokenStore` using AndroidX Security `EncryptedSharedPreferences` backed by `MasterKey` (AES256-GCM / AES256-SIV)
 - Token NOT logged to logcat
-- Token only sent to `api.github.com` / `github.com` domains (not leaked to updateJson URLs)
+- Catalog and updater send the OAuth credential to the GitHub API over HTTPS
 
 ## Platform Support
 
@@ -48,7 +47,7 @@ Modules are discovered via GitHub Topics search (`topic:shevery-modules`). Modul
 ## API Usage
 
 - Unauthenticated: 60 req/hour (limited)
-- With PAT: 5,000 req/hour
+- With GitHub sign-in: 5,000 req/hour
 - Rate limit tracked across all API calls
 - ETag conditional requests used where possible (304 = free)
 

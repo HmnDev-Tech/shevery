@@ -18,9 +18,9 @@
 ## Нововведения форка
 
 - Интерфейс менеджера на Jetpack Compose с компонентами Material 3 Expressive, анимациями, переключателями и скруглёнными иконками.
+- **Журналы** с диагностикой приложения, поиском, фильтром предупреждений и ошибок и экспортом отчёта.
 - **Управление Device Owner (Владелец устройства)**: полноценное управление правами Device Owner (делегирование полномочий приложениям, передача прав владельца, включение ADB через DPM) в стиле и совместимости с Dhizuku.
 - **Биометрическая защита и безопасность**: главный переключатель запроса биометрии или PIN/пароля/графключа с настройкой тайм-аута сессии и выборочной защитой действий.
-- **Улучшенная функция «Comput»** на основе shell/adb с объяснениями от Gemini, макросами и созданием команд через Commandium AI.
 - Работа над поддержкой Android 16/17 с актуальными SDK и инструментами сборки в этом форке.
 - Экран ADB-модулей для установки ZIP-модулей и управления ими.
 - Возможности модулей: `module.prop`, баннер, переключатель вкл/выкл, `action.sh`, контролируемый политиками `service.sh`, локальный WebUI, удаление, проверки путей, ограничения размера, ограничения вывода и журналы последних запусков.
@@ -30,7 +30,6 @@
 ## Документация
 
 - [Shevery Wiki](https://github.com/HmnDev-Tech/shevery/wiki)
-- [Руководство по ИИ-агенту Comput](docs/comput-agent.md)
 - [Руководство по Device Owner и Profile Owner](docs/device-owner.md)
 - [Stealth-версия и заглушки совместимости (Stubs)](docs/stealth-and-stubs.md)
 - [Менеджер спец. возможностей, скрытие отладки по USB и сетевой экран](docs/lab-and-extras.md)
@@ -67,7 +66,6 @@ Shizuku использует совершенно другой подход. П�
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>Главный экран</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>Консоль Comput</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>ADB-модули</b></td>
@@ -143,7 +141,7 @@ https://github.com/RikkaApps/Shizuku-API#migration-guide-for-existing-applicatio
 * [iamr0s/Dhizuku](https://github.com/iamr0s/Dhizuku) — за проект Dhizuku, архитектуру и концепции Device Owner, интегрированные в Shevery.
 * [RikkaApps/Shizuku](https://github.com/rikkaapps/Shizuku) — за Shizuku API и основные исходники.
 * [Landon Moran](https://github.com/LandonMoran) — за Dhizuku, исправления TCP и др.
-* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) — за части интерфейса «Comput».
+* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) — за вклад в интерфейс прежней консоли.
 * [protonpony/Shizuku-Keeper](https://github.com/protonpony/Shizuku-Keeper) — за «Автозапуск при загрузке через беспроводную отладку».
 
 ## И ещё...

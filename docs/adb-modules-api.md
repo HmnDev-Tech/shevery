@@ -246,20 +246,15 @@ Trusted modules:
 - can expose `window.Shizuku` without `usesShellBridge=true`;
 - can use WebView internet while the bridge is exposed;
 - can use `download()` even when global WebUI download is blocked;
-- can overwrite WebUI entry files through `download()`.
+- can download styles, data, images, and fonts through `download()`.
 
 ### ReCommand
 
 When ReCommand is enabled, WebUI shell execution and Action execution show a confirmation dialog before the command runs. The dialog shows the command, supports icon-only expand/collapse and copy controls, and has one close action plus one execute action. Expand/collapse is shown only when the command is longer than the preview.
 
-The optional AI checker is fully integrated into the manager:
-- Gemini console explanation is available in the Comput screen.
-- The API key is securely encrypted using Android Keystore.
-- Configurable settings are directly accessible under Comput Console settings.
-
 ### WebUI Internet File Loader
 
-`window.Shizuku.download(url, relativeWebPath)` downloads an HTTPS URL into the module WebUI directory. This is meant for optional runtime caching of CSS, JS, fonts, and other WebUI assets.
+`window.Shizuku.download(url, relativeWebPath)` downloads an HTTPS URL into the module WebUI directory. This is meant for optional runtime caching of styles, data, images, and fonts. Scripts and documents must ship with the module. WebUI shell calls always require confirmation when the module has network access.
 
 ```javascript
 const result = JSON.parse(window.Shizuku.download(

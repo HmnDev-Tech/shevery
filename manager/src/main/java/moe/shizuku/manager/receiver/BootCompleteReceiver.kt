@@ -1,12 +1,10 @@
 package moe.shizuku.manager.receiver
 
-import android.Manifest.permission.NEARBY_WIFI_DEVICES
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -15,7 +13,6 @@ import androidx.core.content.ContextCompat
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ShizukuSettings.LaunchMethod
-import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.UserHandleCompat
 import rikka.shizuku.Shizuku
@@ -24,7 +21,6 @@ class BootCompleteReceiver : BroadcastReceiver() {
 
     companion object {
         private const val KEYGUARD_WAIT_TIMEOUT_MS = 120_000L
-        private const val SDK_ANDROID_17 = 37
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -33,7 +29,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
             return
         }
 
-        if (UserHandleCompat.myUserId() > 0 || Shizuku.pingBinder()) {
+        if (!UserHandleCompat.isPrimaryUser(context) || Shizuku.pingBinder()) {
             // Server already alive (or secondary user): still ensure ErrorProtect
             // watchdog keeps running so later deaths are caught.
             try {
@@ -46,6 +42,12 @@ class BootCompleteReceiver : BroadcastReceiver() {
         // Schedule app auto-update check (cheap, no-op if already scheduled)
         moe.shizuku.manager.module.update.SheveryAutoUpdateWorker.maybeSchedule(context)
 
+        val lastLaunchMode = ShizukuSettings.getLastLaunchMode()
+        if (lastLaunchMode == LaunchMethod.ROOT && ShizukuSettings.getStartOnBoot()) {
+            rootStart(context)
+            return
+        }
+
         val isAdbCandidate = ShizukuSettings.getStartOnBootAdb() && (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ||
             EnvironmentUtils.getAdbTcpPort() > 0 ||
@@ -54,64 +56,18 @@ class BootCompleteReceiver : BroadcastReceiver() {
         )
 
         if (isAdbCandidate) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // Either WRITE_SECURE_SETTINGS (pm grant / granted back by the server
-                // after the first start) or Device Owner is enough to arm adbd —
-                // see AdbArm. Previously only the permission was accepted, so
-                // Device-Owner-only installs bailed out with "no permission" and
-                // never reached the start path.
-                if (!AdbArm.canArm(context)) {
-                    moe.shizuku.manager.service.StartupNotificationManager.showFailed(
-                        context,
-                        context.getString(moe.shizuku.manager.R.string.notification_startup_no_permission)
-                    )
-                    return
-                }
-                // On API 33+ (Android 13+), Wi-Fi/mDNS discovery requires NEARBY_WIFI_DEVICES
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                    && context.checkSelfPermission(NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
-                    moe.shizuku.manager.service.StartupNotificationManager.showFailed(
-                        context,
-                        context.getString(moe.shizuku.manager.R.string.notification_startup_no_permission)
-                    )
-                    return
-                }
-                // On API 37+ (Android 17+), local network access requires ACCESS_LOCAL_NETWORK.
-                // Android 16 (API 36) temporarily uses NEARBY_WIFI_DEVICES as the local-network
-                // gate and local network access stays open by default, so requiring
-                // ACCESS_LOCAL_NETWORK there would fail on a permission the app never requests
-                // below Android 17 (see HomeActivity.buildLocalNetworkPermissionState).
-                val ACCESS_LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
-                if (Build.VERSION.SDK_INT >= SDK_ANDROID_17
-                    && context.checkSelfPermission(ACCESS_LOCAL_NETWORK_PERMISSION)
-                            != PackageManager.PERMISSION_GRANTED) {
-                    moe.shizuku.manager.service.StartupNotificationManager.showFailed(
-                        context,
-                        context.getString(moe.shizuku.manager.R.string.notification_startup_no_permission)
-                    )
-                    return
-                }
-            }
-            // Flip the adb switches now — via WRITE_SECURE_SETTINGS or, when that is
-            // missing, via Device Owner setGlobalSetting (AdbArm picks whichever the
-            // install has) — so the discovery below finds a live wireless session.
-            AdbArm.arm(context)
-
             val tcpPort = EnvironmentUtils.getAdbTcpPort()
             if (tcpPort > 0 && (EnvironmentUtils.isTV(context) || ShizukuSettings.isTcpMode())) {
-                ShizukuReceiverStarter.start(context)
+                ShizukuReceiverStarter.startAdb(context)
             } else {
                 val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
                 val isPreS = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
                 if (km != null && km.isKeyguardLocked && isPreS) {
                     handlePreSKeyguard(context, km)
                 } else {
-                    ShizukuReceiverStarter.start(context)
+                    ShizukuReceiverStarter.startAdb(context)
                 }
             }
-        } else if (ShizukuSettings.getStartOnBoot()
-            && ShizukuSettings.getLastLaunchMode() == LaunchMethod.ROOT) {
-            rootStart(context)
         } else {
             Log.w(AppConstants.TAG, "No support start on boot")
         }
@@ -145,7 +101,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
                 if (intent.action == Intent.ACTION_USER_PRESENT) {
                     timeoutHandler.removeCallbacks(timeoutRunnable)
                     try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
-                    ShizukuReceiverStarter.start(ctx)
+                    ShizukuReceiverStarter.startAdb(ctx)
                 }
             }
         }
@@ -172,7 +128,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
         if (!km.isKeyguardLocked) {
             try { appContext.unregisterReceiver(unlockReceiver) } catch (_: Exception) {}
             timeoutHandler.removeCallbacks(timeoutRunnable)
-            ShizukuReceiverStarter.start(context)
+            ShizukuReceiverStarter.startAdb(context)
             return
         }
         // Timeout handles the case where user never unlocks

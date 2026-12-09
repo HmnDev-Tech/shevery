@@ -34,6 +34,7 @@
     <string name="dialog_adb_port"><![CDATA[端口]]></string>
     <string name="dialog_adb_invalid_port"><![CDATA[端口必须是 1 到 65535 之间的整数。]]></string>
     <string name="adb_pairing"><![CDATA[配对]]></string>
+    <string name="adb_pairing_foreground_denied">系统拒绝了 OP_START_FOREGROUND 操作</string>
     <string name="dialog_adb_pairing_title"><![CDATA[配对设备]]></string>
     <string name="dialog_adb_pairing_discovery"><![CDATA[正在搜索配对服务]]></string>
     <string name="dialog_adb_pairing_paring_code"><![CDATA[配对码]]></string>
@@ -278,6 +279,7 @@
     <string name="dhizuku_warning_message"><![CDATA[Dhizuku 专为设备所有者特权设计。通过 Dhizuku 运行 Shevery 时，部分 Shell 和 ADB 命令可能无法正常工作，甚至完全不受支持。是否继续？]]></string>
     <string name="settings_tcp_mode"><![CDATA[TCP 模式]]></string>
     <string name="settings_tcp_mode_summary"><![CDATA[将 ADB 启动重新绑定到 TCP 5555 端口，使 Shevery 无需依赖不断变化的无线调试端口即可重新连接。]]></string>
+    <string name="settings_tcp_mode_unavailable">此设备不支持此功能</string>
     <string name="settings_restart_dialog_title"><![CDATA[需要重新启动]]></string>
     <string name="settings_restart_dialog_message"><![CDATA[Shevery 需要重新启动以应用 TCP 模式设置。]]></string>
     <string name="settings_auto_disable_usb_debugging"><![CDATA[自动关闭 USB 调试]]></string>
@@ -343,19 +345,15 @@
     <string name="update_settings_install_mode_sources"><![CDATA[从源码构建]]></string>
     <string name="update_settings_install_mode_release"><![CDATA[下载 Release ZIP]]></string>
     <string name="update_settings_github"><![CDATA[GitHub]]></string>
-    <string name="update_settings_github_pat"><![CDATA[个人访问令牌]]></string>
-    <string name="update_settings_github_pat_set"><![CDATA[已设置令牌]]></string>
-    <string name="update_settings_github_pat_unset"><![CDATA[未设置（60 次请求/小时）]]></string>
-    <string name="update_settings_github_pat_title"><![CDATA[GitHub 个人访问令牌]]></string>
-    <string name="update_settings_github_pat_description"><![CDATA[可选。GitHub 令牌可将 API 速率限制从 60 次/小时提升至 5000 次/小时。公开仓库仅需 public_repo 范围。]]></string>
-    <string name="update_settings_github_pat_label"><![CDATA[令牌]]></string>
-    <string name="update_settings_github_pat_show"><![CDATA[显示]]></string>
-    <string name="update_settings_github_pat_hide"><![CDATA[隐藏]]></string>
-    <string name="update_settings_github_pat_clear"><![CDATA[清除]]></string>
-    <string name="update_settings_github_pat_delete"><![CDATA[删除令牌]]></string>
-    <string name="update_settings_github_pat_delete_summary"><![CDATA[删除已保存的 GitHub 令牌]]></string>
     <string name="modules_catalog"><![CDATA[目录]]></string>
     <string name="modules_catalog_title"><![CDATA[模块目录]]></string>
+    <string name="modules_catalog_readme_unavailable">暂无 README</string>
+    <string name="modules_catalog_danger_title">模块可能不安全</string>
+    <string name="modules_catalog_danger_summary">此模块的内容异常大，可能会导致问题：</string>
+    <string name="modules_catalog_banner_too_large">横幅过大：%1$d KB（上限 %2$d KB）</string>
+    <string name="modules_catalog_danger_confirm">仍要继续吗？</string>
+    <string name="modules_catalog_continue">继续</string>
+    <string name="modules_catalog_go_back">返回</string>
     <string name="modules_catalog_empty"><![CDATA[未找到模块 —— 请检查令牌和网络连接，然后重试]]></string>
     <string name="modules_catalog_sort_newest"><![CDATA[最新]]></string>
     <string name="modules_catalog_sort_oldest"><![CDATA[最早]]></string>
@@ -366,10 +364,6 @@
     <string name="modules_catalog_install_description"><![CDATA[选择安装此模块的方式：]]></string>
     <string name="modules_catalog_install_success"><![CDATA[模块安装成功]]></string>
     <string name="modules_catalog_install_failed"><![CDATA[安装失败：%s]]></string>
-    <string name="modules_catalog_token_required"><![CDATA[需要 GitHub 令牌]]></string>
-    <string name="modules_catalog_token_hint"><![CDATA[GitHub 个人访问令牌]]></string>
-    <string name="modules_catalog_token_description"><![CDATA[在 GitHub 搜索模块需要令牌，您可以在 github.com/settings/tokens 创建。]]></string>
-    <string name="modules_catalog_token_format_warning"><![CDATA[令牌必须以 ghp_ 或 github_pat_ 开头，且至少 30 个字符]]></string>
     <string name="modules_catalog_loading"><![CDATA[正在加载目录…]]></string>
     <string name="modules_catalog_error"><![CDATA[加载目录失败]]></string>
     <string name="modules_catalog_install"><![CDATA[安装]]></string>
@@ -392,101 +386,6 @@
     <string name="backup_summary"><![CDATA[将配置和模块导出为 ZIP 文件]]></string>
     <string name="restore_title"><![CDATA[恢复设置和模块]]></string>
     <string name="restore_summary"><![CDATA[从 ZIP 文件导入配置和模块]]></string>
-    <string name="comput_title"><![CDATA[Comput]]></string>
-    <string name="comput_settings"><![CDATA[Comput 控制台设置]]></string>
-    <string name="comput_adb_console"><![CDATA[ADB Comput 控制台]]></string>
-    <string name="comput_recommand_title"><![CDATA[Comput 确认弹窗]]></string>
-    <string name="comput_recommand_summary"><![CDATA[在 Comput 控制台执行命令前显示二次确认弹窗]]></string>
-    <string name="comput_recommand_confirmation"><![CDATA[确定要在 Comput 中执行此 ADB 命令吗？]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[Google AI Studio API 密钥为空！请在 Shevery 设置（Comput 控制台设置）中配置。]]></string>
-    <string name="comput_ai_api_key_title"><![CDATA[Google AI Studio API 密钥]]></string>
-    <string name="comput_ai_api_key_not_configured"><![CDATA[未配置（Gemini AI 将无法工作）]]></string>
-    <string name="comput_gemini_model_title"><![CDATA[Gemini AI 模型]]></string>
-    <string name="comput_gemini_explain"><![CDATA[Gemini 解析]]></string>
-    <string name="comput_api_key_label"><![CDATA[API 密钥]]></string>
-    <string name="comput_show_api_key"><![CDATA[显示密钥]]></string>
-    <string name="comput_hide_api_key"><![CDATA[隐藏密钥]]></string>
-    <string name="comput_gemini_model_performance"><![CDATA[编程与 Smart Agent 高性能模型（推荐）]]></string>
-    <string name="comput_gemini_model_lightweight"><![CDATA[高速轻量模型]]></string>
-    <string name="comput_gemini_api_error"><![CDATA[Gemini API 返回错误码 %1$d: %2$s]]></string>
-    <string name="comput_gemini_connection_error"><![CDATA[网络连接错误。]]></string>
-    <string name="comput_gemini_failed"><![CDATA[无法访问 Gemini API：%1$s]]></string>
-    <string name="comput_gemini_no_details"><![CDATA[无详细信息。]]></string>
-    <string name="comput_sh_mode"><![CDATA[sh 模式]]></string>
-    <string name="comput_adb_mode"><![CDATA[adb 模式]]></string>
-    <string name="comput_command_label"><![CDATA[命令]]></string>
-    <string name="comput_command_placeholder"><![CDATA[例如：pm list packages]]></string>
-    <string name="comput_run"><![CDATA[运行]]></string>
-    <string name="comput_clear"><![CDATA[清空]]></string>
-    <string name="comput_console_cleared"><![CDATA[控制台已清空。]]></string>
-    <string name="comput_console_output"><![CDATA[控制台输出]]></string>
-    <string name="comput_output_copied"><![CDATA[输出已复制到剪贴板]]></string>
-    <string name="comput_copy_output"><![CDATA[复制输出]]></string>
-    <string name="comput_ask_gemini"><![CDATA[询问 Gemini]]></string>
-    <string name="comput_executing"><![CDATA[正在执行：%1$s ...]]></string>
-    <string name="comput_adb_translate"><![CDATA[ADB 命令转换模式已激活
-原命令：%1$s
-正在执行...]]></string>
-    <string name="comput_command_no_output"><![CDATA[命令执行完成，无输出。]]></string>
-    <string name="comput_exit_code"><![CDATA[[E] 命令以退出码 %1$d 结束。]]></string>
-    <string name="comput_running_macro"><![CDATA[正在运行宏：%1$s]]></string>
-    <string name="comput_executing_cmd"><![CDATA[> 正在执行命令：%1$s]]></string>
-    <string name="comput_error_not_running"><![CDATA[错误：Shevery 特权服务未运行，请先启动服务。]]></string>
-    <string name="comput_error_no_binder"><![CDATA[错误：无法获取 Shevery Binder。]]></string>
-    <string name="comput_console_initialized"><![CDATA[控制台已初始化。已连接到特权服务。
-就绪。]]></string>
-    <string name="comput_ai_explanation"><![CDATA[AI 解释]]></string>
-    <string name="comput_commandium"><![CDATA[Commandium]]></string>
-    <string name="comput_commandium_assistant"><![CDATA[Commandium AI 助手]]></string>
-    <string name="comput_commandium_description"><![CDATA[使用自然语言生成 Shell 命令，Gemini 将直接输出可复制的命令。]]></string>
-    <string name="comput_commandium_label"><![CDATA[您需要什么命令？]]></string>
-    <string name="comput_commandium_placeholder"><![CDATA[例如：查找 /sdcard 中大于 10MB 的所有文件]]></string>
-    <string name="comput_ask_commandium"><![CDATA[询问 Commandium]]></string>
-    <string name="comput_generated_command"><![CDATA[生成的命令：]]></string>
-    <string name="comput_command_pasted"><![CDATA[命令已粘贴至输入框]]></string>
-    <string name="comput_use_command"><![CDATA[使用命令]]></string>
-    <string name="comput_copied_to_clipboard"><![CDATA[已复制到剪贴板]]></string>
-    <string name="comput_copy_command"><![CDATA[复制命令]]></string>
-    <string name="comput_hero_title"><![CDATA[Shevery 控制台]]></string>
-    <string name="comput_hero_subtitle"><![CDATA[设备上的强大 Shell 终端，由 Shizuku 驱动。]]></string>
-    <string name="comput_status_ready"><![CDATA[就绪]]></string>
-    <string name="comput_status_running"><![CDATA[运行中]]></string>
-    <string name="comput_status_error"><![CDATA[错误]]></string>
-    <string name="comput_console_section"><![CDATA[控制台]]></string>
-    <string name="comput_console_macros"><![CDATA[控制台宏]]></string>
-    <string name="comput_stop"><![CDATA[停止 (%1$d)]]></string>
-    <string name="comput_record_macro"><![CDATA[录制宏]]></string>
-    <string name="comput_recording_active"><![CDATA[正在录制，从主输入框运行命令以将其添加到此宏中。]]></string>
-    <string name="comput_saved_macros"><![CDATA[已保存的宏]]></string>
-    <string name="comput_delete"><![CDATA[删除]]></string>
-    <string name="comput_recommand_confirmation_title"><![CDATA[ReCommand 确认]]></string>
-    <string name="comput_execute"><![CDATA[执行]]></string>
-    <string name="comput_cancel"><![CDATA[取消]]></string>
-    <string name="comput_save_macro"><![CDATA[保存宏]]></string>
-    <string name="comput_save_macro_hint"><![CDATA[请输入已录制宏的名称：]]></string>
-    <string name="comput_macro_name_label"><![CDATA[宏名称]]></string>
-    <string name="comput_save"><![CDATA[保存]]></string>
-    <string name="comput_tab_terminal"><![CDATA[终端]]></string>
-    <string name="comput_tab_commandium"><![CDATA[AI 工作室]]></string>
-    <string name="comput_tab_macros"><![CDATA[宏]]></string>
-    <string name="comput_tab_presets"><![CDATA[预设]]></string>
-    <string name="comput_quick_chips"><![CDATA[快捷操作]]></string>
-    <string name="comput_terminal_header"><![CDATA[SHELL 输出]]></string>
-    <string name="comput_presets_title"><![CDATA[预设库]]></string>
-    <string name="comput_presets_subtitle"><![CDATA[点按任意命令即可快速运行或自动填入终端提示符。]]></string>
-    <string name="comput_output_label"><![CDATA[输出]]></string>
-    <string name="comput_search_desc"><![CDATA[搜索输出]]></string>
-    <string name="comput_search_hint"><![CDATA[搜索输出]]></string>
-    <string name="comput_no_search_results"><![CDATA[未找到匹配的输出]]></string>
-    <string name="comput_clear_search_desc"><![CDATA[清除搜索]]></string>
-    <string name="comput_close_search_desc"><![CDATA[关闭搜索]]></string>
-    <string name="comput_history_desc"><![CDATA[命令历史]]></string>
-    <string name="comput_history_title"><![CDATA[历史]]></string>
-    <string name="comput_history_empty"><![CDATA[暂无命令历史]]></string>
-    <string name="comput_run_desc"><![CDATA[运行命令]]></string>
-    <string name="comput_stop_desc"><![CDATA[停止命令]]></string>
-    <string name="comput_scroll_bottom_desc"><![CDATA[滚动到底部]]></string>
-    <string name="comput_cancelled"><![CDATA[命令已被用户取消。]]></string>
     <string name="diagnostics_app"><![CDATA[应用]]></string>
     <string name="diagnostics_android"><![CDATA[安卓]]></string>
     <string name="diagnostics_service"><![CDATA[服务]]></string>
@@ -571,7 +470,6 @@
     <string name="shevery_update_group_title"><![CDATA[Shevery 应用更新]]></string>
     <string name="shevery_update_modules_group_title"><![CDATA[模块更新与目录]]></string>
     <string name="adb_pairing_tutorial_content_miui"><![CDATA[MIUI用户可能需要在系统设置的“通知”-“通知栏”中将通知样式切换为“Android”。]]></string>
-    <string name="comput_no_macros">还没有保存的宏，单击“录制宏”开始录制控制台命令。</string>
     <string name="tcp_prompt_dialog_title"><![CDATA[启用持久 TCP 模式？]]></string>
     <string name="tcp_prompt_dialog_message"><![CDATA[Shevery 正在运行，但持久 TCP 模式当前已禁用。\n\n启用 TCP 模式将允许 Shevery 继续运行并在后台自动重新连接，即使没有 Wi-Fi，直到您的设备重新启动。]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[启用]]></string>
@@ -579,65 +477,7 @@
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[不要再提醒我]]></string>
 
     <!-- AI Providers -->
-    <string name="comput_ai_active"><![CDATA[活跃]]></string>
-    <string name="comput_ai_add_provider"><![CDATA[添加提供商]]></string>
-    <string name="comput_ai_base_url_invalid"><![CDATA[Base URL 必须以 http:// 或 https:// 开头]]></string>
-    <string name="comput_ai_base_url_label"><![CDATA[基础 URL]]></string>
-    <string name="comput_ai_base_url_placeholder"><![CDATA[https://openrouter.ai/api/v1/]]></string>
-    <string name="comput_ai_chip_active"><![CDATA[AI：%1$s]]></string>
-    <string name="comput_ai_chip_active_model"><![CDATA[AI：%1$s · %2$s]]></string>
-    <string name="comput_ai_configure_provider"><![CDATA[配置提供商]]></string>
-    <string name="comput_ai_default_model"><![CDATA[默认（推荐）]]></string>
-    <string name="comput_ai_delete_confirm_text"><![CDATA[要移除 %1$s 吗？其保存的 API 密钥也将一并删除。]]></string>
-    <string name="comput_ai_delete_confirm_title"><![CDATA[删除提供商？]]></string>
-    <string name="comput_ai_delete_provider"><![CDATA[删除提供商]]></string>
-    <string name="comput_ai_discover_models"><![CDATA[获取模型]]></string>
-    <string name="comput_ai_discovering"><![CDATA[正在获取模型…]]></string>
-    <string name="comput_ai_edit_provider"><![CDATA[编辑提供商]]></string>
-    <string name="comput_ai_empty_body"><![CDATA[添加一个带 API 密钥的提供商，即可在 Comput 控制台中使用 AI。可从预设开始，或输入自定义端点。]]></string>
-    <string name="comput_ai_empty_title"><![CDATA[尚无 AI 提供商]]></string>
-    <string name="comput_ai_error_hint"><![CDATA[请在设置中检查当前提供商和模型。]]></string>
-    <string name="comput_ai_key_missing"><![CDATA[无 API 密钥]]></string>
-    <string name="comput_ai_key_saved"><![CDATA[API 密钥已保存]]></string>
-    <string name="comput_ai_manager_title"><![CDATA[AI 提供商]]></string>
-    <string name="comput_ai_model_label"><![CDATA[模型]]></string>
-    <string name="comput_ai_model_loading"><![CDATA[正在加载模型…]]></string>
-    <string name="comput_ai_model_placeholder"><![CDATA[输入模型名称]]></string>
-    <string name="comput_ai_model_unavailable"><![CDATA[此服务器未提供模型列表，请手动输入模型名称。]]></string>
-    <string name="comput_ai_models_found"><![CDATA[找到 %1$d 个模型，点击“模型”进行选择。]]></string>
-    <string name="comput_ai_models_none"><![CDATA[此端点没有模型列表，请手动输入模型。]]></string>
-    <string name="comput_ai_name_label"><![CDATA[提供商名称]]></string>
-    <string name="comput_ai_name_placeholder"><![CDATA[例如 OpenRouter、Gemini、自定义]]></string>
-    <string name="comput_ai_no_active_toast"><![CDATA[未配置当前 AI 提供商，请在 设置 → Comput 控制台 → AI 提供商 中添加。]]></string>
-    <string name="comput_ai_no_models_match"><![CDATA[没有匹配的模型]]></string>
-    <string name="comput_ai_no_provider_body"><![CDATA[添加提供商及其 API 密钥即可开始生成命令。]]></string>
-    <string name="comput_ai_no_provider_title"><![CDATA[未配置 AI 提供商]]></string>
-    <string name="comput_ai_pick_model"><![CDATA[选择模型]]></string>
-    <string name="comput_ai_preset_custom"><![CDATA[自定义]]></string>
-    <string name="comput_ai_preset_label"><![CDATA[预设]]></string>
-    <string name="comput_ai_provider_not_configured"><![CDATA[未配置]]></string>
-    <string name="comput_ai_provider_title"><![CDATA[AI 提供商]]></string>
-    <string name="comput_ai_search_models"><![CDATA[搜索模型]]></string>
-    <string name="comput_ai_set_active"><![CDATA[将 %1$s 设为当前提供商]]></string>
-    <string name="comput_ai_setup_hint"><![CDATA[未配置 AI 提供商，点击标签进行设置]]></string>
-    <string name="comput_ai_stage_1"><![CDATA[预设]]></string>
-    <string name="comput_ai_stage_2"><![CDATA[凭据]]></string>
-    <string name="comput_ai_stage_3"><![CDATA[模型]]></string>
-    <string name="comput_ai_switch_fail"><![CDATA[无法加载模型，请检查提供商连接。]]></string>
-    <string name="comput_ai_switch_title"><![CDATA[切换 AI 模型]]></string>
-    <string name="comput_ai_test_connection"><![CDATA[测试连接]]></string>
-    <string name="comput_ai_test_fail"><![CDATA[失败：%1$s]]></string>
-    <string name="comput_ai_test_no_key"><![CDATA[测试前请输入 API 密钥。]]></string>
-    <string name="comput_ai_test_ok"><![CDATA[已连接（%1$d 个模型）]]></string>
-    <string name="comput_ai_test_testing"><![CDATA[正在测试…]]></string>
 
-    <!-- Comput / Commandium -->
-    <string name="comput_command_send"><![CDATA[发送]]></string>
-    <string name="comput_commandium_error"><![CDATA[错误]]></string>
-    <string name="comput_commandium_failed"><![CDATA[生成失败]]></string>
-    <string name="comput_commandium_generating"><![CDATA[正在生成命令…]]></string>
-    <string name="comput_commandium_ready"><![CDATA[命令已生成]]></string>
-    <string name="comput_commandium_recent"><![CDATA[最近的提示]]></string>
 
     <!-- Diagnostics -->
     <string name="diagnostics_available"><![CDATA[可用]]></string>
@@ -656,9 +496,6 @@
     <string name="lab_auto_refresh_title"><![CDATA[恢复时刷新状态]]></string>
     <string name="lab_notify_recovery_summary"><![CDATA[当 ErrorProtect（看门狗）成功重启服务时显示通知]]></string>
     <string name="lab_notify_recovery_title"><![CDATA[自动恢复时通知]]></string>
-    <string name="lab_ai_title"><![CDATA[助手]]></string>
-    <string name="lab_ai_explain_title"><![CDATA[AI 失败原因解析]]></string>
-    <string name="lab_ai_explain_summary"><![CDATA[AI 请求失败时，让 AI 用通俗的语言解释出错原因]]></string>
     <string name="lab_maintenance_title"><![CDATA[维护]]></string>
     <string name="lab_restart_service_title"><![CDATA[立即重启服务]]></string>
     <string name="lab_restart_service_summary"><![CDATA[使用上次的启动方式重启 Shevery 服务]]></string>
@@ -678,7 +515,6 @@
 
     <!-- Module Catalog -->
     <string name="modules_catalog_empty_retry"><![CDATA[重试]]></string>
-    <string name="modules_catalog_empty_token"><![CDATA[编辑令牌]]></string>
 
     <!-- Notifications -->
     <string name="notification_channel_watchdog_death"><![CDATA[看门狗警报]]></string>
@@ -767,7 +603,6 @@
     <string name="settings_section_appearance_summary"><![CDATA[语言、夜间主题与颜色]]></string>
     <string name="settings_section_modules_summary"><![CDATA[访问模式、后台操作与 ReCommand]]></string>
     <string name="settings_section_updates_summary"><![CDATA[模块目录与应用更新频道]]></string>
-    <string name="settings_section_ai_summary"><![CDATA[AI 提供商与推荐]]></string>
     <string name="settings_section_about_summary"><![CDATA[版本、许可与链接]]></string>
 
     <!-- Device Owner & Profile Owner -->
@@ -855,6 +690,7 @@
     <string name="security_action_server"><![CDATA[启动和停止服务]]></string>
     <string name="security_action_stubs"><![CDATA[安装或移除存根]]></string>
     <string name="security_auth_prompt_title"><![CDATA[验证身份以管理 Shevery]]></string>
+    <string name="security_auth_failed">身份验证失败</string>
     <string name="security_auth_prompt_app_open"><![CDATA[解锁 Shevery]]></string>
     <string name="security_auth_prompt_device_owner"><![CDATA[访问设备所有者设置]]></string>
     <string name="security_auth_prompt_permissions"><![CDATA[管理应用权限]]></string>
@@ -913,44 +749,6 @@
     <string name="settings_motion_blur_strength"><![CDATA[动态模糊强度]]></string>
     <string name="settings_motion_blur_strength_summary"><![CDATA[模糊随滑动速度增长的快慢：%1$d%%]]></string>
 
-    <!-- Comput Agent -->
-    <string name="comput_agent_title"><![CDATA[Comput 智能体]]></string>
-    <string name="comput_agent_open"><![CDATA[Comput 智能体]]></string>
-    <string name="comput_agent_description"><![CDATA[描述目标。智能体会在 AI 提供商上规划 Shell 命令和模块服务，对每个操作进行说明、展示进度并反馈结果。]]></string>
-    <string name="comput_agent_goal_label"><![CDATA[希望智能体做什么？]]></string>
-    <string name="comput_agent_goal_placeholder"><![CDATA[例如：检查电池健康和可用空间]]></string>
-    <string name="comput_agent_run"><![CDATA[运行智能体]]></string>
-    <string name="comput_agent_stop"><![CDATA[停止]]></string>
-    <string name="comput_agent_planning"><![CDATA[正在使用 AI 规划…]]></string>
-    <string name="comput_agent_plan_empty"><![CDATA[智能体无法为此目标制定计划。]]></string>
-    <string name="comput_agent_executing"><![CDATA[第 %1$d 步，共 %2$d 步]]></string>
-    <string name="comput_agent_final_answer"><![CDATA[结果]]></string>
-    <string name="comput_agent_executed"><![CDATA[已执行的操作]]></string>
-    <string name="comput_agent_step_shell"><![CDATA[Shell]]></string>
-    <string name="comput_agent_step_service"><![CDATA[模块服务]]></string>
-    <string name="comput_agent_approve_title"><![CDATA[运行此操作？]]></string>
-    <string name="comput_agent_allow"><![CDATA[允许]]></string>
-    <string name="comput_agent_deny"><![CDATA[拒绝]]></string>
-    <string name="comput_agent_custom"><![CDATA[自行提议]]></string>
-    <string name="comput_agent_allow_always"><![CDATA[总是允许]]></string>
-    <string name="comput_agent_custom_hint"><![CDATA[编辑命令，然后运行]]></string>
-    <string name="comput_agent_denied"><![CDATA[已被用户拒绝]]></string>
-    <string name="comput_agent_stopped"><![CDATA[已被用户停止]]></string>
-    <string name="comput_agent_no_output"><![CDATA[无输出。]]></string>
-    <string name="comput_agent_summarizing"><![CDATA[正在总结…]]></string>
-    <string name="comput_agent_safety_title"><![CDATA[智能体安全模式]]></string>
-    <string name="comput_agent_mode_secure"><![CDATA[安全 — 每次询问]]></string>
-    <string name="comput_agent_mode_secure_summary"><![CDATA[智能体在执行每条命令前都会询问]]></string>
-    <string name="comput_agent_mode_turbo"><![CDATA[极速 — 无需询问直接运行]]></string>
-    <string name="comput_agent_mode_turbo_summary"><![CDATA[智能体会立即执行每个规划的操作]]></string>
-    <string name="comput_agent_mode_custom"><![CDATA[自定义]]></string>
-    <string name="comput_agent_mode_custom_summary"><![CDATA[逐项操作设置见下方]]></string>
-    <string name="comput_agent_max_steps"><![CDATA[每个任务的最大步数]]></string>
-    <string name="comput_agent_max_steps_value"><![CDATA[%1$d 步]]></string>
-    <string name="comput_agent_ask_shell_title"><![CDATA[执行 Shell 命令前询问]]></string>
-    <string name="comput_agent_ask_shell_summary"><![CDATA[在自定义模式下，对每条 Shell 命令显示批准对话框]]></string>
-    <string name="comput_agent_ask_module_title"><![CDATA[运行模块服务前询问]]></string>
-    <string name="comput_agent_ask_module_summary"><![CDATA[在自定义模式下，运行模块服务前显示批准对话框]]></string>
 
     <!-- Stealth version -->
     <string name="settings_stealth_version"><![CDATA[隐身版本]]></string>
@@ -989,14 +787,6 @@
     <string name="modules_shortcut_not_supported"><![CDATA[您的桌面启动器不支持添加快捷方式]]></string>
     <string name="modules_webui_not_found"><![CDATA[未找到模块或 WebUI]]></string>
 
-    <!-- Comput Agent - Chat history -->
-    <string name="comput_agent_history"><![CDATA[聊天记录]]></string>
-    <string name="comput_agent_history_empty"><![CDATA[暂无聊天记录，运行智能体以开始。]]></string>
-    <string name="comput_agent_new_chat"><![CDATA[新建聊天]]></string>
-    <string name="comput_agent_delete_chat"><![CDATA[删除聊天]]></string>
-    <string name="comput_agent_messages_count"><![CDATA[%1$d 条消息]]></string>
-    <string name="comput_agent_role_user"><![CDATA[你]]></string>
-    <string name="comput_agent_role_agent"><![CDATA[智能体]]></string>
 
     <!-- Strings for Shevery features, synced with values/strings.xml -->
 
@@ -1028,4 +818,226 @@
     <string name="home_shizuku_deprecated_banner_title"><![CDATA[Shizuku API 已弃用]]></string>
     <string name="home_shizuku_deprecated_banner_body"><![CDATA[Shevery 现已改用原生 Shevery API。如需支持仍依赖 Shizuku 的旧版应用，请使用兼容性存根将权限与 API 桥接到 Shevery。]]></string>
     <string name="home_shizuku_deprecated_banner_button"><![CDATA[兼容性存根]]></string>
+
+    <!-- Home - Server status -->
+    <string name="home_server_starting"><![CDATA[正在启动服务]]></string>
+    <string name="home_server_stopping"><![CDATA[正在停止服务]]></string>
+    <string name="home_server_crashed"><![CDATA[连接已断开]]></string>
+    <string name="home_status_unavailable"><![CDATA[服务详情不可用]]></string>
+    <string name="home_service"><![CDATA[系统服务]]></string>
+    <string name="home_granted_count"><![CDATA[已授权 %1$d 个]]></string>
+    <string name="home_server_running"><![CDATA[服务运行中]]></string>
+    <string name="home_server_stopped"><![CDATA[服务已停止]]></string>
+    <string name="home_server_checking"><![CDATA[正在检查服务]]></string>
+    <string name="home_installed_version"><![CDATA[Shevery %1$s]]></string>
+    <string name="home_server_metadata"><![CDATA[%1$s · API %2$s\nUID %3$d · PID %4$s]]></string>
+    <string name="home_launch_root"><![CDATA[Root]]></string>
+    <string name="home_launch_adb"><![CDATA[ADB]]></string>
+    <string name="home_pid_unavailable"><![CDATA[不可用]]></string>
+    <string name="home_server_restart_to_update"><![CDATA[重新启动服务以完成更新。]]></string>
+    <string name="home_start_root"><![CDATA[通过 Root 启动]]></string>
+    <string name="home_connection_actions"><![CDATA[连接]]></string>
+    <string name="home_tool_actions"><![CDATA[工具]]></string>
+
+    <!-- Home - Diagnostics notice -->
+    <string name="home_shizuconfig_notice_title"><![CDATA[诊断功能已迁移至 ShizuConfig]]></string>
+    <string name="home_shizuconfig_notice_body"><![CDATA[模块目录中已提供 ShizuConfig 模块。安装并运行其 Action 即可进行诊断。]]></string>
+
+    <!-- ADB pairing -->
+    <string name="adb_pairing_manual_input"><![CDATA[手动输入]]></string>
+
+    <!-- TCP Mode -->
+    <string name="settings_tcp_port_title"><![CDATA[TCP 模式端口]]></string>
+    <string name="settings_tcp_port_summary"><![CDATA[端口 %1$d]]></string>
+    <string name="settings_tcp_port_dialog_message"><![CDATA[为 ADB TCP 模式选择自定义 TCP 端口（1–65535），或点击刷新图标随机生成。]]></string>
+    <string name="settings_tcp_port_randomize_title"><![CDATA[启动时随机生成 TCP 端口]]></string>
+    <string name="settings_tcp_port_randomize_summary"><![CDATA[每次 Shevery 将 ADB 切换为 TCP 模式时随机选择端口]]></string>
+    <string name="settings_tcp_port_randomize_action"><![CDATA[随机生成端口]]></string>
+
+    <!-- Developer options hide -->
+    <string name="developer_options_hide_title"><![CDATA[隐藏开发者选项]]></string>
+    <string name="developer_options_hide_open_summary"><![CDATA[当选中的应用位于前台时临时关闭开发者选项]]></string>
+    <string name="developer_options_hide_warning"><![CDATA[这会更改设备全局的开发者选项设置，并非仅对选中的应用隐藏。需要授予使用情况访问权限以及修改安全设置的权限。如果您强制停止 Shevery，Android 会在再次打开 Shevery 之前阻止清理。]]></string>
+    <string name="developer_options_hide_permission_required"><![CDATA[请使用 Shizuku 启动 Shevery，或将其配置为设备所有者，以便更改开发者选项。]]></string>
+    <string name="developer_options_hide_notification_channel"><![CDATA[开发者选项隐藏]]></string>
+    <string name="developer_options_hide_notification_title"><![CDATA[正在管理开发者选项]]></string>
+    <string name="developer_options_hide_notification_summary"><![CDATA[仅当选中的应用位于前台时才会关闭开发者选项]]></string>
+
+    <!-- Firewall additions -->
+    <string name="network_firewall_auto_on_install_title"><![CDATA[安装应用时自动启用防火墙（实验性）]]></string>
+    <string name="network_firewall_auto_on_install_summary"><![CDATA[自动阻止新安装应用的网络访问]]></string>
+    <string name="network_firewall_system_uid_unsupported"><![CDATA[无法阻止系统 UID]]></string>
+
+    <!-- Lab -->
+    <string name="lab_title"><![CDATA[实验室]]></string>
+    <string name="lab_summary"><![CDATA[校准手势、调整外观并运行诊断]]></string>
+    <string name="lab_guide_overview"><![CDATA[实验室包含手势校准、深色界面、动效与服务诊断。]]></string>
+    <string name="lab_guide_steps"><![CDATA[选择灵敏度预设并开始测试，摇晃设备即可看到计数增加。]]></string>
+    <string name="lab_guide_limits"><![CDATA[校准期间将暂停自动弹出引导。诊断导出仅包含状态快照。]]></string>
+    <string name="lab_calibration"><![CDATA[摇晃灵敏度]]></string>
+    <string name="lab_shake_low"><![CDATA[低]]></string>
+    <string name="lab_shake_medium"><![CDATA[标准]]></string>
+    <string name="lab_shake_high"><![CDATA[高]]></string>
+    <string name="lab_shake_preset"><![CDATA[%1$.1f g · %2$d 个峰值]]></string>
+    <string name="lab_test_start"><![CDATA[开始摇晃测试]]></string>
+    <string name="lab_test_stop"><![CDATA[停止摇晃测试]]></string>
+    <string name="lab_test_hits"><![CDATA[检测到摇晃：%d 次]]></string>
+    <string name="lab_reduced_motion"><![CDATA[简化动效]]></string>
+    <string name="lab_reduced_motion_summary"><![CDATA[使用标准弹簧动画和线性进度条。]]></string>
+    <string name="lab_ipc_title"><![CDATA[IPC 诊断包]]></string>
+    <string name="lab_ipc_summary"><![CDATA[查看并导出 Binder 与连接器状态。]]></string>
+    <string name="lab_binder_connected"><![CDATA[Binder 已连接 · UID %d]]></string>
+    <string name="lab_binder_disconnected"><![CDATA[Binder 未连接]]></string>
+    <string name="lab_connectors_on"><![CDATA[连接器已启用]]></string>
+    <string name="lab_connectors_off"><![CDATA[连接器已禁用]]></string>
+    <string name="lab_shevery_connected"><![CDATA[Shevery Binder 已连接]]></string>
+    <string name="lab_shevery_disconnected"><![CDATA[Shevery Binder 未连接]]></string>
+    <string name="lab_home_diagnostics_title"><![CDATA[显示主页诊断面板]]></string>
+    <string name="lab_home_diagnostics_summary"><![CDATA[在主界面显示可选的诊断信息卡片]]></string>
+    <string name="lab_device_info_title"><![CDATA[设备信息]]></string>
+    <string name="lab_device_info_summary"><![CDATA[查看并导出 Android 版本、CPU 架构与 Shevery 构建信息]]></string>
+    <string name="lab_debug_status_title"><![CDATA[调试状态]]></string>
+    <string name="lab_debug_status_summary"><![CDATA[检查 USB 调试、无线调试及已配置的 TCP 端口]]></string>
+    <string name="lab_device_model"><![CDATA[设备：%1$s %2$s]]></string>
+    <string name="lab_device_android"><![CDATA[Android：%1$s（API %2$d）]]></string>
+    <string name="lab_device_abis"><![CDATA[CPU 架构：%1$s]]></string>
+    <string name="lab_device_app"><![CDATA[Shevery：%1$s（%2$d）]]></string>
+    <string name="lab_device_package"><![CDATA[包名：%1$s]]></string>
+    <string name="lab_debug_usb"><![CDATA[USB 调试：%1$s]]></string>
+    <string name="lab_debug_wireless"><![CDATA[无线调试：%1$s]]></string>
+    <string name="lab_debug_tcp"><![CDATA[Shevery 的 TCP 模式：%1$s]]></string>
+    <string name="lab_debug_configured_port"><![CDATA[已配置的 TCP 端口：%1$d]]></string>
+    <string name="lab_status_enabled"><![CDATA[开启]]></string>
+    <string name="lab_status_disabled"><![CDATA[关闭]]></string>
+    <string name="lab_status_unavailable"><![CDATA[不可用]]></string>
+    <string name="lab_behavior_title"><![CDATA[应用行为]]></string>
+    <string name="lab_version_welcome"><![CDATA[更新后显示欢迎屏幕]]></string>
+    <string name="lab_version_welcome_summary"><![CDATA[首次打开不同版本时显示更新内容。]]></string>
+    <string name="lab_accessibility_quick_check"><![CDATA[提高无障碍检查频率]]></string>
+    <string name="lab_accessibility_quick_check_summary"><![CDATA[启用保活时，将固定服务的检查间隔从每分钟缩短为每 15 秒。]]></string>
+
+    <!-- Modules -->
+    <string name="modules_scroll_top"><![CDATA[滚动到顶部]]></string>
+    <string name="modules_status_ready"><![CDATA[模块子系统已就绪]]></string>
+    <string name="modules_status_offline"><![CDATA[服务离线]]></string>
+    <string name="modules_status_summary"><![CDATA[已启用 %1$d/%2$d 个模块 · %3$s 策略]]></string>
+    <string name="modules_saved_logs"><![CDATA[上次运行日志]]></string>
+    <string name="modules_no_saved_logs"><![CDATA[尚未保存任何脚本日志。]]></string>
+    <string name="modules_standard_trust"><![CDATA[默认策略]]></string>
+    <string name="modules_status_disabled"><![CDATA[已禁用]]></string>
+    <string name="modules_service_running"><![CDATA[服务运行中]]></string>
+    <string name="modules_service_stopped"><![CDATA[服务已停止]]></string>
+    <string name="modules_stop_service"><![CDATA[停止服务]]></string>
+    <string name="modules_live_log_copied"><![CDATA[输出已复制。]]></string>
+    <string name="modules_update_no_source"><![CDATA[更新失败：没有有效的更新源。]]></string>
+
+    <!-- About -->
+    <string name="about_version_unknown"><![CDATA[未知]]></string>
+    <string name="about_open_source"><![CDATA[开源项目]]></string>
+    <string name="about_description_title"><![CDATA[什么是 Shizuku？]]></string>
+    <string name="about_description_body"><![CDATA[Shizuku 通过由 ADB 或 Root 启动的服务，将已获授权的应用连接到系统 API。]]></string>
+    <string name="about_versioning"><![CDATA[版本号规则]]></string>
+    <string name="about_versioning_summary"><![CDATA[Shevery 的发行版本号形如 15.0、15.1，内部版本代码则跟随 Git 提交次数。]]></string>
+    <string name="about_wiki"><![CDATA[Wiki]]></string>
+    <string name="about_releases"><![CDATA[发行版]]></string>
+    <string name="about_telegram"><![CDATA[Telegram]]></string>
+    <string name="about_donate"><![CDATA[捐赠]]></string>
+    <string name="about_credits"><![CDATA[致谢]]></string>
+    <string name="about_credits_description">感谢以下项目提供了代码和思路。这些项目的作者未直接向本仓库提交代码。</string>
+    <string name="about_resources"><![CDATA[资源与社区]]></string>
+    <string name="about_build_value"><![CDATA[构建 %d]]></string>
+    <string name="about_license_value"><![CDATA[Apache License 2.0]]></string>
+    <string name="about_version_value"><![CDATA[版本 %s]]></string>
+    <string name="about_project_details"><![CDATA[构建与项目]]></string>
+    <string name="about_build_type"><![CDATA[构建类型：%1$s]]></string>
+    <string name="about_support_title"><![CDATA[支持项目]]></string>
+    <string name="about_support_message"><![CDATA[通过加密货币转账支持开发。点击地址即可复制。]]></string>
+    <string name="about_wallet_copied"><![CDATA[已复制：%1$s]]></string>
+    <string name="about_support_warning"><![CDATA[发送资金前请确认网络。向不受支持的网络转账将无法找回。]]></string>
+
+    <!-- Logs -->
+    <string name="logs_title"><![CDATA[日志]]></string>
+    <string name="logs_subtitle"><![CDATA[Shevery 诊断信息与最近的应用日志]]></string>
+    <string name="logs_loading"><![CDATA[正在收集日志…]]></string>
+    <string name="logs_entries"><![CDATA[最近记录]]></string>
+    <string name="logs_search"><![CDATA[搜索日志]]></string>
+    <string name="logs_clear_search"><![CDATA[清除搜索]]></string>
+    <string name="logs_issues_only"><![CDATA[警告与错误]]></string>
+    <string name="logs_empty"><![CDATA[暂无日志记录。]]></string>
+    <string name="logs_no_match"><![CDATA[没有符合当前筛选条件的记录。]]></string>
+    <string name="logs_unavailable"><![CDATA[无法读取 Android 日志缓冲区。]]></string>
+    <string name="logs_copy"><![CDATA[复制报告]]></string>
+    <string name="logs_save"><![CDATA[保存报告]]></string>
+    <string name="logs_copied"><![CDATA[报告已复制。]]></string>
+    <string name="logs_saved"><![CDATA[报告已保存。]]></string>
+    <string name="logs_save_failed"><![CDATA[无法保存报告。]]></string>
+
+    <!-- Permission Manager -->
+    <string name="permission_manager_title"><![CDATA[权限管理器]]></string>
+    <string name="permission_manager_no_results"><![CDATA[未找到应用]]></string>
+    <string name="permission_manager_load_failed"><![CDATA[无法加载已安装的应用]]></string>
+    <string name="permission_manager_change_failed"><![CDATA[Android 未确认权限更改。请检查 Shevery 是否正在运行，以及 Android 是否允许此更改。]]></string>
+    <string name="permission_manager_retry"><![CDATA[重试]]></string>
+
+    <!-- GitHub -->
+    <string name="github_sign_in"><![CDATA[使用 GitHub 登录]]></string>
+    <string name="github_oauth_description"><![CDATA[连接 GitHub 以浏览公开仓库并检查更新。]]></string>
+    <string name="github_oauth_browser_instructions"><![CDATA[打开 GitHub 并输入此一次性代码以连接 Shevery。]]></string>
+    <string name="github_oauth_unavailable"><![CDATA[此版本不支持 GitHub 登录。]]></string>
+    <string name="github_oauth_copy_code"><![CDATA[复制代码]]></string>
+    <string name="github_oauth_open_browser"><![CDATA[打开 GitHub]]></string>
+    <string name="github_oauth_get_code"><![CDATA[获取登录代码]]></string>
+    <string name="github_oauth_failed"><![CDATA[GitHub 登录失败，请重试。]]></string>
+    <string name="github_oauth_denied"><![CDATA[GitHub 授权已被拒绝。]]></string>
+    <string name="github_oauth_expired"><![CDATA[GitHub 代码已过期，请获取新代码。]]></string>
+    <string name="github_oauth_disconnect"><![CDATA[断开 GitHub]]></string>
+    <string name="github_oauth_disconnect_description"><![CDATA[移除本设备上保存的访问权限。您可以在 GitHub 设置中撤销。]]></string>
+
+    <!-- Settings additions -->
+    <string name="settings_state_on"><![CDATA[开启]]></string>
+    <string name="settings_state_off"><![CDATA[关闭]]></string>
+    <string name="settings_loading"><![CDATA[加载中…]]></string>
+    <string name="settings_autoscale_app"><![CDATA[应用自动缩放（实验性）]]></string>
+    <string name="settings_autoscale_app_summary"><![CDATA[根据应用自身的布局自动调整界面尺寸和文字缩放，而不套用设备的显示缩放]]></string>
+    <string name="settings_application_debugging"><![CDATA[USB 与无线调试]]></string>
+    <string name="settings_application_tcp"><![CDATA[通过 TCP 使用 ADB]]></string>
+    <string name="settings_application_compatibility"><![CDATA[兼容性]]></string>
+    <string name="settings_appearance_navigation"><![CDATA[导航]]></string>
+    <string name="settings_contributors_credits"><![CDATA[贡献者与致谢]]></string>
+    <string name="settings_contributors_summary"><![CDATA[Shevery 背后的人与项目]]></string>
+    <string name="settings_recommendations"><![CDATA[推荐]]></string>
+    <string name="settings_recommendations_live_summary">这是来自 GitHub 的 Shizuku 应用列表。点按“刷新”可重新加载。</string>
+    <string name="settings_recommendations_offline_summary">这是离线的 Shizuku 应用列表。请在设置中登录 GitHub 获取最新列表，或点按“刷新”重试。</string>
+    <string name="settings_recommendations_live_status">来自 GitHub 的最新列表</string>
+    <string name="settings_recommendations_offline_status">离线</string>
+    <string name="settings_recommendations_shizuku_apps">需要 Shizuku 的应用</string>
+    <string name="settings_recommendations_summary"><![CDATA[使用 Shizuku 的精选应用]]></string>
+    <string name="settings_contributors"><![CDATA[贡献者]]></string>
+
+    <!-- Backup & restore messages -->
+    <string name="settings_backup_done"><![CDATA[备份完成]]></string>
+    <string name="settings_restore_done"><![CDATA[恢复完成]]></string>
+    <string name="settings_backup_error"><![CDATA[备份失败：%1$s]]></string>
+    <string name="settings_restore_error"><![CDATA[恢复失败：%1$s]]></string>
+    <string name="settings_restart_requested"><![CDATA[已请求重新启动]]></string>
+    <string name="settings_banner_dismissed"><![CDATA[更新横幅已关闭]]></string>
+    <string name="settings_trust_revoked"><![CDATA[模块信任已撤销]]></string>
+
+    <!-- Diagnostics additions -->
+    <string name="diagnostics_server_pid"><![CDATA[服务 PID]]></string>
+
+    <!-- Version welcome & changelog -->
+    <string name="version_welcome_title"><![CDATA[欢迎使用 Shevery]]></string>
+    <string name="version_welcome_body"><![CDATA[前往主页前，先看看此版本有哪些变化。]]></string>
+    <string name="version_welcome_continue"><![CDATA[继续]]></string>
+    <string name="version_changelog_title"><![CDATA[更新内容]]></string>
+    <string name="version_changelog_loading"><![CDATA[正在从 GitHub 加载更新内容…]]></string>
+    <string name="version_changelog_error"><![CDATA[无法从 GitHub 加载更新内容。]]></string>
+    <string name="version_changelog_retry"><![CDATA[重试]]></string>
+    <string name="version_changelog_empty"><![CDATA[此版本暂无更新内容。]]></string>
+    <string name="version_changelog_commits"><![CDATA[本次更新包含的提交]]></string>
+    <string name="version_changelog_github"><![CDATA[在 GitHub 上查看完整对比]]></string>
+
+    <!-- Accessibility -->
+    <string name="accessibility_daemon_restored"><![CDATA[已恢复 %1$d 个固定服务]]></string>
 </resources>

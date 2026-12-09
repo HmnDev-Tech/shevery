@@ -349,7 +349,7 @@ fun DeviceOwnerDelegationScreen(
                                                             app.scopes
                                                         }
                                                         DeviceOwnerManager.setDelegatedScopes(context, app.packageName, newScopes)
-                                                        moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, onetime = false)
+                                                        moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, app.packageName, onetime = false)
                                                         apps = apps.map {
                                                             if (it.packageName == app.packageName) it.copy(
                                                                 scopes = newScopes,
@@ -413,7 +413,7 @@ fun DeviceOwnerDelegationScreen(
                                             )
                                             if (ok) {
                                                 if (checked) {
-                                                    moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, onetime = false)
+                                                    moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, app.packageName, onetime = false)
                                                 } else {
                                                     moe.shizuku.manager.dhizuku.DhizukuAuthManager.revoke(context, app.uid)
                                                 }
@@ -478,7 +478,7 @@ fun DeviceOwnerDelegationScreen(
                     )
                     if (ok) {
                         if (updatedScopes.isNotEmpty()) {
-                            moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, onetime = false)
+                            moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, app.packageName, onetime = false)
                         } else {
                             moe.shizuku.manager.dhizuku.DhizukuAuthManager.revoke(context, app.uid)
                         }

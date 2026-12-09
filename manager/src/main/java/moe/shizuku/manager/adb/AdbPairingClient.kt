@@ -38,7 +38,7 @@ private class PeerInfo(
 
     enum class Type(val value: Byte) {
         ADB_RSA_PUB_KEY(0.toByte()),
-        ADB_DEVICE_GUID(0.toByte()),
+        ADB_DEVICE_GUID(1.toByte()),
     }
 
     fun writeTo(buffer: ByteBuffer) {
@@ -47,25 +47,7 @@ private class PeerInfo(
             put(data)
         }
 
-        Log.d(TAG, "write PeerInfo ${toStringShort()}")
-    }
-
-    override fun toString(): String {
-        return "PeerInfo(${toStringShort()})"
-    }
-
-    fun toStringShort(): String {
-        return "type=$type, data=${data.contentToString()}"
-    }
-
-    companion object {
-
-        fun readFrom(buffer: ByteBuffer): PeerInfo {
-            val type = buffer.get()
-            val data = ByteArray(kMaxPeerInfoSize - 1)
-            buffer.get(data)
-            return PeerInfo(type, data)
-        }
+        Log.d(TAG, "Wrote peer info type=$type")
     }
 }
 
@@ -261,8 +243,11 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
             Log.e(TAG, "Got size=${decrypted.size} PeerInfo.size=$kMaxPeerInfoSize")
             return false
         }
-        val theirPeerInfo = PeerInfo.readFrom(ByteBuffer.wrap(decrypted))
-        Log.d(TAG, theirPeerInfo.toString())
+        val peerInfoType = decrypted[0]
+        if (peerInfoType != PeerInfo.Type.ADB_DEVICE_GUID.value) {
+            Log.w(TAG, "Unexpected pairing response type=$peerInfoType")
+            return false
+        }
         return true
     }
 

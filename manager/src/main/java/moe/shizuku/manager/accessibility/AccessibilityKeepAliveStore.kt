@@ -13,6 +13,7 @@ object AccessibilityKeepAliveStore {
 
     private const val KEY_KEEP_ALIVE_LIST = "accessibility_keep_alive_list"
     private const val KEY_KEEP_ALIVE_ENABLED = "accessibility_keep_alive_enabled"
+    private const val KEY_QUICK_CHECK = "accessibility_keep_alive_quick_check"
     private const val KEY_AUTO_BOOT = "accessibility_keep_alive_auto_boot"
 
     /** Master switch: whether the keep-alive daemon should run at all. */
@@ -22,6 +23,13 @@ object AccessibilityKeepAliveStore {
 
     fun setKeepAliveEnabled(enabled: Boolean) {
         ShizukuSettings.getPreferences().edit().putBoolean(KEY_KEEP_ALIVE_ENABLED, enabled).apply()
+    }
+
+    fun isQuickCheckEnabled(): Boolean =
+        ShizukuSettings.getPreferences().getBoolean(KEY_QUICK_CHECK, false)
+
+    fun setQuickCheckEnabled(enabled: Boolean) {
+        ShizukuSettings.getPreferences().edit().putBoolean(KEY_QUICK_CHECK, enabled).apply()
     }
 
     /** Whether to auto-start the daemon on device boot. */

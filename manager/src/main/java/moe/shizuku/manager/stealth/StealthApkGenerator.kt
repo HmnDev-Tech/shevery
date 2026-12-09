@@ -629,13 +629,32 @@ object StealthApkGenerator {
                 }
             } else if (chunkType == 0x0102 && labelAttrNameIdx >= 0) {
                 // RES_XML_START_ELEMENT_TYPE
-                val attrStart = buf.getShort(pos + 20).toInt() and 0xFFFF
-                val attrSize = buf.getShort(pos + 22).toInt() and 0xFFFF
-                val attrCount = buf.getShort(pos + 24).toInt() and 0xFFFF
+                if (chunkSize < 36) break
+                val nameIndex = buf.getInt(pos + 20)
+                if (nameIndex !in 0 until stringCount) break
+                val nameOffset = buf.getInt(offsetsBase + nameIndex * 4)
+                if (nameOffset < 0) break
+                val nameStart = poolDataBase + nameOffset
+                val nameBytes = if (isUtf8) 11 else 22
+                if (nameStart < 0 || nameStart > out.size - 2 - nameBytes) break
+                val nameLength = if (isUtf8) {
+                    out[nameStart + 1].toInt() and 0xFF
+                } else {
+                    buf.getShort(nameStart).toInt() and 0xFFFF
+                }
+                val encoding = if (isUtf8) Charsets.UTF_8 else Charsets.UTF_16LE
+                if (nameLength != 11 || String(out, nameStart + 2, nameBytes, encoding) != "application") {
+                    pos += chunkSize
+                    continue
+                }
+                val attrStart = buf.getShort(pos + 24).toInt() and 0xFFFF
+                val attrSize = buf.getShort(pos + 26).toInt() and 0xFFFF
+                if (attrSize < 20) break
+                val attrCount = buf.getShort(pos + 28).toInt() and 0xFFFF
                 val attrsBase = pos + 16 + attrStart
                 for (a in 0 until attrCount) {
                     val attrPos = attrsBase + a * attrSize
-                    if (attrPos + 20 > out.size) break
+                    if (attrPos + 20 > pos + chunkSize) break
                     val attrNameIdx = buf.getInt(attrPos + 4)
                     val attrDataType = out[attrPos + 15].toInt() and 0xFF
                     // Patch @string/app_name reference (dataType == 0x01) on <application> to TYPE_STRING (0x03)

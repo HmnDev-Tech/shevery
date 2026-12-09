@@ -58,10 +58,11 @@ pub unsafe extern "C" fn jni_RishHost_start(
     stdout_write: jint,
     stderr_write: jint,
 ) -> jintArray {
-    let env = jni::JNIEnv::from_raw(raw_env as *mut _).unwrap();
-    let arg_b = JByteArray::from_raw(arg_block);
-    let env_b = JByteArray::from_raw(env_block);
-    let dir_b = JByteArray::from_raw(dir_block);
+    let mut attachment = jni::AttachGuard::from_unowned(raw_env);
+    let env = attachment.borrow_env_mut();
+    let arg_b = JByteArray::from_raw(env, arg_block);
+    let env_b = JByteArray::from_raw(env, env_block);
+    let dir_b = JByteArray::from_raw(env, dir_block);
 
     host::start_host(
         env,
@@ -102,14 +103,14 @@ pub extern "system" fn JNI_OnLoad(vm: *mut jni::sys::JavaVM, _reserved: *mut c_v
     // Invariant: vm pointer is validated and JNI_VERSION_1_6 requested.
     unsafe {
         let mut env_ptr: *mut c_void = std::ptr::null_mut();
-        if (**vm).GetEnv.unwrap()(vm, &mut env_ptr, JNI_VERSION_1_6) != 0 {
+        if ((**vm).v1_2.GetEnv)(vm, &mut env_ptr, JNI_VERSION_1_6) != 0 {
             return JNI_ERR;
         }
         let env = env_ptr as *mut JNIEnv;
 
         // Register rikka/rish/RishTerminal
         let terminal_class_name = CString::new("rikka/rish/RishTerminal").unwrap();
-        let terminal_class = (**env).FindClass.unwrap()(env, terminal_class_name.as_ptr());
+        let terminal_class = ((**env).v1_6.FindClass)(env, terminal_class_name.as_ptr());
         if terminal_class.is_null() {
             return JNI_ERR;
         }
@@ -137,7 +138,7 @@ pub extern "system" fn JNI_OnLoad(vm: *mut jni::sys::JavaVM, _reserved: *mut c_v
             },
         ];
 
-        if (**env).RegisterNatives.unwrap()(
+        if ((**env).v1_6.RegisterNatives)(
             env,
             terminal_class,
             terminal_methods.as_ptr(),
@@ -149,7 +150,7 @@ pub extern "system" fn JNI_OnLoad(vm: *mut jni::sys::JavaVM, _reserved: *mut c_v
 
         // Register rikka/rish/RishHost
         let host_class_name = CString::new("rikka/rish/RishHost").unwrap();
-        let host_class = (**env).FindClass.unwrap()(env, host_class_name.as_ptr());
+        let host_class = ((**env).v1_6.FindClass)(env, host_class_name.as_ptr());
         if host_class.is_null() {
             return JNI_ERR;
         }
@@ -172,7 +173,7 @@ pub extern "system" fn JNI_OnLoad(vm: *mut jni::sys::JavaVM, _reserved: *mut c_v
             },
         ];
 
-        if (**env).RegisterNatives.unwrap()(
+        if ((**env).v1_6.RegisterNatives)(
             env,
             host_class,
             host_methods.as_ptr(),

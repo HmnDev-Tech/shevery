@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import moe.shizuku.manager.accessibility.AccessibilityManagerActivity
 import moe.shizuku.manager.ui.compose.ExpressiveSegmentedItem
 import moe.shizuku.manager.ui.compose.ExpressiveSegmentedSection
 import moe.shizuku.manager.ui.compose.LocalReducedMotion
@@ -114,7 +115,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import moe.shizuku.manager.ui.compose.scrollMotionBlur
@@ -158,9 +158,6 @@ import moe.shizuku.manager.ui.compose.HtmlText
 import moe.shizuku.manager.ui.compose.htmlToPlainText
 import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.UserHandleCompat
@@ -240,6 +237,9 @@ abstract class HomeActivity : AppActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeZipIntent(intent)
+        lifecycleScope.launch(Dispatchers.IO) {
+            ShizukuSettings.removeRetiredFeatureData(applicationContext)
+        }
         if (intent.getStringExtra(PluginContract.EXTRA_TARGET_SECTION) ==
             PluginContract.TARGET_SECTION_AUTOMATION
         ) {
@@ -281,6 +281,8 @@ abstract class HomeActivity : AppActivity() {
 
         isAppUnlocked.value = !SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.APP_OPEN) || AuthManager.isAppOpenSessionValid()
 
+        val canStartServer = UserHandleCompat.canStartServer(this)
+
         setContent {
             val serviceResource by homeModel.serviceStatus.observeAsState()
             val serverState by homeModel.serverState.collectAsState()
@@ -301,6 +303,9 @@ abstract class HomeActivity : AppActivity() {
                         ShizukuSettings.randomTcpPort().toString()
                     }
                 )
+            }
+            var showWelcome by remember {
+                mutableStateOf(moe.shizuku.manager.about.VersionWelcome.shouldShow())
             }
             var showStopDialog by rememberSaveable { mutableStateOf(false) }
             var showAdbCommandDialog by rememberSaveable { mutableStateOf(false) }
@@ -372,6 +377,7 @@ abstract class HomeActivity : AppActivity() {
 
                     val isAdbRunning = status.uid != 0
                     val needsTcpPrompt = isAdbRunning &&
+                        EnvironmentUtils.isTcpModeSupported() &&
                         !ShizukuSettings.isTcpMode() &&
                         !ShizukuSettings.isTcpModePromptSuppressed()
 
@@ -386,7 +392,9 @@ abstract class HomeActivity : AppActivity() {
                 intent?.getStringExtra(PluginContract.EXTRA_TARGET_SECTION) ==
                     PluginContract.TARGET_SECTION_AUTOMATION
             }
-            var selectedTab by rememberSaveable { mutableIntStateOf(if (isTargetAutomation) 3 else 0) }
+            val pagerState = rememberPagerState(initialPage = if (isTargetAutomation) 3 else 0) { 4 }
+            val selectedTab = pagerState.currentPage
+            val navigationScope = rememberCoroutineScope()
             var settingsTargetSection by remember {
                 mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
             }
@@ -397,23 +405,20 @@ abstract class HomeActivity : AppActivity() {
             DisposableEffect(Unit) {
                 onNavigateAutomationSettings = {
                     settingsTargetSection = SettingsSection.AUTOMATION
-                    selectedTab = 3
+                    pagerState.requestScrollToPage(3)
                 }
                 onDispose {
                     onNavigateAutomationSettings = null
                 }
             }
 
-            // Hoisted above the AnimatedContent tab switch: tab screens leave
+            // Hoisted above the pager: tab screens leave
             // composition on change, so state kept here survives; saveable
             // so it also survives rotation.
             val settingsListState = rememberSaveable(saver = LazyListState.Saver) {
                 LazyListState()
             }
             val modulesListState = rememberSaveable(saver = LazyListState.Saver) {
-                LazyListState()
-            }
-            val computListState = rememberSaveable(saver = LazyListState.Saver) {
                 LazyListState()
             }
             val cachedModules = remember {
@@ -432,7 +437,7 @@ abstract class HomeActivity : AppActivity() {
                 incomingZipPath.value = null
                 val zipFile = InstallZipModuleActivity.takeConfirmedArchive(path)
                     ?: return@LaunchedEffect
-                selectedTab = 1
+                pagerState.requestScrollToPage(1)
                 AdbModuleManager.launchInstallFromUri(
                     context = applicationContext,
                     uri = Uri.fromFile(zipFile),
@@ -533,261 +538,206 @@ abstract class HomeActivity : AppActivity() {
                                 )
                             }
                         )
-                    } else {
-                        BackHandler(enabled = selectedTab != 0) {
-                            selectedTab = 0
-                        }
-                        Box(Modifier.fillMaxSize()) {
-                        Scaffold(
-                        contentWindowInsets = WindowInsets(0.dp)
-                    ) { innerPadding ->
-                    Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-                        val pagerState = rememberPagerState(
-                            initialPage = selectedTab.coerceIn(0, 3),
-                            pageCount = { 4 }
+                    } else if (showWelcome) {
+                        moe.shizuku.manager.about.VersionWelcome.Screen(
+                            onContinue = {
+                                moe.shizuku.manager.about.VersionWelcome.markSeen()
+                                showWelcome = false
+                            },
+                            onChangelog = {
+                                startActivity(
+                                    Intent(this@HomeActivity, moe.shizuku.manager.about.AboutActivity::class.java)
+                                        .putExtra(moe.shizuku.manager.about.AboutActivity.EXTRA_SHOW_CHANGELOG, true)
+                                )
+                            }
                         )
-                        LaunchedEffect(selectedTab, swipeBetweenTabs) {
-                            if (swipeBetweenTabs && pagerState.currentPage != selectedTab) {
-                                try {
-                                    pagerState.animateScrollToPage(selectedTab.coerceIn(0, 3))
-                                } catch (_: Exception) {
+                    } else {
+                        val reducedMotion = LocalReducedMotion.current
+                        val motion = MaterialTheme.motionScheme
+                        val selectTab: (Int) -> Unit = { page ->
+                            navigationScope.launch {
+                                if (reducedMotion) {
+                                    pagerState.scrollToPage(page)
+                                } else {
+                                    pagerState.animateScrollToPage(page, animationSpec = motion.defaultSpatialSpec())
                                 }
                             }
                         }
-                        LaunchedEffect(
-                            pagerState.currentPage,
-                            pagerState.isScrollInProgress,
-                            swipeBetweenTabs
-                        ) {
-                            if (swipeBetweenTabs && !pagerState.isScrollInProgress &&
-                                selectedTab != pagerState.currentPage
-                            ) {
-                                selectedTab = pagerState.currentPage
-                            }
-                        }
-                        val tabContent: @Composable (Int) -> Unit = { targetTab ->
-                            // Pages 1 (Modules) and 3 (Settings hub) scroll inside
-                            // ShizukuLazyScaffold, which applies directional motion blur
-                            // internally; pages 0 (Home) and 2 (Comput) use raw
-                            // LazyColumns, so the blur is applied here instead.
-                            // This keeps exactly one blur layer per page.
-                            val needsOuterBlur = targetTab == 0 || targetTab == 2
-                            val verticalListState = when (targetTab) {
-                                0 -> homeListState
-                                else -> computListState
-                            }
-                            Box(
-                                modifier = Modifier.fillMaxSize()
-                                    .then(
-                                        if (needsOuterBlur) {
-                                            Modifier.scrollMotionBlur(
-                                                listState = verticalListState,
-                                                enabled = motionBlurEnabled,
-                                                intensity = motionBlurIntensity,
-                                                strength = motionBlurStrength
-                                            )
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                            ) {
-                            when (targetTab) {
-                                0 -> HomeScreen(
-                                    serviceResource = serviceResource,
-                                    serverState = serverState,
-                                    grantedResource = grantedResource,
-                                    localNetworkPermissionState = localNetworkPermissionState,
-                                    isPrimaryUser = UserHandleCompat.myUserId() == 0,
-                                    isRooted = EnvironmentUtils.isRooted(),
-                                    onRefresh = {
-                                        appsModel.load()
-                                        homeModel.reload()
-                                    },
-                                    onStop = {
-                                        AuthManager.executeWithAuth(
-                                            activity = this@HomeActivity,
-                                            action = SecuritySettings.ProtectedAction.SERVER_TOGGLE,
-                                            title = getString(R.string.security_auth_prompt_title),
-                                            subtitle = getString(R.string.security_auth_prompt_server)
-                                        ) {
-                                            if (!Shizuku.pingBinder()) {
-                                                checkServerStatus()
-                                                moe.shizuku.manager.service.SheveryNotificationManager.updateNotification(this@HomeActivity)
-                                                Toast.makeText(this@HomeActivity, R.string.service_already_stopped, Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                showStopDialog = true
+                        BackHandler(enabled = selectedTab != 0) { selectTab(0) }
+                        Box(Modifier.fillMaxSize()) {
+                            val tabContent: @Composable (Int) -> Unit = { targetTab ->
+                                when (targetTab) {
+                                    0 -> HomeScreen(
+                                        serviceResource = serviceResource,
+                                        serverState = serverState,
+                                        grantedResource = grantedResource,
+                                        localNetworkPermissionState = localNetworkPermissionState,
+                                        isPrimaryUser = canStartServer,
+                                        isRooted = EnvironmentUtils.isRooted(),
+                                        onRefresh = {
+                                            appsModel.load()
+                                            homeModel.reload()
+                                        },
+                                        onStop = {
+                                            AuthManager.executeWithAuth(
+                                                activity = this@HomeActivity,
+                                                action = SecuritySettings.ProtectedAction.SERVER_TOGGLE,
+                                                title = getString(R.string.security_auth_prompt_title),
+                                                subtitle = getString(R.string.security_auth_prompt_server)
+                                            ) {
+                                                if (!Shizuku.pingBinder()) {
+                                                    checkServerStatus()
+                                                    moe.shizuku.manager.service.SheveryNotificationManager.updateNotification(this@HomeActivity)
+                                                    Toast.makeText(this@HomeActivity, R.string.service_already_stopped, Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    showStopDialog = true
+                                                }
                                             }
-                                        }
-                                    },
-                                    onManageApps = {
-                                        AuthManager.executeWithAuth(
-                                            activity = this@HomeActivity,
-                                            action = SecuritySettings.ProtectedAction.PERMISSIONS,
-                                            title = getString(R.string.security_auth_prompt_title),
-                                            subtitle = getString(R.string.security_auth_prompt_permissions)
-                                        ) {
-                                            manageAppsLauncher.launch(Intent(this@HomeActivity, ApplicationManagementActivity::class.java))
-                                        }
-                                    },
-                                    onTerminal = { startActivity(Intent(this@HomeActivity, ShellTutorialActivity::class.java)) },
-                                    onStartRoot = {
-                                        AuthManager.executeWithAuth(
-                                            activity = this@HomeActivity,
-                                            action = SecuritySettings.ProtectedAction.SERVER_TOGGLE,
-                                            title = getString(R.string.security_auth_prompt_title),
-                                            subtitle = getString(R.string.security_auth_prompt_server)
-                                        ) {
-                                            startRoot()
-                                        }
-                                    },
-                                    onStartWirelessAdb = {
-                                        AuthManager.executeWithAuth(
-                                            activity = this@HomeActivity,
-                                            action = SecuritySettings.ProtectedAction.SERVER_TOGGLE,
-                                            title = getString(R.string.security_auth_prompt_title),
-                                            subtitle = getString(R.string.security_auth_prompt_server)
-                                        ) {
+                                        },
+                                        onManageApps = {
+                                            AuthManager.executeWithAuth(
+                                                activity = this@HomeActivity,
+                                                action = SecuritySettings.ProtectedAction.PERMISSIONS,
+                                                title = getString(R.string.security_auth_prompt_title),
+                                                subtitle = getString(R.string.security_auth_prompt_permissions)
+                                            ) {
+                                                manageAppsLauncher.launch(Intent(this@HomeActivity, ApplicationManagementActivity::class.java))
+                                            }
+                                        },
+                                        onTerminal = { startActivity(Intent(this@HomeActivity, ShellTutorialActivity::class.java)) },
+                                        onStartRoot = {
+                                            AuthManager.executeWithAuth(
+                                                activity = this@HomeActivity,
+                                                action = SecuritySettings.ProtectedAction.SERVER_TOGGLE,
+                                                title = getString(R.string.security_auth_prompt_title),
+                                                subtitle = getString(R.string.security_auth_prompt_server)
+                                            ) {
+                                                startRoot()
+                                            }
+                                        },
+                                        onStartWirelessAdb = {
+                                            AuthManager.executeWithAuth(
+                                                activity = this@HomeActivity,
+                                                action = SecuritySettings.ProtectedAction.SERVER_TOGGLE,
+                                                title = getString(R.string.security_auth_prompt_title),
+                                                subtitle = getString(R.string.security_auth_prompt_server)
+                                            ) {
+                                                runWithLocalNetworkAccess {
+                                                    startWirelessAdb(
+                                                        onShowDiscoveryDialog = { showAdbDiscoveryDialog = true },
+                                                        onWadbNotEnabled = { showWadbNotEnabledDialog = true }
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onPairWirelessAdb = {
                                             runWithLocalNetworkAccess {
-                                                startWirelessAdb(
-                                                    onShowDiscoveryDialog = { showAdbDiscoveryDialog = true },
-                                                    onWadbNotEnabled = { showWadbNotEnabledDialog = true }
+                                                pairWirelessAdb(
+                                                    onShowPairDialog = { showAdbPairDialog = true }
                                                 )
                                             }
-                                        }
-                                    },
-                                    onPairWirelessAdb = {
-                                        runWithLocalNetworkAccess {
-                                            pairWirelessAdb(
-                                                onShowPairDialog = { showAdbPairDialog = true }
-                                            )
-                                        }
-                                    },
-                                    onOpenWirelessGuide = { CustomTabsHelper.launchUrlOrCopy(this@HomeActivity, Helps.ADB_ANDROID11.get()) },
-                                    onShowAdbCommand = { showAdbCommandDialog = true },
-                                    onOpenAdbHelp = { CustomTabsHelper.launchUrlOrCopy(this@HomeActivity, Helps.ADB.get()) },
-                                    onOpenAdbPermissionHelp = { CustomTabsHelper.launchUrlOrCopy(this@HomeActivity, Helps.ADB_PERMISSION.get()) },
-                                    onRequestLocalNetworkPermission = {
-                                        requestLocalNetworkPermission { permissionRefreshTick.intValue++ }
-                                    },
-                                    onOpenAutomationSettings = {
-                                        settingsTargetSection = SettingsSection.AUTOMATION
-                                        selectedTab = 3
-                                    },
-                                    onOpenModules = { selectedTab = 1 },
-                                    onOpenComput = { selectedTab = 2 },
-                                    onOpenDeviceOwner = {
-                                        AuthManager.executeWithAuth(
-                                            activity = this@HomeActivity,
-                                            action = SecuritySettings.ProtectedAction.DEVICE_OWNER,
-                                            title = getString(R.string.security_auth_prompt_title),
-                                            subtitle = getString(R.string.security_auth_prompt_device_owner)
-                                        ) {
-                                            settingsTargetSection = SettingsSection.DEVICE_OWNER
-                                            selectedTab = 3
-                                        }
-                                    },
-                                    onOpenCompatStubs = {
-                                        settingsTargetNav = moe.shizuku.manager.settings.SettingsNav.CompatStubs
-                                        selectedTab = 3
-                                    },
-                                    listState = homeListState
-                                )
-                                1 -> moe.shizuku.manager.module.ModulesScreen(onOpenWebUi = {
-                                    startActivity(
-                                        Intent(this@HomeActivity, moe.shizuku.manager.module.ModuleWebViewActivity::class.java)
-                                            .putExtra(moe.shizuku.manager.module.ModuleWebViewActivity.EXTRA_MODULE_ID, it)
+                                        },
+                                        onOpenWirelessGuide = { CustomTabsHelper.launchUrlOrCopy(this@HomeActivity, Helps.ADB_ANDROID11.get()) },
+                                        onShowAdbCommand = { showAdbCommandDialog = true },
+                                        onOpenAdbHelp = { CustomTabsHelper.launchUrlOrCopy(this@HomeActivity, Helps.ADB.get()) },
+                                        onOpenAdbPermissionHelp = { CustomTabsHelper.launchUrlOrCopy(this@HomeActivity, Helps.ADB_PERMISSION.get()) },
+                                        onRequestLocalNetworkPermission = {
+                                            requestLocalNetworkPermission { permissionRefreshTick.intValue++ }
+                                        },
+                                        onOpenAutomationSettings = {
+                                            settingsTargetSection = SettingsSection.AUTOMATION
+                                            pagerState.requestScrollToPage(3)
+                                        },
+                                        onOpenModules = { selectTab(1) },
+                                        onOpenLogs = { selectTab(2) },
+                                        onOpenAccessibility = {
+                                            startActivity(Intent(this@HomeActivity, AccessibilityManagerActivity::class.java))
+                                        },
+                                        onOpenDeviceOwner = {
+                                            AuthManager.executeWithAuth(
+                                                activity = this@HomeActivity,
+                                                action = SecuritySettings.ProtectedAction.DEVICE_OWNER,
+                                                title = getString(R.string.security_auth_prompt_title),
+                                                subtitle = getString(R.string.security_auth_prompt_device_owner)
+                                            ) {
+                                                settingsTargetSection = SettingsSection.DEVICE_OWNER
+                                                pagerState.requestScrollToPage(3)
+                                            }
+                                        },
+                                        onOpenCompatStubs = {
+                                            settingsTargetNav = moe.shizuku.manager.settings.SettingsNav.CompatStubs
+                                            pagerState.requestScrollToPage(3)
+                                        },
+                                        listState = homeListState,
+                                        modifier = Modifier.scrollMotionBlur(
+                                            listState = homeListState,
+                                            enabled = motionBlurEnabled && !reducedMotion,
+                                            intensity = motionBlurIntensity,
+                                            strength = motionBlurStrength
+                                        )
                                     )
-                                },
-                                    listState = modulesListState,
-                                    modulesState = cachedModules,
-                                    onOpenModuleSettings = {
-                                        settingsTargetSection = SettingsSection.MODULES
-                                        selectedTab = 3
-                                    }
-                                )
-                                2 -> moe.shizuku.manager.logs.ComputScreen(listState = computListState)
-                                3 -> moe.shizuku.manager.settings.SettingsScreen(
-                                    listState = settingsListState,
-                                    targetSection = settingsTargetSection,
-                                    onTargetSectionConsumed = { settingsTargetSection = null },
-                                    targetNav = settingsTargetNav,
-                                    onTargetNavConsumed = { settingsTargetNav = null }
-                                )
-                            }
+                                    1 -> moe.shizuku.manager.module.ModulesScreen(onOpenWebUi = {
+                                        startActivity(
+                                            Intent(this@HomeActivity, moe.shizuku.manager.module.ModuleWebViewActivity::class.java)
+                                                .putExtra(moe.shizuku.manager.module.ModuleWebViewActivity.EXTRA_MODULE_ID, it)
+                                        )
+                                    },
+                                        listState = modulesListState,
+                                        modulesState = cachedModules,
+                                        onOpenModuleSettings = {
+                                            settingsTargetSection = SettingsSection.MODULES
+                                            pagerState.requestScrollToPage(3)
+                                        }
+                                    )
+                                    2 -> moe.shizuku.manager.logs.LogsScreen()
+                                    3 -> moe.shizuku.manager.settings.SettingsScreen(
+                                        listState = settingsListState,
+                                        targetSection = settingsTargetSection,
+                                        onTargetSectionConsumed = { settingsTargetSection = null },
+                                        targetNav = settingsTargetNav,
+                                        onTargetNavConsumed = { settingsTargetNav = null }
+                                    )
                                 }
-                        }
-                        if (swipeBetweenTabs) {
+                            }
                             HorizontalPager(
                                 state = pagerState,
-                                userScrollEnabled = true,
-                                beyondViewportPageCount = 1,
+                                userScrollEnabled = swipeBetweenTabs,
                                 modifier = Modifier.fillMaxSize()
                                     .scrollMotionBlur(
                                         pagerState = pagerState,
-                                        enabled = motionBlurEnabled && swipeBetweenTabs,
+                                        enabled = motionBlurEnabled && swipeBetweenTabs && !reducedMotion,
                                         intensity = motionBlurIntensity,
                                         strength = motionBlurStrength
                                     )
                             ) { page ->
-                                val pageOffset = pagerState.currentPage - page +
-                                    pagerState.currentPageOffsetFraction
-                                val horizontalBlur = pagerOffsetBlur(
-                                    enabled = motionBlurEnabled && swipeBetweenTabs,
-                                    offsetFraction = pageOffset,
-                                    intensity = motionBlurIntensity,
-                                    strength = motionBlurStrength
-                                )
-                                Box(
-                                    modifier = Modifier.fillMaxSize()
-                                        .then(if (horizontalBlur > 0.dp) Modifier.blur(horizontalBlur) else Modifier)
-                                ) {
-                                    CompositionLocalProvider(
-                                        LocalShakeGuideActive provides (page == pagerState.currentPage)
-                                    ) {
-                                        tabContent(page)
-                                    }
-                                }
-                            }
-                        } else {
-                            val motion = MaterialTheme.motionScheme
-                            androidx.compose.animation.AnimatedContent(
-                                targetState = selectedTab,
-                                transitionSpec = {
-                                    fadeIn(animationSpec = motion.defaultEffectsSpec()) togetherWith fadeOut(animationSpec = motion.defaultEffectsSpec())
-                                },
-                                label = "tab_transition"
-                            ) { targetTab ->
                                 CompositionLocalProvider(
-                                    LocalShakeGuideActive provides (targetTab == selectedTab)
+                                    LocalShakeGuideActive provides (page == selectedTab)
                                 ) {
-                                    tabContent(targetTab)
+                                    tabContent(page)
                                 }
                             }
-                        }
-                    }
-                }
-                val navItems = listOf(
-                    NavItem(stringResource(R.string.app_name), R.drawable.ic_symbol_home_24),
-                    NavItem(stringResource(R.string.modules_title), R.drawable.ic_symbol_apps_24),
-                    NavItem(stringResource(R.string.comput_title), R.drawable.ic_terminal_24),
-                    NavItem(stringResource(R.string.settings_title), R.drawable.ic_settings_outline_24dp)
-                )
+                            val navItems = listOf(
+                                NavItem(stringResource(R.string.app_name), R.drawable.ic_symbol_home_24),
+                                NavItem(stringResource(R.string.modules_title), R.drawable.ic_symbol_apps_24),
+                                NavItem(stringResource(R.string.logs_title), R.drawable.ic_logs_24),
+                                NavItem(stringResource(R.string.settings_title), R.drawable.ic_settings_outline_24dp)
+                            )
 
-                if (useClassicNav) {
-                    RefreshedNavigationBar(
-                        items = navItems,
-                        selectedIndex = selectedTab,
-                        onItemSelected = { selectedTab = it },
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
-                } else {
-                    ExpressiveFloatingNavigationBar(
-                        items = navItems,
-                        selectedIndex = selectedTab,
-                        onItemSelected = { selectedTab = it },
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
-                }
+                            if (useClassicNav) {
+                                RefreshedNavigationBar(
+                                    items = navItems,
+                                    selectedIndex = selectedTab,
+                                    onItemSelected = selectTab,
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                            } else {
+                                ExpressiveFloatingNavigationBar(
+                                    items = navItems,
+                                    selectedIndex = selectedTab,
+                                    onItemSelected = selectTab,
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                            }
 
                 if (showTcpPromptDialog && !ShizukuSettings.isTcpMode()) {
                     val parsedPromptPort = tcpPromptPortInput.trim().toIntOrNull()?.takeIf { it in 1..65535 }
@@ -1119,6 +1069,7 @@ abstract class HomeActivity : AppActivity() {
 
     override fun onResume() {
         super.onResume()
+        moe.shizuku.manager.accessibility.AccessibilityDaemonService.reconcile(this)
         UsbDebuggingHideManager.restore(this)
         UsbDebuggingHideService.refresh(this)
         DeveloperOptionsHideManager.restore(this)
@@ -1276,21 +1227,6 @@ private data class LocalNetworkPermissionState(
             ?: "none"
 }
 
-private fun pagerOffsetBlur(
-    enabled: Boolean,
-    offsetFraction: Float,
-    intensity: Int,
-    strength: Int
-): androidx.compose.ui.unit.Dp {
-    if (!enabled) return 0.dp
-    val offset = kotlin.math.abs(offsetFraction).coerceIn(0f, 1f)
-    if (offset <= 0.001f) return 0.dp
-    val maxRadius = (intensity.coerceIn(0, 100) / 100f) * 24f
-    if (maxRadius <= 0.01f) return 0.dp
-    val sensitivity = 0.5f + (strength.coerceIn(0, 100) / 100f)
-    return (offset * maxRadius * sensitivity).dp
-}
-
 private data class HomeButtonSpec(
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
@@ -1322,9 +1258,11 @@ private fun HomeScreen(
     onOpenAutomationSettings: () -> Unit = {},
     onOpenCompatStubs: () -> Unit = {},
     onOpenModules: () -> Unit,
-    onOpenComput: () -> Unit,
+    onOpenLogs: () -> Unit,
+    onOpenAccessibility: () -> Unit,
     onOpenDeviceOwner: () -> Unit,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    modifier: Modifier = Modifier
 ) {
     ShakeGuideHost(GuideTopic.STARTUP)
     val context = LocalContext.current
@@ -1347,7 +1285,6 @@ private fun HomeScreen(
             }
         }
     }
-    var showSmartLogsDialog by remember { mutableStateOf(false) }
 
     // Experimental (Extras > Experimental): uptime itself is recorded by the
     // process-scoped [ServiceUptime] tracker (backed by the state machine, so it
@@ -1425,6 +1362,7 @@ private fun HomeScreen(
     val pullToRefreshState = rememberPullToRefreshState()
 
     Scaffold(
+        modifier = modifier,
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     ) { innerPadding ->
         val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
@@ -1517,11 +1455,11 @@ private fun HomeScreen(
                             grantedCount = grantedResource?.takeIf { it.status == Status.SUCCESS }?.data,
                             canManageApps = hasDetails && adbPermission,
                             onManageApps = onManageApps,
-                            onOpenModules = onOpenModules,
-                            onOpenComput = onOpenComput,
+                            onOpenAccessibility = onOpenAccessibility,
                             onOpenDeviceOwner = onOpenDeviceOwner,
                             onTerminal = onTerminal,
                             terminalEnabled = running,
+                            onOpenCompatStubs = onOpenCompatStubs,
                             onStartWirelessAdb = onStartWirelessAdb,
                             onPairWirelessAdb = onPairWirelessAdb,
                             onOpenWirelessGuide = onOpenWirelessGuide
@@ -1594,10 +1532,21 @@ private fun HomeScreen(
                         )
                     }
 
-                    item(key = "smart-logs") {
-                        SmartLogsCard(
-                            onOpenLogs = { showSmartLogsDialog = true },
-                            onOpenModules = onOpenModules
+                    item(key = "logs") {
+                        HomeCard(
+                            icon = R.drawable.ic_logs_24,
+                            title = stringResource(R.string.logs_title),
+                            body = stringResource(R.string.logs_subtitle),
+                            onClick = onOpenLogs
+                        )
+                    }
+
+                    item(key = "shizuconfig") {
+                        HomeCard(
+                            icon = R.drawable.ic_adb_24dp,
+                            title = stringResource(R.string.home_shizuconfig_notice_title),
+                            body = stringResource(R.string.home_shizuconfig_notice_body),
+                            onClick = onOpenModules
                         )
                     }
                 }
@@ -1619,11 +1568,7 @@ private fun HomeScreen(
                 )
             }
 
-            if (showSmartLogsDialog) {
-                SheverySmartLogsDialog(
-                    onDismiss = { showSmartLogsDialog = false }
-                )
-            }
+
         }
     }
 }
@@ -1635,11 +1580,11 @@ private fun HomeActionGroups(
     grantedCount: Int?,
     canManageApps: Boolean,
     onManageApps: () -> Unit,
-    onOpenModules: () -> Unit,
-    onOpenComput: () -> Unit,
+    onOpenAccessibility: () -> Unit,
     onOpenDeviceOwner: () -> Unit,
     onTerminal: () -> Unit,
     terminalEnabled: Boolean,
+    onOpenCompatStubs: () -> Unit,
     onStartWirelessAdb: () -> Unit,
     onPairWirelessAdb: () -> Unit,
     onOpenWirelessGuide: () -> Unit
@@ -1688,8 +1633,10 @@ private fun HomeActionGroups(
                     }
                 }
             }
-            ExpressiveSegmentedItem(1, 4, R.drawable.ic_adb_24dp, stringResource(R.string.modules_title), onClick = onOpenModules)
-            ExpressiveSegmentedItem(2, 4, R.drawable.ic_code_24dp, stringResource(R.string.comput_title), onClick = onOpenComput)
+            ExpressiveSegmentedItem(1, 4, R.drawable.ic_symbol_apps_24,
+                stringResource(R.string.settings_compat_stubs_title), onClick = onOpenCompatStubs)
+            ExpressiveSegmentedItem(2, 4, R.drawable.ic_system_icon,
+                stringResource(R.string.accessibility_manager_title), onClick = onOpenAccessibility)
             ExpressiveSegmentedItem(3, 4, R.drawable.ic_device_owner_24dp,
                 stringResource(R.string.settings_device_owner_title), onClick = onOpenDeviceOwner)
         }
@@ -1722,14 +1669,13 @@ private fun HomeToolTile(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        onClick = onClick,
-        enabled = enabled,
         modifier = modifier,
         shape = shape,
         color = if (enabled) colors.secondaryContainer else colors.surfaceContainer,
         contentColor = if (enabled) colors.onSecondaryContainer else colors.onSurface.copy(alpha = 0.38f)
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ShizukuIcon(icon, modifier = Modifier.size(24.dp))
             Column {
                 Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -1793,65 +1739,6 @@ private fun LocalNetworkPermissionCard(
     }
 }
 
-@Composable
-private fun SmartLogsCard(
-    onOpenLogs: () -> Unit,
-    onOpenModules: () -> Unit
-) {
-    HomeCard(
-        icon = R.drawable.ic_terminal_24,
-        title = stringResource(R.string.home_diagnostics_smart_logs_title),
-        body = stringResource(R.string.home_diagnostics_smart_logs_subtitle),
-        onClick = onOpenLogs
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.tertiaryContainer
-        ) {
-            Row(
-                modifier = Modifier.padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                ShizukuIcon(
-                    icon = R.drawable.ic_warning_24,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.home_shizuconfig_notice_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                    Text(
-                        text = stringResource(R.string.home_shizuconfig_notice_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                }
-            }
-        }
-        HomeButtons(
-            listOf(
-                HomeButtonSpec(
-                    label = R.string.home_smart_logs_open,
-                    icon = R.drawable.ic_terminal_24,
-                    primary = true,
-                    onClick = onOpenLogs
-                ),
-                HomeButtonSpec(
-                    label = R.string.modules_title,
-                    icon = R.drawable.ic_adb_24dp,
-                    primary = false,
-                    onClick = onOpenModules
-                )
-            )
-        )
-    }
-}
 
 @Composable
 private fun AutomationCard(
@@ -2142,6 +2029,7 @@ private fun AutomationFieldRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onCopy),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -2217,13 +2105,12 @@ private fun HomeCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .then(clickableModifier)
             .alpha(if (enabled) 1f else 0.56f),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.fillMaxWidth().then(clickableModifier).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically,

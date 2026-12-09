@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.runtime.DisposableEffect
 import moe.shizuku.manager.ui.compose.LocalFloatingNavBarVisible
 import androidx.compose.foundation.BorderStroke
@@ -51,14 +50,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import moe.shizuku.manager.module.ModuleTab
-import moe.shizuku.manager.module.ModuleTabsSwitcher
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -73,7 +69,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -115,7 +110,7 @@ private const val MAX_README_CHARS = 16000
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun CatalogScreen(onNavigateUp: () -> Unit) {
+fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
     BackHandler { onNavigateUp() }
     val navBarState = LocalFloatingNavBarVisible.current
     val scope = rememberCoroutineScope()
@@ -147,7 +142,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
     var token by remember { mutableStateOf<String?>(TokenStore.getToken(context)) }
     var pendingDangerModule by remember { mutableStateOf<DiscoveredModule?>(null) }
     var showDangerDialog by remember { mutableStateOf(false) }
-    var dangerReason by remember { mutableStateOf<String?>(null) }
+    var oversizedBannerBytes by remember { mutableStateOf<Long?>(null) }
     val client = remember { OkHttpClient() }
 
     LaunchedEffect(token) {
@@ -261,10 +256,10 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                     },
                     onCardClick = {
                         scope.launch {
-                            val isDanger = withContext(Dispatchers.IO) { checkModuleDanger(client, it) }
-                            if (isDanger != null) {
+                            val bannerBytes = findOversizedBanner(client, it)
+                            if (bannerBytes != null) {
                                 pendingDangerModule = it
-                                dangerReason = isDanger
+                                oversizedBannerBytes = bannerBytes
                                 showDangerDialog = true
                             } else {
                                 detailModule = it
@@ -276,15 +271,15 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.repoUrl)))
                     },
                     onEditToken = { showTokenDialog = true },
-                    onNavigateUp = onNavigateUp
+                    tabs = tabs
                 )
             }
         }
 
         if (showTokenDialog) {
-            TokenInputDialog(
+            GitHubSignInDialog(
                 onDismiss = { showTokenDialog = false; if (TokenStore.getToken(context).isNullOrBlank()) onNavigateUp() },
-                onTokenSet = { pat -> TokenStore.setToken(context, pat); token = pat; showTokenDialog = false }
+                onConnected = { token = TokenStore.getToken(context); showTokenDialog = false }
             )
         }
 
@@ -333,20 +328,25 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
         if (showDangerDialog) {
             AlertDialog(
                 onDismissRequest = { showDangerDialog = false; pendingDangerModule = null },
-                title = { Text("Potentially unsafe module") },
+                title = { Text(stringResource(R.string.modules_catalog_danger_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "This module has unusually large content that may cause issues:",
+                            text = stringResource(R.string.modules_catalog_danger_summary),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        dangerReason?.let {
+                        oversizedBannerBytes?.let { size ->
                             Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.errorContainer) {
-                                Text(it, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                                Text(
+                                    stringResource(R.string.modules_catalog_banner_too_large, size / 1024, MAX_BANNER_BYTES / 1024),
+                                    modifier = Modifier.padding(12.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
                             }
                         }
-                        Text("Do you want to continue anyway?", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.modules_catalog_danger_confirm), style = MaterialTheme.typography.bodyMedium)
                     }
                 },
                 confirmButton = {
@@ -354,10 +354,12 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                         showDangerDialog = false
                         detailModule = pendingDangerModule
                         pendingDangerModule = null
-                    }) { Text("Continue") }
+                    }) { Text(stringResource(R.string.modules_catalog_continue)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDangerDialog = false; pendingDangerModule = null }) { Text("Go back") }
+                    TextButton(onClick = { showDangerDialog = false; pendingDangerModule = null }) {
+                        Text(stringResource(R.string.modules_catalog_go_back))
+                    }
                 },
                 shape = MaterialTheme.shapes.extraLarge,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -366,7 +368,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
     }
 }
 
-private suspend fun checkModuleDanger(client: OkHttpClient, module: DiscoveredModule): String? {
+private suspend fun findOversizedBanner(client: OkHttpClient, module: DiscoveredModule): Long? {
     return withContext(Dispatchers.IO) {
         val owner = module.repoFullName.substringBefore('/')
         val repo = module.repoFullName.substringAfter('/')
@@ -383,8 +385,7 @@ private suspend fun checkModuleDanger(client: OkHttpClient, module: DiscoveredMo
                 client.newCall(req).execute().use { resp ->
                     if (resp.isSuccessful) {
                         val size = resp.header("Content-Length")?.toLongOrNull() ?: 0L
-                        if (size > MAX_BANNER_BYTES) return@withContext "Banner too large: ${size / 1024}KB (max ${MAX_BANNER_BYTES / 1024}KB)"
-                        return@withContext null
+                        return@withContext size.takeIf { it > MAX_BANNER_BYTES }
                     }
                 }
             } catch (_: Exception) {}
@@ -415,7 +416,7 @@ private fun CatalogListScreen(
     onInstall: (DiscoveredModule) -> Unit,
     onViewOnGitHub: (DiscoveredModule) -> Unit,
     onEditToken: () -> Unit,
-    onNavigateUp: () -> Unit
+    tabs: @Composable () -> Unit
 ) {
     val listState = rememberLazyListState()
     LaunchedEffect(selectedFilter) {
@@ -426,18 +427,12 @@ private fun CatalogListScreen(
 
     ShizukuLazyScaffold(
         title = stringResource(R.string.modules_catalog_title),
-        onNavigateUp = onNavigateUp,
+        onNavigateUp = null,
         bottomInset = 112.dp,
         isRefreshing = isLoading,
         onRefresh = onRefresh,
         listState = listState,
-        actions = {
-            ModuleTabsSwitcher(
-                selectedTab = ModuleTab.CATALOG,
-                onSelectInstalled = onNavigateUp,
-                onSelectCatalog = {}
-            )
-        }
+        actions = { tabs() }
     ) {
         item {
             LazyRow(
@@ -499,7 +494,7 @@ private fun CatalogListScreen(
                                 Text(stringResource(R.string.modules_catalog_empty_retry), style = MaterialTheme.typography.labelLarge)
                             }
                             OutlinedButton(onClick = onEditToken) {
-                                Text(stringResource(R.string.modules_catalog_empty_token), style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.github_sign_in), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -623,7 +618,7 @@ private fun ModuleDetailScreen(
                             onClick = { onInstall() }
                         ) {
                             Icon(painterResource(R.drawable.ic_symbol_update_24), null, modifier = Modifier.size(18.dp).padding(end = 6.dp))
-                            Text("Update", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.modules_update_button), style = MaterialTheme.typography.labelLarge)
                         }
                     } else {
                         FilledTonalButton(
@@ -691,10 +686,10 @@ private fun ModuleDetailScreen(
                             onColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         if (module.isOfficial) {
-                            DetailChip(text = "Official", color = MaterialTheme.colorScheme.tertiaryContainer, onColor = MaterialTheme.colorScheme.onTertiaryContainer)
+                            DetailChip(text = stringResource(R.string.modules_catalog_sort_official), color = MaterialTheme.colorScheme.tertiaryContainer, onColor = MaterialTheme.colorScheme.onTertiaryContainer)
                         }
                         if (installed) {
-                            DetailChip(text = "Installed", color = MaterialTheme.colorScheme.primaryContainer, onColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                            DetailChip(text = stringResource(R.string.modules_tab_installed), color = MaterialTheme.colorScheme.primaryContainer, onColor = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         if (module.isOutdated()) {
                             DetailChip(text = stringResource(R.string.modules_catalog_long_non_updating), color = MaterialTheme.colorScheme.errorContainer, onColor = MaterialTheme.colorScheme.onErrorContainer)
@@ -722,7 +717,7 @@ private fun ModuleDetailScreen(
                             }
                         } else {
                             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-                                Text("README not available", modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.modules_catalog_readme_unavailable), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -764,7 +759,7 @@ private fun CatalogModuleCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onCardClick),
+        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onCardClick),
         shape = MaterialTheme.shapes.large,
         color = if (installed) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = if (installed) 0.dp else 2.dp
@@ -803,7 +798,7 @@ private fun CatalogModuleCard(
                 module.version?.let { DetailChip(text = it, color = MaterialTheme.colorScheme.secondaryContainer, onColor = MaterialTheme.colorScheme.onSecondaryContainer) }
                 DetailChip(text = "${module.stars}", icon = { Icon(painterResource(R.drawable.ic_symbol_star_24), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer) }, color = MaterialTheme.colorScheme.secondaryContainer, onColor = MaterialTheme.colorScheme.onSecondaryContainer)
                 if (module.isOfficial) DetailChip(text = stringResource(R.string.modules_catalog_sort_official), color = MaterialTheme.colorScheme.tertiaryContainer, onColor = MaterialTheme.colorScheme.onTertiaryContainer)
-                if (installed) DetailChip(text = "Installed", color = MaterialTheme.colorScheme.primaryContainer, onColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                if (installed) DetailChip(text = stringResource(R.string.modules_tab_installed), color = MaterialTheme.colorScheme.primaryContainer, onColor = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             module.repoDescription?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             AnimatedVisibility(visible = installing, enter = fadeIn(), exit = fadeOut()) { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
@@ -837,41 +832,6 @@ private fun CatalogAvatar(ownerAvatar: String, moduleName: String, modifier: Mod
             Text(initials, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
-@Composable
-private fun TokenInputDialog(onDismiss: () -> Unit, onTokenSet: (String) -> Unit) {
-    var tokenInput by remember { mutableStateOf("") }
-    val showWarning = tokenInput.isNotBlank() && !TokenStore.isValidTokenFormat(tokenInput)
-    val uriHandler = LocalUriHandler.current
-    val tokenUrl = "https://github.com/settings/tokens"
-    val descriptionWithLink = buildAnnotatedString {
-        append(stringResource(R.string.modules_catalog_token_description))
-        append("\n")
-        pushStringAnnotation(tag = "URL", annotation = tokenUrl)
-        withStyle(style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)) {
-            append(tokenUrl)
-        }
-        pop()
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.modules_catalog_token_required)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClickableText(text = descriptionWithLink, style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), onClick = { offset ->
-                    descriptionWithLink.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()?.let { uriHandler.openUri(it.item) }
-                })
-                OutlinedTextField(value = tokenInput, onValueChange = { tokenInput = it }, label = { Text(stringResource(R.string.modules_catalog_token_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (showWarning) Text(stringResource(R.string.modules_catalog_token_format_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
-        },
-        confirmButton = { TextButton(onClick = { onTokenSet(tokenInput) }, enabled = tokenInput.isNotBlank()) { Text(stringResource(android.R.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)

@@ -18,7 +18,6 @@
 ## إضافات الفرع
 
 - واجهة مدير مبنية بـ Jetpack Compose مع مكونات Material 3 Expressive والحركات والمفاتيح وأيقونات دائرية.
-- ميزة **«Comput» المحسّنة** المبنية على shell/adb مع شرح Gemini ووحدات الماكرو وإنشاء الأوامر عبر Commandium AI.
 - العمل على دعم Android 16/17 باستخدام أحدث SDK وأدوات البناء في هذا الفرع.
 - شاشة وحدات ADB لتثبيت وإدارة وحدات ZIP.
 - مزايا الوحدات: `module.prop`، والبانر، ومفتاح التفعيل/التعطيل، و`action.sh`، و`service.sh` الخاضع للسياسات، وواجهة WebUI المحلية، والحذف، وفحص المسارات، وحدود الحجم، وحدود المخرجات، وسجلات آخر عمليات التشغيل.
@@ -58,7 +57,6 @@
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>الشاشة الرئيسية</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>طرفية Comput</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>وحدات ADB</b></td>
@@ -133,7 +131,7 @@ https://github.com/RikkaApps/Shizuku-API#migration-guide-for-existing-applicatio
 * [kerneldroid](https://github.com/kerneldroid) - لأجزاء من واجهة التطبيق ونظام كتالوج الوحدات ودعم Android 17.
 * [RikkaApps/Shizuku](https://github.com/rikkaapps/Shizuku) - لواجهة Shizuku API والمصادر الرئيسية.
 * [Landon Moran](https://github.com/LandonMoran) - لإصلاحات Dhizuku وTCP وغيرها.
-* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) - لأجزاء من واجهة «Comput».
+* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) - لمساهماته في واجهة الطرفية السابقة.
 * [protonpony/Shizuku-Keeper](https://github.com/protonpony/Shizuku-Keeper) - لـ «التشغيل التلقائي عند الإقلاع عبر التصحيح اللاسلكي».
 
 ## وأيضًا...

@@ -18,7 +18,6 @@
 ## Fork-tağı jaña mümkinşilikter
 
 - Material 3 Expressive komponentterimen, animaciyalarmen, auıstırıp-qosqıştarmen jäne jumır belgilerimen Jetpack Compose basqaru interfeysi.
-- **Jaqsartılğan «Comput»** funksiäsı — shell/adb negizinde, Gemini tüsindirmeleri, Makrostar jäne Commandium AI komanda jasau mümkinşiligimen.
 - Bul fork-ta qazirgi SDK/qūrastıru qūraldarın qoldanıp, Android 16/17-ge beyimdeu jumāstarı jürgizilude.
 - ZIP moduldärdi ornatu jäne basqaruğa arnalğan ADB Modules ekranı.
 - Modul mümkinşilikteri: `module.prop`, banner, qosu/öşiru auıstırıp-qosqışı, `action.sh`, sayasatpen retteletin `service.sh`, jergilikti WebUI, joyu, joldardı teqseru, ölşem şekteuleri, şığıs şekteuleri jäne soñğı iske qosu jurnaldarı.
@@ -58,7 +57,6 @@ Shizuku müldem basqa joldı qoldanadı. Tolıq sipattamanı tömenden qarañız
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>Bastı ekran</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>Comput konsoli</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>ADB Moduldär</b></td>
@@ -133,7 +131,7 @@ Bul jobadağı barlıq kod fayldarı Apache 2.0 boyınşa lisenziyalanğan
 * [kerneldroid](https://github.com/kerneldroid) — Qosımşa UI bölikteri, Modulder katalogı jüyesi jäne Android 17 qoldauı üşin.
 * [RikkaApps/Shizuku](https://github.com/rikkaapps/Shizuku) — Shizuku API men negizgi derekközder üşin.
 * [Landon Moran](https://github.com/LandonMoran) — Dhizuku, TCP jäne t.b. tüzetuler üşin.
-* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) — «Comput» UI bölikteri üşin.
+* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) — burynğy konsol interfeysine qosqan ülesi üşin.
 * [protonpony/Shizuku-Keeper](https://github.com/protonpony/Shizuku-Keeper) — «Sımsız jöndeu arqılı jüktegende avtoqosu» üşin.
 
 ## Tаğı...

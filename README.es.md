@@ -18,7 +18,6 @@
 ## Novedades del fork
 
 - Interfaz del gestor en Jetpack Compose con componentes Material 3 Expressive, animaciones, interruptores e iconos redondeados.
-- Función **«Comput» mejorada** basada en shell/adb, con explicaciones de Gemini, macros y creación de comandos mediante Commandium AI.
 - Trabajo de compatibilidad con Android 16/17 usando SDK y herramientas de compilación actuales en este fork.
 - Pantalla de módulos ADB para instalar y gestionar módulos ZIP.
 - Funciones de los módulos: `module.prop`, banner, interruptor de activar/desactivar, `action.sh`, `service.sh` controlado por políticas, WebUI local, eliminación, comprobaciones de rutas, límites de tamaño, límites de salida y registros de las últimas ejecuciones.
@@ -58,7 +57,6 @@ Shizuku utiliza un enfoque completamente distinto. Ver la descripción detallada
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>Pantalla principal</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>Consola Comput</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>Módulos ADB</b></td>
@@ -133,7 +131,7 @@ Todos los archivos de código de este proyecto están licenciados bajo Apache 2.
 * [kerneldroid](https://github.com/kerneldroid) - por partes de la interfaz de la app, del sistema de catálogo de módulos y del soporte de Android 17.
 * [RikkaApps/Shizuku](https://github.com/rikkaapps/Shizuku) - por la Shizuku API y las fuentes principales.
 * [Landon Moran](https://github.com/LandonMoran) - por correcciones de Dhizuku, TCP, etc.
-* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) - por partes de la interfaz «Comput».
+* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) - por sus aportes a la interfaz anterior de la consola.
 * [protonpony/Shizuku-Keeper](https://github.com/protonpony/Shizuku-Keeper) - por el «Inicio automático al arrancar vía depuración inalámbrica».
 
 ## Y además...

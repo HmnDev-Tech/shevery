@@ -12,7 +12,6 @@
 ## 分支新增功能
 
 - 使用 Material 3 Expressive 组件、动效、开关和圆角图标设计的 Jetpack Compose 管理器界面。
-- 改进了基于 shell/adb 的 “Comput” 功能，支持 Gemini 解释、宏和 Commandium AI 命令创建。
 - 此分支采用当前 SDK/构建工具，开展 Android 16/17 目标版本适配工作。
 - 用于安装和管理 ZIP 模块的 ADB Modules 界面。
 - 模块功能：`module.prop`、横幅、启用/禁用开关、`action.sh`、受策略控制的 `service.sh`、本地 WebUI、删除、路径检查、大小限制、输出限制和最近运行日志。
@@ -22,7 +21,6 @@
 ## 文档
 
 - [Shevery Wiki](https://github.com/HmnDev-Tech/shevery/wiki)
-- [Comput AI 智能体指南](docs/comput-agent.md)
 - [Device Owner 与 Profile Owner 指南](docs/device-owner.md)
 - [隐身版本与兼容性存根 (Stubs)](docs/stealth-and-stubs.md)
 - [无障碍管理、隐藏 USB 调试与网络防火墙](docs/lab-and-extras.md)
@@ -65,7 +63,6 @@ Shizuku 采用了完全不同的方式。请参阅下方的详细说明。
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>主界面</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>Comput 控制台</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>ADB Modules</b></td>

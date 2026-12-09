@@ -62,6 +62,20 @@ object StubManager {
     const val STUB_PACKAGE = "moe.shizuku.privileged.api"
     const val DHIZUKU_STUB_PACKAGE = "com.rosan.dhizuku"
 
+    @Suppress("DEPRECATION")
+    internal fun supportsVerifiedPermissionRequests(info: android.content.pm.PackageInfo): Boolean =
+        info.versionCode >= 2000000001
+
+    @Suppress("DEPRECATION")
+    internal fun needsPermissionForwarderUpdate(context: Context, type: StubType): Boolean =
+        try {
+            val installed = context.packageManager.getPackageInfo(type.packageName, 0)
+            val minimumVersion = if (type == StubType.DHIZUKU) 2000000002 else 2000000001
+            installed.versionCode < minimumVersion
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+
     private val _stubStateTick = MutableStateFlow(0)
     val stubStateTick: StateFlow<Int> = _stubStateTick.asStateFlow()
 

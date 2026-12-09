@@ -24,20 +24,6 @@ object AccessibilityManager {
     private const val TAG = "AccessibilityManager"
     private const val KEY = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
 
-    /**
-     * Set just before a write and cleared by the daemon's ContentObserver
-     * when it fires for that write, so the daemon never re-restores the
-     * services it just wrote. Mirrors the reference app's isSelfModification.
-     */
-    @Volatile
-    private var selfWritePending = false
-
-    fun isSelfWrite(): Boolean = selfWritePending
-
-    fun clearSelfWrite() {
-        selfWritePending = false
-    }
-
     // -----------------------------------------------------------------
     // Reads
     // -----------------------------------------------------------------
@@ -100,10 +86,16 @@ object AccessibilityManager {
      * restored (empty if nothing needed restoring or the write failed).
      */
     fun restorePinnedServices(context: Context): List<String> {
+        val systemManager = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+            ?: return emptyList()
+        val installed = systemManager.installedAccessibilityServiceList.map {
+            val service = it.resolveInfo.serviceInfo
+            ComponentName(service.packageName, service.name)
+        }.toSet()
         val pinnedRaw = AccessibilityKeepAliveStore.getKeepAliveIds()
         if (pinnedRaw.isEmpty()) return emptyList()
 
-        val pinned = pinnedRaw.mapNotNull { ComponentName.unflattenFromString(it) }
+        val pinned = pinnedRaw.mapNotNull(ComponentName::unflattenFromString).filter { it in installed }
         if (pinned.isEmpty()) return emptyList()
 
         val enabled = getEnabledServices(context).toMutableSet()
@@ -125,23 +117,17 @@ object AccessibilityManager {
 
     /**
      * Writes the full set of enabled services to Settings.Secure.
-     * Sets [selfWritePending] so the daemon's ContentObserver knows to
-     * ignore the resulting change notification.
      */
     private fun writeServices(context: Context, services: Set<ComponentName>): Boolean {
         val value = services.joinToString(":") { it.flattenToString() }
-        selfWritePending = true
         val ok = try {
             Settings.Secure.putString(context.contentResolver, KEY, value)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to write enabled accessibility services: ${e.message}")
-            selfWritePending = false
             false
         }
         if (ok) {
             Log.d(TAG, "Wrote enabled accessibility services (${services.size})")
-        } else {
-            selfWritePending = false
         }
         return ok
     }

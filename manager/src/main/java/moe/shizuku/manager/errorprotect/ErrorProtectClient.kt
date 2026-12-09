@@ -1,9 +1,12 @@
 package moe.shizuku.manager.errorprotect
 
+import android.content.Context
 import android.os.IBinder
 import android.os.Parcel
 import java.util.concurrent.atomic.AtomicBoolean
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.accessibility.AccessibilityKeepAliveStore
+import moe.shizuku.manager.accessibility.AccessibilityManager
 import moe.shizuku.manager.utils.Logger.Companion.LOGGER
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuApiConstants
@@ -23,6 +26,16 @@ object ErrorProtectClient {
     fun init() {
         if (!initialized.compareAndSet(false, true)) return
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
+    }
+
+    internal fun recoverPinnedAccessibility(context: Context): List<String> {
+        if (!AccessibilityKeepAliveStore.isKeepAliveEnabled()) return emptyList()
+        return try {
+            AccessibilityManager.restorePinnedServices(context)
+        } catch (e: RuntimeException) {
+            LOGGER.w(e, "ErrorProtect: accessibility recovery failed")
+            emptyList()
+        }
     }
 
     fun isServerAvailable(): Boolean {

@@ -191,6 +191,9 @@ class AccessibilityManagerActivity : AppActivity() {
                                              } else {
                                                  AccessibilityKeepAliveStore.addPinned(service.id)
                                              }
+                                             if (keepAliveEnabled) {
+                                                 AccessibilityDaemonService.reconcile(context)
+                                             }
                                              tick++
                                          },
                                          onDetails = {
