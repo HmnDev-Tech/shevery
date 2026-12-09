@@ -13,5 +13,5 @@ aes-gcm = "0.11.1"
 curve25519-dalek = { version = "5.1.0", default-features = false, features = ["alloc"] }
 hkdf = "0.13.0"
 sha2 = { version = "0.11.3", default-features = false }
-rand = { version = "0.10.4", default-features = false, features = ["std", "thread_rng"] }
+rand = { version = "0.10.5", default-features = false, features = ["std", "thread_rng"] }
 libc = "0.2.191"
