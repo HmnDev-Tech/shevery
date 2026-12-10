@@ -76,7 +76,7 @@ internal object ShizukuApps {
 
     /**
      * Loads Shizuku apps from GitHub on demand (no daily rotation).
-     * Call from a Refresh button. Uses the stored GitHub PAT when present
+     * Call from a Refresh button. Uses the stored GitHub OAuth credential when present
      * (5000 req/h), otherwise the unauthenticated quota.
      * Falls back to [fallback] when offline or on error.
      */

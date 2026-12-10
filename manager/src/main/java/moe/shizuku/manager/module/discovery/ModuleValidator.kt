@@ -2,6 +2,7 @@ package moe.shizuku.manager.module.discovery
 
 import android.util.Log
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -151,7 +152,9 @@ class ModuleValidator(private val client: OkHttpClient, private val rateLimit: R
             .url(url)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
-        authHeader?.let { builder.header("Authorization", it) }
+        if (url.toHttpUrlOrNull()?.let { it.isHttps && it.host == "api.github.com" && it.port == 443 } == true) {
+            authHeader?.let { builder.header("Authorization", it) }
+        }
         val request = builder.build()
 
         val response = try {

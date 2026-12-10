@@ -2,8 +2,9 @@
 
 package moe.shizuku.manager.management
 
-import android.content.pm.PermissionInfo
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,12 +38,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
-import moe.shizuku.manager.guide.GuideTopic
-import moe.shizuku.manager.guide.ShakeGuideHost
 import moe.shizuku.manager.app.AppActivity
 import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.guide.GuideTopic
+import moe.shizuku.manager.guide.ShakeGuideHost
+import moe.shizuku.manager.security.AuthManager
+import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
@@ -78,36 +86,13 @@ class AppDetailActivity : AppActivity() {
             finish()
             return
         }
+        val permissionsOnly = intent.getBooleanExtra(EXTRA_PERMISSIONS_ONLY, false)
         val requestedUserId = intent.getIntExtra(EXTRA_USER_ID, UserHandleCompat.myUserId())
-        val packageInfo = try {
-            // GET_PERMISSIONS populates requestedPermissions (the runtime
-            // permission privileges below), GET_META_DATA the requires-root flag.
-            if (requestedUserId == UserHandleCompat.myUserId()) {
-                packageManager.getPackageInfo(
-                    pkgName,
-                    PackageManager.GET_PERMISSIONS or PackageManager.GET_META_DATA
-                )
-            } else {
-                ShizukuSystemApis.getPackageInfo(
-                    pkgName,
-                    (PackageManager.GET_PERMISSIONS or PackageManager.GET_META_DATA).toLong(),
-                    requestedUserId
-                ) ?: packageManager.getPackageInfo(
-                    pkgName,
-                    PackageManager.GET_PERMISSIONS or PackageManager.GET_META_DATA
-                )
-            }
-        } catch (e: Exception) {
-            runCatching {
-                ShizukuSystemApis.getPackageInfo(
-                    pkgName,
-                    (PackageManager.GET_PERMISSIONS or PackageManager.GET_META_DATA).toLong(),
-                    requestedUserId
-                )
-            }.getOrNull() ?: run {
-                finish()
-                return
-            }
+        val packageInfo = readPackageInfo(
+            pkgName, requestedUserId, PackageManager.GET_PERMISSIONS or PackageManager.GET_META_DATA
+        ) ?: run {
+            finish()
+            return
         }
         val applicationInfo = packageInfo.applicationInfo ?: run {
             finish()
@@ -115,19 +100,23 @@ class AppDetailActivity : AppActivity() {
         }
         val uid = applicationInfo.uid
         val userId = UserHandleCompat.getUserId(uid)
+        if (userId != requestedUserId) {
+            finish()
+            return
+        }
 
         setContent {
             val tick = permissionTick.intValue
             var granted by remember(tick) {
                 mutableStateOf(
                     try {
-                        AuthorizationManager.granted(pkgName, uid)
+                        !permissionsOnly && AuthorizationManager.granted(pkgName, uid)
                     } catch (_: SecurityException) {
                         false
                     }
                 )
             }
-            val isOneTime = remember(tick) { AuthorizationManager.isOneTime(uid) }
+            val isOneTime = remember(tick) { !permissionsOnly && AuthorizationManager.isOneTime(uid) }
             var showAdbLimitedDialog by remember { mutableStateOf(false) }
 
             val label = remember(applicationInfo) { applicationInfo.loadLabel(packageManager).toString() }
@@ -148,22 +137,20 @@ class AppDetailActivity : AppActivity() {
                     } catch (_: Exception) {
                         null
                     } ?: return@mapNotNull null
-                    // protectionLevel & 0xf == the base type; PROTECTION_MASK_BASE is not public API.
-                    val base = info.protectionLevel and 0xf
+                    val base = info.protectionLevel and PermissionInfo.PROTECTION_MASK_BASE
                     if (base != PermissionInfo.PROTECTION_DANGEROUS) return@mapNotNull null
-                    permission to info.loadLabel(packageManager).toString()
+                    permission to info.loadLabel(packageManager).toString().ifBlank { permission }
                 }
             }
-            val runtimePermissionStates = remember(tick, runtimePermissions) {
-                runtimePermissions.associate { (permission, _) ->
-                    val isGranted = try {
-                        ShizukuSystemApis.checkPermission(permission, pkgName, userId) == PackageManager.PERMISSION_GRANTED
-                    } catch (_: Exception) {
-                        false
-                    }
-                    permission to isGranted
+            val runtimePermissionStates by produceState(permissionStates(packageInfo), tick) {
+                value = withContext(Dispatchers.IO) {
+                    readPackageInfo(pkgName, userId, PackageManager.GET_PERMISSIONS)
+                        ?.takeIf { it.applicationInfo?.uid == uid }
+                        ?.let { permissionStates(it) }
+                        .orEmpty()
                 }
             }
+            var changingPermission by remember { mutableStateOf(false) }
 
             fun applyGrant(value: Boolean) {
                 try {
@@ -211,22 +198,44 @@ class AppDetailActivity : AppActivity() {
             }
 
             fun setRuntimePermission(permission: String, value: Boolean) {
-                try {
-                    if (value) {
-                        ShizukuSystemApis.grantRuntimePermission(pkgName, permission, userId)
-                    } else {
-                        ShizukuSystemApis.revokeRuntimePermission(pkgName, permission, userId)
-                    }
-                    permissionTick.intValue++
-                    setResult(RESULT_OK)
-                } catch (_: Exception) {
-                    val serverUid = try {
-                        Shizuku.getUid()
-                    } catch (_: Throwable) {
-                        return
-                    }
-                    if (serverUid != 0) {
-                        showAdbLimitedDialog = true
+                AuthManager.executeWithAuth(
+                    activity = this@AppDetailActivity,
+                    action = SecuritySettings.ProtectedAction.PERMISSIONS
+                ) {
+                    if (changingPermission) return@executeWithAuth
+                    changingPermission = true
+                    lifecycleScope.launch {
+                        val changed = withContext(Dispatchers.IO) {
+                            try {
+                                val before = readPackageInfo(pkgName, userId, PackageManager.GET_PERMISSIONS)
+                                if (!Shizuku.pingBinder() || before?.applicationInfo?.uid != uid ||
+                                    permission !in permissionStates(before)
+                                ) {
+                                    return@withContext false
+                                }
+                                if (value) {
+                                    ShizukuSystemApis.grantRuntimePermission(pkgName, permission, userId)
+                                } else {
+                                    ShizukuSystemApis.revokeRuntimePermission(pkgName, permission, userId)
+                                }
+                                val after = readPackageInfo(pkgName, userId, PackageManager.GET_PERMISSIONS)
+                                after?.applicationInfo?.uid == uid &&
+                                    permissionStates(after)[permission] == value
+                            } catch (_: Exception) {
+                                false
+                            }
+                        }
+                        permissionTick.intValue++
+                        changingPermission = false
+                        if (changed) {
+                            setResult(RESULT_OK)
+                        } else {
+                            Toast.makeText(
+                                this@AppDetailActivity,
+                                R.string.permission_manager_change_failed,
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }
             }
@@ -294,27 +303,29 @@ class AppDetailActivity : AppActivity() {
                         }
                     }
 
-                    item {
-                        SettingsGroup(title = stringResource(R.string.app_detail_privileges_title)) {
-                            SwitchSettingsRow(
-                                icon = R.drawable.ic_security_24dp,
-                                title = stringResource(R.string.app_detail_shizuku_access),
-                                checked = granted,
-                                onCheckedChange = { value -> applyGrant(value) },
-                                summary = if (granted) {
-                                    stringResource(R.string.app_detail_state_allowed)
-                                } else {
-                                    stringResource(R.string.app_detail_state_denied)
-                                }
-                            )
-                            GroupDivider()
-                            SwitchSettingsRow(
-                                icon = R.drawable.ic_schedule_24dp,
-                                title = stringResource(R.string.app_detail_session_only),
-                                checked = isOneTime,
-                                onCheckedChange = { value -> setSessionOnly(value) },
-                                summary = stringResource(R.string.app_detail_session_only_summary)
-                            )
+                    if (!permissionsOnly) {
+                        item {
+                            SettingsGroup(title = stringResource(R.string.app_detail_privileges_title)) {
+                                SwitchSettingsRow(
+                                    icon = R.drawable.ic_security_24dp,
+                                    title = stringResource(R.string.app_detail_shizuku_access),
+                                    checked = granted,
+                                    onCheckedChange = { value -> applyGrant(value) },
+                                    summary = if (granted) {
+                                        stringResource(R.string.app_detail_state_allowed)
+                                    } else {
+                                        stringResource(R.string.app_detail_state_denied)
+                                    }
+                                )
+                                GroupDivider()
+                                SwitchSettingsRow(
+                                    icon = R.drawable.ic_schedule_24dp,
+                                    title = stringResource(R.string.app_detail_session_only),
+                                    checked = isOneTime,
+                                    onCheckedChange = { value -> setSessionOnly(value) },
+                                    summary = stringResource(R.string.app_detail_session_only_summary)
+                                )
+                            }
                         }
                     }
 
@@ -337,6 +348,7 @@ class AppDetailActivity : AppActivity() {
                                         title = permLabel,
                                         summary = permission,
                                         checked = runtimePermissionStates[permission] == true,
+                                        enabled = !changingPermission && permission in runtimePermissionStates,
                                         onCheckedChange = { value -> setRuntimePermission(permission, value) }
                                     )
                                 }
@@ -418,7 +430,30 @@ class AppDetailActivity : AppActivity() {
         permissionTick.intValue++
     }
 
+    private fun readPackageInfo(packageName: String, userId: Int, flags: Int): PackageInfo? {
+        return try {
+            if (userId == UserHandleCompat.myUserId()) {
+                packageManager.getPackageInfo(packageName, flags)
+            } else {
+                ShizukuSystemApis.getPackageInfo(packageName, flags.toLong(), userId)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun permissionStates(info: PackageInfo?): Map<String, Boolean> {
+        if (info == null) return emptyMap()
+        val flags = info.requestedPermissionsFlags ?: return emptyMap()
+        return info.requestedPermissions.orEmpty().mapIndexedNotNull { index, permission ->
+            flags.getOrNull(index)?.let {
+                permission to ((it and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0)
+            }
+        }.toMap()
+    }
+
     companion object {
+        const val EXTRA_PERMISSIONS_ONLY = "permissions_only"
         const val EXTRA_PACKAGE_NAME = "package_name"
         const val EXTRA_USER_ID = "user_id"
     }

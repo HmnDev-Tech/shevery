@@ -10,7 +10,6 @@ private const val LAB_DOCS = "$DOCS_BASE/lab-and-extras.md"
 
 internal enum class GuideCategory(@param:StringRes val label: Int) {
     GETTING_STARTED(R.string.guide_category_getting_started),
-    TERMINAL_AI(R.string.guide_category_terminal_ai),
     MODULES(R.string.guide_category_modules),
     SYSTEM_SECURITY(R.string.guide_category_system_security),
     AUTOMATION_EXTRAS(R.string.guide_category_automation_extras),
@@ -52,33 +51,6 @@ internal enum class GuideTopic(
         R.string.guide_wireless_debugging_instructions,
         R.string.guide_wireless_debugging_caution,
         Helps.wiki("Installation#wireless-debugging-no-pc")
-    ),
-    COMPUT(
-        GuideCategory.TERMINAL_AI,
-        R.drawable.ic_terminal_24,
-        R.string.guide_comput_title,
-        R.string.guide_comput_overview,
-        R.string.guide_comput_instructions,
-        R.string.guide_comput_caution,
-        Helps.wiki("Comput")
-    ),
-    COMMANDIUM(
-        GuideCategory.TERMINAL_AI,
-        R.drawable.ic_code_24dp,
-        R.string.guide_commandium_title,
-        R.string.guide_commandium_overview,
-        R.string.guide_commandium_instructions,
-        R.string.guide_commandium_caution,
-        Helps.wiki("Commandium")
-    ),
-    COMPUT_AGENT(
-        GuideCategory.TERMINAL_AI,
-        R.drawable.ic_symbol_wysiwyg_24,
-        R.string.guide_comput_agent_title,
-        R.string.guide_comput_agent_overview,
-        R.string.guide_comput_agent_instructions,
-        R.string.guide_comput_agent_caution,
-        "$DOCS_BASE/comput-agent.md"
     ),
     MODULES(
         GuideCategory.MODULES,

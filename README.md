@@ -18,9 +18,9 @@
 ## Fork additions
 
 - Jetpack Compose manager UI with Material 3 Expressive components, motion, switches, and rounded icon treatment.
+- **Logs** with app diagnostics, search, warning and error filters, and report export.
 - **Device Owner Management & Integration**: Full Device Owner management (app delegation scopes, ownership transfer, DPM-assisted ADB) inspired by and compatible with Dhizuku.
 - **Biometric Security & Protection**: Master switch to require biometric or device PIN/pattern/password authentication with configurable timeouts and granular action protection.
-- **Better shell/adb based "Comput"** feature with Gemini Explaination, Macros and Commandium AI Command create.
 - Android 16/17 target work with current SDK/build tooling in this fork.
 - ADB Modules screen for installing and managing ZIP modules.
 - Module features: `module.prop`, banner, enable/disable switch, `action.sh`, policy-gated `service.sh`, local WebUI, delete, path checks, size limits, output limits, and last-run logs.
@@ -30,7 +30,6 @@
 ## Documentation
 
 - [Shevery Wiki](https://github.com/HmnDev-Tech/shevery/wiki)
-- [Comput AI Agent guide](docs/comput-agent.md)
 - [Device Owner & Profile Owner guide](docs/device-owner.md)
 - [Stealth Edition & Compatibility Stubs](docs/stealth-and-stubs.md)
 - [Accessibility Manager, USB Debugging Hiding & Network Firewall](docs/lab-and-extras.md)
@@ -68,7 +67,6 @@ Shizuku uses a completely different way. See detailed description below.
   <table>
     <tr>
       <td align="center"><img src="screenshots/main.png" width="300" /><br/><b>Main Screen</b></td>
-      <td align="center"><img src="screenshots/comput.png" width="300" /><br/><b>Comput Console</b></td>
     </tr>
     <tr>
       <td align="center"><img src="screenshots/modules.png" width="300" /><br/><b>ADB Modules</b></td>
@@ -134,6 +132,10 @@ https://github.com/RikkaApps/Shizuku-API#migration-guide-for-existing-applicatio
 
 The `:manager:assembleDebug` task generates a debuggable server. You can attach a debugger to `shizuku_server` to debug the server. Be aware that, in Android Studio, "Run/Debug configurations" - "Always install with package manager" should be checked, so that the server will use the latest code.
 
+### GitHub sign-in in Android builds
+
+Register a dedicated [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) and enable Device Flow. Set its public Client ID as the repository Actions variable `SHEVERY_GITHUB_OAUTH_CLIENT_ID` for the APK workflow, or export the same environment variable before running Gradle. Shevery requests public read access and the APK needs no client secret.
+
 ### CI builds
 
 Every push to `main`, `dev` and `nightly`, and every pull request, runs the [Build Android APK](https://github.com/HmnDev-Tech/shevery/actions/workflows/apk-build.yml) workflow. Each run **always uploads both artifacts** — there is no debug-or-release choice:
@@ -155,7 +157,7 @@ All code files in this project are licensed under Apache 2.0
 * [iamr0s/Dhizuku](https://github.com/iamr0s/Dhizuku) - for Dhizuku Device Owner architecture and API concepts integrated into Shevery.
 * [RikkaApps/Shizuku](https://github.com/rikkaapps/Shizuku) - for Shizuku API and main sources.
 * [Landon Moran](https://github.com/LandonMoran) - for Dhizuku, TCP and etc. fixes.
-* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) - for parts of "Comput" UI.
+* [DP-Hridayan](https://github.com/DP-Hridayan/aShellYou) - for earlier console UI contributions.
 * [protonpony/Shizuku-Keeper](https://github.com/protonpony/Shizuku-Keeper) - for "Autostart on boot via Wireless Debugging".
 
 

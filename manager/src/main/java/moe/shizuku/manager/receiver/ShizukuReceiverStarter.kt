@@ -10,13 +10,9 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import com.topjohnwu.superuser.Shell
 import moe.shizuku.manager.R
 import moe.shizuku.manager.AppConstants
-import moe.shizuku.manager.ShizukuSettings
-import moe.shizuku.manager.ShizukuSettings.LaunchMethod
 import moe.shizuku.manager.adb.AdbArm
-import moe.shizuku.manager.starter.Starter
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UserHandleCompat
@@ -38,8 +34,8 @@ object ShizukuReceiverStarter {
         STOPPED
     }
 
-    fun start(context: Context, forceStart: Boolean = false) {
-        if ((UserHandleCompat.myUserId() > 0 || ShizukuStateMachine.isRunning()) && !forceStart) return
+    fun startAdb(context: Context) {
+        if (!UserHandleCompat.isPrimaryUser(context) || ShizukuStateMachine.isRunning()) return
 
         if (!adbStarting.compareAndSet(false, true)) {
             Log.i(AppConstants.TAG, "adbStart already in progress, skipping")
@@ -47,35 +43,13 @@ object ShizukuReceiverStarter {
         }
 
         try {
-            if (ShizukuSettings.getLastLaunchMode() == LaunchMethod.ROOT) {
-                rootStart(context)
-            } else if ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || EnvironmentUtils.isTelevision() || EnvironmentUtils.getAdbTcpPort() > 0)
-                && ShizukuSettings.getLastLaunchMode() == LaunchMethod.ADB) {
-                    if (AdbArm.canArm(context)) {
-                        AdbStartWorker.enqueue(context)
-                        // Cancel the startup notification (id 1005) since the worker
-                        // notification (id 1447) is now the source of truth.
-                        moe.shizuku.manager.service.StartupNotificationManager.dismiss(context)
-                        // Post the banner that matches reality: AWAITING_WIFI only when Wi-Fi
-                        // is actually required-but-unavailable (previously this unconditionally
-                        // posted AWAITING_WIFI, so any re-invocation on Wi-Fi overwrote the
-                        // worker's RUNNING state with a stale "awaiting Wi-Fi" banner).
-                        // Parked while no unmetered network exists — same condition as
-                        // the worker's constraint (see AdbStartWorker.enqueueWithPolicy);
-                        // TCP mode does NOT mean the boot can run without Wi-Fi: wireless
-                        // ADB still needs the live local network to discover/connect.
-                        val state = if (!AdbStartWorker.isUnmeteredNetworkAvailable(context)) {
-                            WorkerState.AWAITING_WIFI
-                        } else {
-                            WorkerState.RUNNING
-                        }
-                        updateNotification(context, state)
-                    } else {
-                        showPermissionErrorNotification(context)
-                    }
-                } else {
-                    showPermissionErrorNotification(context)
-                }
+            if (!EnvironmentUtils.isWifiRequired() || AdbArm.canArm(context)) {
+                AdbStartWorker.enqueue(context)
+                moe.shizuku.manager.service.StartupNotificationManager.dismiss(context)
+                updateNotification(context, AdbStartWorker.bannerStateFor(context))
+            } else {
+                showPermissionErrorNotification(context)
+            }
         } catch (e: Exception) {
             Log.w(AppConstants.TAG, "Background start not supported")
         } finally {
@@ -143,21 +117,6 @@ object ShizukuReceiverStarter {
         }
         val msg = if (msgId != null) context.getString(msgId) else null
         nm.notify(NOTIFICATION_ID, buildNotification(context, msg))
-    }
-
-    private fun rootStart(context: Context) {
-        if (!Shell.getShell().isRoot) {
-            Shell.getCachedShell()?.close()
-            return
-        }
-
-        try {
-            ShizukuStateMachine.onStartRequested()
-            Shell.cmd(Starter.internalCommand).exec()
-        } catch (e: Exception) {
-            Log.e(AppConstants.TAG, "Failed to start Shizuku with root", e)
-            ShizukuStateMachine.onStartFailed()
-        }
     }
 
     private fun showPermissionErrorNotification(context: Context) {

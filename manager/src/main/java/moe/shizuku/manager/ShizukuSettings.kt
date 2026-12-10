@@ -33,6 +33,8 @@ object ShizukuSettings {
     const val DEFAULT_TCP_MODE_PORT = 5555
     const val SUPPRESS_TCP_MODE_PROMPT = "suppress_tcp_mode_prompt"
     const val LAST_ADB_PORT = "last_adb_port"
+    const val MAIN_USER_ID = "main_user_id"
+    const val USER_FLAGS = "user_flags"
     const val AUTO_DISABLE_USB_DEBUGGING = "auto_disable_usb_debugging"
     const val START_ON_BOOT_ADB = "start_on_boot_adb"
     const val SHAKE_SENSITIVITY = "shake_sensitivity"
@@ -110,6 +112,31 @@ object ShizukuSettings {
         }
     }
 
+    internal const val RETIRED_FEATURE_DATA_REMOVED = "legacy_console_data_removed"
+
+    internal fun isRetiredSetting(key: String): Boolean = key.startsWith("comput_")
+
+    internal fun removeRetiredSettings(preferences: SharedPreferences): Boolean {
+        val keys = preferences.all.keys.filter(::isRetiredSetting)
+        if (keys.isEmpty()) return true
+        val editor = preferences.edit()
+        keys.forEach(editor::remove)
+        return editor.commit()
+    }
+
+    @Synchronized
+    internal fun removeRetiredFeatureData(context: Context) {
+        val preferences = getPreferences()
+        if (preferences.getBoolean(RETIRED_FEATURE_DATA_REMOVED, false)) return
+        if (!removeRetiredSettings(preferences)) return
+        val removed = runCatching {
+            check(context.deleteSharedPreferences("chatgpt_oauth"))
+            val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (keyStore.containsAlias("SheveryGeminiKey")) keyStore.deleteEntry("SheveryGeminiKey")
+        }
+        if (removed.isSuccess) preferences.edit().putBoolean(RETIRED_FEATURE_DATA_REMOVED, true).apply()
+    }
+
     private fun getAuthPreferences(): SharedPreferences {
         sAuthPreferencesOverride?.let { return it }
         val appContext = sAppContext ?: return EmptySharedPreferencesImpl()
@@ -163,7 +190,7 @@ object ShizukuSettings {
     }
 
     @JvmStatic
-    fun isTcpMode(): Boolean = getPreferences().getBoolean(TCP_MODE, false)
+    fun isTcpMode(): Boolean = getPreferences().getBoolean(TCP_MODE, false) && EnvironmentUtils.isTcpModeSupported()
 
     @JvmStatic
     fun setTcpMode(enabled: Boolean) {
@@ -234,6 +261,20 @@ object ShizukuSettings {
     @JvmStatic
     fun setLastAdbPort(port: Int) {
         getPreferences().edit().putInt(LAST_ADB_PORT, port).apply()
+    }
+
+    fun getMainUserId(): Int? =
+        getPreferences().let { if (it.contains(MAIN_USER_ID)) it.getInt(MAIN_USER_ID, 0) else null }
+
+    fun setMainUserId(userId: Int) {
+        getPreferences().edit().putInt(MAIN_USER_ID, userId).apply()
+    }
+
+    fun getUserFlags(): Int? =
+        getPreferences().let { if (it.contains(USER_FLAGS)) it.getInt(USER_FLAGS, 0) else null }
+
+    fun setUserFlags(flags: Int) {
+        getPreferences().edit().putInt(USER_FLAGS, flags).apply()
     }
 
     fun isShakeForGuideEnabled(): Boolean = getPreferences().getBoolean(SHAKE_FOR_GUIDE, false)

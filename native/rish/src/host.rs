@@ -1,7 +1,7 @@
 use crate::pts::*;
 use jni::objects::JByteArray;
 use jni::sys::{jbyte, jint, jintArray, jlong};
-use jni::JNIEnv;
+use jni::{jni_str, Env};
 use std::ffi::CString;
 use std::os::raw::c_int;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -78,7 +78,7 @@ unsafe fn cleanup_fds(
 }
 
 pub fn start_host(
-    mut env: JNIEnv,
+    env: &mut Env,
     arg_block: JByteArray,
     argc: jint,
     env_block: JByteArray,
@@ -100,7 +100,10 @@ pub fn start_host(
             unsafe {
                 cleanup_fds(-1, [-1; 2], [-1; 2], [-1; 2], stdin_read, stdout_write, stderr_write);
             }
-            let _ = env.throw_new("java/lang/IllegalStateException", "Unable to open ptmx");
+            let _ = env.throw_new(
+                jni_str!("java/lang/IllegalStateException"),
+                jni_str!("Unable to open ptmx"),
+            );
             return std::ptr::null_mut();
         }
         fd
@@ -130,7 +133,10 @@ pub fn start_host(
                 stderr_write,
             );
         }
-        let _ = env.throw_new("java/lang/IllegalStateException", "Unable to create pipe");
+        let _ = env.throw_new(
+            jni_str!("java/lang/IllegalStateException"),
+            jni_str!("Unable to create pipe"),
+        );
         return std::ptr::null_mut();
     }
 
@@ -184,7 +190,10 @@ pub fn start_host(
                 stderr_write,
             );
         }
-        let _ = env.throw_new("java/lang/IllegalStateException", "Unable to fork");
+        let _ = env.throw_new(
+            jni_str!("java/lang/IllegalStateException"),
+            jni_str!("Unable to fork"),
+        );
         return std::ptr::null_mut();
     }
 
@@ -285,7 +294,7 @@ pub fn start_host(
         match env.new_int_array(2) {
             Ok(res_array) => {
                 let result = [pid, ptmx];
-                let _ = env.set_int_array_region(&res_array, 0, &result);
+                let _ = res_array.set_region(env, 0, &result);
                 res_array.into_raw()
             }
             Err(_) => std::ptr::null_mut(),

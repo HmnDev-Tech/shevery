@@ -77,14 +77,23 @@ Unlike VPN-based firewalls that occupy Android's single VPN slot, Shevery's Netw
 
 ---
 
+## Lab diagnostics
+
+Open **Settings → Lab → Diagnostics**:
+
+- **IPC diagnostics** reports the Shizuku and Shevery connections and connector state.
+- **Device information** shows the Android version, CPU architectures, Shevery version, and package name.
+- **Debugging status** shows USB and wireless debugging state, along with Shevery’s configured ADB over TCP port.
+
+Each report can be copied or saved. The **Logs** tab includes app diagnostics and recent log entries that can be searched or filtered to warnings and errors. Copy and save export the complete report.
+
 ## Other Extras & Maintenance Controls
 
-In **Settings → Extras** (and **Lab Features**), you can also configure:
+In **Settings → Extras**, you can also configure:
 
 - **Notify on recovery**: Show a notification when the Watchdog automatically recovers the server.
 - **Auto-refresh on resume**: Refresh server status automatically whenever Shevery returns to the foreground.
 - **Verbose logging**: Output detailed diagnostic logs to `logcat` for troubleshooting.
-- **AI explanations**: Show an **Explain with AI** button in the Comput console whenever a shell command exits with an error.
 - **Restart Service Now**: Immediately trigger `WatchdogManager.attemptRestart()`.
 - **Dismiss Update Banner**: Clear any cached pending app update banner.
 - **Revoke Trusted Modules**: Clear all per-module **Full Trust** grants in one tap.
@@ -100,4 +109,4 @@ In **Settings → Extras** (and **Lab Features**), you can also configure:
 - `manager/src/main/java/moe/shizuku/manager/settings/UsbDebuggingHideService.kt`
 - `manager/src/main/java/moe/shizuku/manager/settings/NetworkFirewallActivity.kt`
 - `manager/src/main/java/moe/shizuku/manager/settings/NetworkFirewallManager.kt`
-- `manager/src/main/java/moe/shizuku/manager/settings/LabFeaturesActivity.kt`
+- `manager/src/main/java/moe/shizuku/manager/lab/LabContent.kt`

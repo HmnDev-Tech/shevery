@@ -134,18 +134,11 @@ WebView internet, WebUI download, `usesShellBridge=true`, and ReCommand gates.
 Core safety limits such as path traversal rejection, process timeouts, output
 caps, and download size caps still apply.
 
-## ReCommand and AI Checker
+## ReCommand
 
 ReCommand can show a confirmation dialog before WebUI shell execution and Action
 execution. The dialog uses icon-only expand/collapse and copy controls, and the
 expand/collapse control is shown only for long commands.
-
-AI settings are directly accessible under **Settings → AI** (supporting Google Gemini,
-OpenAI-compatible endpoints, and custom models via `AiManagerScreen`). API keys are
-stored encrypted with Android Keystore. In addition to command verification, AI powers
-the interactive multi-step **Comput Agent** (see [comput-agent.md](comput-agent.md)),
-natural-language command creation in Commandium, and real-time AI error explanations
-in the Comput console.
 
 ## Safety Limits
 
@@ -169,3 +162,14 @@ logs/service-last.log
 Each log includes module id, script name, exit code, access mode, stdout, and stderr.
 
 Use it to verify install, enable/disable, Action, Service, WebUI, and banner rendering.
+
+### Signed direct updates
+
+Updates from a module's own URL require HTTPS, a higher numeric `versionCode`,
+and the same module ID. Include `updatePublicKey` in the trusted initial
+`module.prop` as a Base64-encoded X.509 SubjectPublicKeyInfo RSA public key
+(2048 bits or greater). The ZIP server returns the Base64-encoded SHA256withRSA
+signature over the ZIP bytes in the `X-Shevery-Module-Signature` response
+header. The installed module's key verifies the download before extraction.
+Modules distributed without an update key can be updated by manually installing
+a ZIP authenticated by their publisher.

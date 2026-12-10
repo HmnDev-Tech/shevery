@@ -10,6 +10,8 @@ import androidx.core.os.bundleOf
 import com.hamondev.shevery.api.SheveryApiConstants
 import com.hamondev.shevery.api.SheveryPrivilege
 import moe.shizuku.api.BinderContainer
+import moe.shizuku.manager.authorization.PermissionRequests
+import rikka.shizuku.server.ServerConstants
 import moe.shizuku.manager.utils.Logger.Companion.LOGGER
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuApiConstants.USER_SERVICE_ARG_TOKEN
@@ -77,9 +79,9 @@ class ShizukuManagerProvider : ShizukuProvider() {
         }
     }
 
-    private fun isCallerTrusted(): Boolean {
+    private fun isUserServiceSenderTrusted(): Boolean {
         val uid = Binder.getCallingUid()
-        if (uid == Process.myUid() || uid < Process.FIRST_APPLICATION_UID) return true
+        if (uid == Process.myUid() || uid in 0 until Process.FIRST_APPLICATION_UID) return true
 
         val ctx = context ?: return false
         return try {
@@ -120,18 +122,14 @@ class ShizukuManagerProvider : ShizukuProvider() {
             }
         }
 
-        // Injecting a server binder must never be possible from an ordinary app: that
-        // would replace the privileged channel. User-service attach is deliberately open
-        // because each token is bound to the service record created for its own package.
+        if (method == METHOD_SEND_BINDER || method == ServerConstants.METHOD_REGISTER_PERMISSION_REQUEST) {
+            enforceTrustedBinderSenderUid(Binder.getCallingUid(), Process.myUid())
+        }
         if (extras == null) return null
 
         return when (method) {
+            ServerConstants.METHOD_REGISTER_PERMISSION_REQUEST -> PermissionRequests.register(extras)
             METHOD_SEND_BINDER -> {
-                if (!isCallerTrusted()) {
-                    val callingUid = Binder.getCallingUid()
-                    LOGGER.w("ShizukuManagerProvider: rejected sendBinder from uid $callingUid")
-                    throw SecurityException("Unauthorized binder delivery from uid=$callingUid")
-                }
                 try {
                     extras.classLoader = BinderContainer::class.java.classLoader
                     val container = extras.getParcelable<BinderContainer>(EXTRA_BINDER_SHEVERY)
@@ -161,7 +159,7 @@ class ShizukuManagerProvider : ShizukuProvider() {
                 }
             }
             METHOD_SEND_USER_SERVICE -> {
-                if (!isCallerTrusted()) {
+                if (!isUserServiceSenderTrusted()) {
                     val callingUid = Binder.getCallingUid()
                     LOGGER.w("ShizukuManagerProvider: rejected sendUserService from uid $callingUid")
                     throw SecurityException("Unauthorized binder delivery from uid=$callingUid")
@@ -186,7 +184,7 @@ class ShizukuManagerProvider : ShizukuProvider() {
                             putParcelable(EXTRA_BINDER_SHEVERY, container)
                         }
                     } catch (e: Throwable) {
-                        LOGGER.e(e, "attachUserService fast-path $token")
+                        LOGGER.e(e, "attachUserService fast-path")
                         null
                     }
                 }
@@ -205,7 +203,7 @@ class ShizukuManagerProvider : ShizukuProvider() {
                             reply!!.putParcelable(EXTRA_BINDER, container)
                             reply!!.putParcelable(EXTRA_BINDER_SHEVERY, container)
                         } catch (e: Throwable) {
-                            LOGGER.e(e, "attachUserService $token")
+                            LOGGER.e(e, "attachUserService")
                             reply = null
                         }
 

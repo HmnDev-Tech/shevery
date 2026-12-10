@@ -22,7 +22,6 @@ import java.util.List;
 
 import moe.shizuku.common.util.InstalledPackagesCompat;
 import rikka.hidden.compat.PackageManagerApis;
-import rikka.hidden.compat.UserManagerApis;
 import rikka.shizuku.server.ktx.HandlerKt;
 import rikka.shizuku.server.util.Android17Compat;
 
@@ -112,7 +111,7 @@ public class ShizukuConfigManager extends ConfigManager {
             }
         });
 
-        for (int userId : UserManagerApis.getUserIdsNoThrow()) {
+        for (int userId : ShizukuService.getUserIdsNoThrow()) {
             for (PackageInfo pi : InstalledPackagesCompat.getInstalledPackagesNoThrow(PackageManager.GET_PERMISSIONS, userId)) {
                 if (pi == null
                         || pi.applicationInfo == null

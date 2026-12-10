@@ -361,6 +361,24 @@ class ApplicationManagementActivity : AppActivity() {
                                         showAddAppDialog = true
                                     }
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.permission_manager_title)) },
+                                    leadingIcon = {
+                                        ShizukuIcon(R.drawable.ic_security_24dp, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        AuthManager.executeWithAuth(
+                                            activity = this@ApplicationManagementActivity,
+                                            action = SecuritySettings.ProtectedAction.PERMISSIONS
+                                        ) {
+                                            startActivity(Intent(
+                                                this@ApplicationManagementActivity,
+                                                PermissionManagerActivity::class.java
+                                            ))
+                                        }
+                                    }
+                                )
                                 if (packages.isNotEmpty()) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.app_management_select_all)) },

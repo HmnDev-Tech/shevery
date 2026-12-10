@@ -5,6 +5,7 @@
 
 package moe.shizuku.manager.module.update
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +38,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.content.Intent
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
@@ -100,14 +103,13 @@ fun AppUpdateSettingsGroup() {
             )
         }
         Surface(
-            onClick = { showPendingInstall.value = true },
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.primaryContainer,
             tonalElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.fillMaxWidth().clickable { showPendingInstall.value = true }.padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -269,7 +271,6 @@ internal fun SheveryAppUpdateDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val apkFile = remember { File(context.cacheDir, "shevery-app-update.apk") }
 
     var phase by remember(result) { mutableStateOf(AppUpdatePhase.Idle) }
     var progress by remember(result) { mutableStateOf(-1f) } // -1 = unknown length (indeterminate)
@@ -280,7 +281,10 @@ internal fun SheveryAppUpdateDialog(
             phase = AppUpdatePhase.Downloading
             progress = -1f
             errorMessage = null
+            var temporaryApk: File? = null
             try {
+                val apkFile = File.createTempFile("shevery-app-update-", ".apk", context.cacheDir)
+                temporaryApk = apkFile
                 AppUpdateDownloader.downloadToFile(
                     url = result.downloadUrl!!,
                     targetFile = apkFile,
@@ -292,10 +296,15 @@ internal fun SheveryAppUpdateDialog(
                 when (val outcome = AppUpdateInstaller.install(context.applicationContext, apkFile)) {
 
                     is AppUpdateInstaller.Result.UserActionRequired -> {
-                        outcome.confirmIntent?.let { confirm ->
-                            runCatching {
-                                context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        try {
+                            context.startActivity(outcome.confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    context.packageManager.packageInstaller.abandonSession(outcome.sessionId)
+                                }
                             }
+                            throw e
                         }
                         onDismiss()
                     }
@@ -309,18 +318,17 @@ internal fun SheveryAppUpdateDialog(
                         onDismiss()
                     }
                     is AppUpdateInstaller.Result.Failed -> {
-                        apkFile.delete()
                         phase = AppUpdatePhase.Failed
                         errorMessage = outcome.message
                     }
                 }
             } catch (e: CancellationException) {
-                apkFile.delete()
                 throw e
             } catch (e: Exception) {
-                apkFile.delete()
                 phase = AppUpdatePhase.Failed
                 errorMessage = e.message ?: e.javaClass.simpleName
+            } finally {
+                temporaryApk?.delete()
             }
         }
     }

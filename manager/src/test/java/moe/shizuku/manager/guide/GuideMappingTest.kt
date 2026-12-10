@@ -19,7 +19,6 @@ class GuideMappingTest {
             SettingsSection.DEVICE_OWNER to GuideTopic.DEVICE_OWNER,
             SettingsSection.MODULES to GuideTopic.MODULE_POLICY,
             SettingsSection.UPDATES to GuideTopic.UPDATES,
-            SettingsSection.AI to GuideTopic.COMMANDIUM,
             SettingsSection.BACKUPS to GuideTopic.SETTINGS,
             SettingsSection.AUTOMATION to GuideTopic.CONNECTORS,
             SettingsSection.EXTRAS to GuideTopic.FAQ,
@@ -44,7 +43,7 @@ class GuideMappingTest {
     @Test
     fun catalogCoversWikiTopicsAndScreensWithoutDedicatedPages() {
         val wikiPages = setOf(
-            "Installation", "Comput", "Commandium", "ADB-Modules", "Module-catalog",
+            "Installation", "ADB-Modules", "Module-catalog",
             "Updates", "Dhizuku", "Settings", "Connectors", "App-authorization",
             "Tasker-Plugin", "Intents", "Module-policy", "FAQ", "How-it-works",
             "Publishing-a-module", "Build-from-source"

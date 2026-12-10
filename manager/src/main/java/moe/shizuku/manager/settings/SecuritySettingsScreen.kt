@@ -58,7 +58,7 @@ fun SecuritySettingsContent() {
                                         SecuritySettings.isAuthEnabled = true
                                         isAuthEnabled = true
                                     } else {
-                                        Toast.makeText(context, "Authentication failed", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, R.string.security_auth_failed, Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             )

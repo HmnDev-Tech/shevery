@@ -14,7 +14,6 @@
 
     <string name="guide_category_all">Все</string>
     <string name="guide_category_getting_started">Начало работы</string>
-    <string name="guide_category_terminal_ai">Терминал и ИИ</string>
     <string name="guide_category_modules">Модули и каталог</string>
     <string name="guide_category_system_security">Система и безопасность</string>
     <string name="guide_category_automation_extras">Автоматизация и доп.</string>
@@ -30,20 +29,8 @@
     <string name="guide_wireless_debugging_instructions">Подключитесь к Wi-Fi, включите беспроводную отладку в параметрах разработчика и пройдите встроенный туториал сопряжения, введя порт сопряжения и 6-значный код. Затем нажмите «Запустить» на главном экране.</string>
     <string name="guide_wireless_debugging_caution">Порт сопряжения отличается от порта подключения. Не гасите экран при сопряжении, выдайте доступ к Wi-Fi рядом (Android 13+) или локальной сети (Android 17+) и используйте только доверенный Wi-Fi.</string>
 
-    <string name="guide_comput_title">Терминал Comput</string>
-    <string name="guide_comput_overview">Встроенная консоль оболочки, выполняющая команды через сервер Shevery с цветным выводом в реальном времени, шаблонами, JSON-макросами, историей и поиском по выводу.</string>
-    <string name="guide_comput_instructions">Запустите сервер и откройте «Терминал». Вводите команды, выбирайте пресеты, записывайте макросы или включите режим ADB для автоочистки префикса adb shell. Кнопка остановки завершает команду (код 124).</string>
-    <string name="guide_comput_caution">Команды выполняются с правами ADB shell или root сервера. На устройстве вместо adb install используйте pm install; операции со стороны ПК (push/pull) по-прежнему требуют компьютер.</string>
 
-    <string name="guide_commandium_title">ИИ Commandium</string>
-    <string name="guide_commandium_overview">Преобразует текстовые задачи в команды Android toybox и объясняет ошибки выполнения команд прямо в Comput.</string>
-    <string name="guide_commandium_instructions">В «Настройки → ИИ → Провайдер ИИ» выберите один из 11 пресетов (Gemini, OpenRouter, OpenAI, DeepSeek, Groq и др.) или свой OpenAI-совместимый URL. Открывайте Commandium из Comput или жмите «Объяснить с ИИ» при сбоях.</string>
-    <string name="guide_commandium_caution">API-ключи шифруются в AndroidKeyStore (AES/GCM), но запросы и вывод команд отправляются выбранному провайдеру. Не передавайте секреты и держите ReCommand включённым.</string>
 
-    <string name="guide_comput_agent_title">ИИ-агент Comput</string>
-    <string name="guide_comput_agent_overview">Пошаговый ассистент в Comput: строит план до 10 шагов (shell-команды и сервисы модулей), выполняет их с подтверждением, хранит историю чатов и подводит итог.</string>
-    <string name="guide_comput_agent_instructions">Откройте Comput → Агент, опишите цель и выберите режим в «Настройки → ИИ»: Безопасный (подтверждать каждый шаг), Турбо (автозапуск) или Выборочный (3/5/10 шагов). История позволяет продолжить любой диалог.</string>
-    <string name="guide_comput_agent_caution">Десктопные утилиты (apt, systemctl, iptables) запрещены в пользу команд Android toybox. Всегда проверяйте или редактируйте шаг через «Разрешить / Изменить» в безопасном режиме.</string>
 
     <string name="guide_modules_title">ADB-модули</string>
     <string name="guide_modules_overview">ZIP-расширения со скриптами и WebUI, распаковываемые в приватное хранилище adb_modules и запускаемые через активный ADB/root сервер (без mount-хуков Magisk).</string>
@@ -52,8 +39,8 @@
 
     <string name="guide_catalog_title">Каталог модулей</string>
     <string name="guide_catalog_overview">Ищет репозитории GitHub с тегом shevery-modules (кэш 6 ч, до 4 модулей от автора кроме HmnDev-Tech) и ставит их из исходников или ZIP-релиза.</string>
-    <string name="guide_catalog_instructions">Откройте «Каталог» в разделе ADB-модулей, сортируйте по звёздам или новизне и изучайте описание до установки. Режим установки и GitHub PAT настраиваются в «Настройки → Обновления → Обновления модулей».</string>
-    <string name="guide_catalog_caution">Анонимный лимит GitHub — 60 запросов/ч; токен ghp_ или github_pat_ поднимает его до 5000 запросов/ч, хранится в EncryptedSharedPreferences и отправляется только на api.github.com.</string>
+    <string name="guide_catalog_instructions">Откройте «Каталог» в разделе ADB-модулей и изучите описание перед установкой. Вход в GitHub доступен в разделе «Настройки → Модули».</string>
+    <string name="guide_catalog_caution">Shevery использует аккаунт GitHub для чтения публичного каталога.</string>
 
     <string name="guide_updates_title">Обновления приложения и модулей</string>
     <string name="guide_updates_overview">Проверяет релизы Shevery на GitHub (Stable или Beta) и ищет обновления модулей по цепочке: updateJson → каталог → последний релиз GitHub.</string>
