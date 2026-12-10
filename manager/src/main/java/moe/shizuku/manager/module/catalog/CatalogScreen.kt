@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -139,14 +140,14 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
     var detailModule by remember { mutableStateOf<DiscoveredModule?>(null) }
     var installing by remember { mutableStateOf<String?>(null) }
     var installSuccess by remember { mutableStateOf(false) }
-    var token by remember { mutableStateOf<String?>(TokenStore.getToken(context)) }
+    var loginGeneration by remember { mutableIntStateOf(0) }
     var pendingDangerModule by remember { mutableStateOf<DiscoveredModule?>(null) }
     var showDangerDialog by remember { mutableStateOf(false) }
     var oversizedBannerBytes by remember { mutableStateOf<Long?>(null) }
     val client = remember { OkHttpClient() }
 
-    LaunchedEffect(token) {
-        if (token.isNullOrBlank()) {
+    LaunchedEffect(loginGeneration) {
+        if (!TokenStore.hasSession(context)) {
             showTokenDialog = true
             isLoading = false
         } else {
@@ -155,6 +156,7 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
             try {
                 val loaded = discoveryManager.getModules(forceRefresh = false)
                 modules = loaded
+                if (!TokenStore.hasSession(context)) showTokenDialog = true
                 if (loaded.isEmpty()) {
                     error = discoveryManager.error.value
                 }
@@ -246,6 +248,7 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
                             try {
                                 val refreshed = discoveryManager.getModules(forceRefresh = true)
                                 modules = refreshed
+                                if (!TokenStore.hasSession(context)) showTokenDialog = true
                                 if (refreshed.isEmpty()) {
                                     error = discoveryManager.error.value
                                 }
@@ -278,8 +281,8 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
 
         if (showTokenDialog) {
             GitHubSignInDialog(
-                onDismiss = { showTokenDialog = false; if (TokenStore.getToken(context).isNullOrBlank()) onNavigateUp() },
-                onConnected = { token = TokenStore.getToken(context); showTokenDialog = false }
+                onDismiss = { showTokenDialog = false; if (!TokenStore.hasSession(context)) onNavigateUp() },
+                onConnected = { loginGeneration++; showTokenDialog = false }
             )
         }
 

@@ -2,6 +2,7 @@ package moe.shizuku.manager.module.discovery
 
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,11 +30,6 @@ class ModuleDiscoveryManager private constructor(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     )
 
-    private fun authHeader(): String? {
-        val token = TokenStore.getToken(appContext)
-        return if (!token.isNullOrBlank()) "Bearer $token" else null
-    }
-
     private val _modules = MutableStateFlow<List<DiscoveredModule>>(emptyList())
     val modules: StateFlow<List<DiscoveredModule>> = _modules.asStateFlow()
 
@@ -55,12 +51,14 @@ class ModuleDiscoveryManager private constructor(context: Context) {
         _error.value = null
 
         try {
-            val repos = searchRepos()
-            val modules = validateRepos(repos)
+            val (repos, token) = searchRepos("topic:shevery-modules&sort=stars&per_page=100")
+            val modules = validateRepos(repos, token)
             cache.save(modules)
             _modules.value = modules
             _error.value = null
             modules
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Discovery refresh failed", e)
             val cached = cache.load()
@@ -87,34 +85,38 @@ class ModuleDiscoveryManager private constructor(context: Context) {
         return refresh()
     }
 
-    private fun searchRepos(): List<GitHubRepo> {
-        val url = "https://api.github.com/search/repositories" +
-                "?q=topic:shevery-modules&sort=stars&per_page=100"
-
-        val builder = Request.Builder()
-            .url(url)
+    private suspend fun searchRepos(query: String): Pair<List<GitHubRepo>, String?> {
+        val request = Request.Builder()
+            .url("https://api.github.com/search/repositories?q=$query")
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
+            .build()
 
-        authHeader()?.let { builder.header("Authorization", it) }
+        fun search(token: String?) = client.newCall(request.newBuilder().apply {
+            if (token != null) header("Authorization", "Bearer $token")
+        }.build()).execute()
 
-        val request = builder.build()
-
-        val response = client.newCall(request).execute()
-        rateLimit.update(response.headers)
-
-        if (!response.isSuccessful) {
-            throw IllegalStateException("GitHub search failed: ${response.code}")
+        var token = TokenStore.getToken(appContext)
+        var response = search(token)
+        val rejectedToken = token
+        if (response.code == 401 && rejectedToken != null) {
+            response.close()
+            token = TokenStore.getToken(appContext, rejectedToken)
+            response = search(token)
         }
 
-        val body = response.body?.string() ?: throw IllegalStateException("Empty response")
-        val searchResponse = json.decodeFromString<SearchResponse>(body)
-        return searchResponse.items.filter { !it.archived && !it.fork }
+        return response.use {
+            rateLimit.update(it.headers)
+            if (!it.isSuccessful) throw IllegalStateException("GitHub search failed: ${it.code}")
+            val body = it.body?.string() ?: throw IllegalStateException("Empty response")
+            val searchResponse = json.decodeFromString<SearchResponse>(body)
+            searchResponse.items.filter { repo -> !repo.archived && !repo.fork } to token
+        }
     }
 
-    private fun validateRepos(repos: List<GitHubRepo>): List<DiscoveredModule> {
+    private fun validateRepos(repos: List<GitHubRepo>, token: String?): List<DiscoveredModule> {
         val modules = mutableListOf<DiscoveredModule>()
-        val auth = authHeader()
+        val auth = token?.let { "Bearer $it" }
         val moduleCountByOwner = mutableMapOf<String, Int>()
         val skippedOwners = mutableSetOf<String>()
 
@@ -185,38 +187,15 @@ class ModuleDiscoveryManager private constructor(context: Context) {
 
         return withContext(Dispatchers.IO) {
             try {
-                val repos = searchReposByOwner(OFFICIAL_OWNER)
-                val modules = validateRepos(repos)
-                modules
+                val (repos, token) = searchRepos("topic:shevery-modules+user:$OFFICIAL_OWNER&sort=stars&per_page=30")
+                validateRepos(repos, token)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to fetch official modules", e)
                 emptyList()
             }
         }
-    }
-
-    private fun searchReposByOwner(owner: String): List<GitHubRepo> {
-        val url = "https://api.github.com/search/repositories" +
-                "?q=topic:shevery-modules+user:$owner&sort=stars&per_page=30"
-
-        val builder = Request.Builder()
-            .url(url)
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
-
-        authHeader()?.let { builder.header("Authorization", it) }
-
-        val request = builder.build()
-        val response = client.newCall(request).execute()
-        rateLimit.update(response.headers)
-
-        if (!response.isSuccessful) {
-            throw IllegalStateException("GitHub search failed: ${response.code}")
-        }
-
-        val body = response.body?.string() ?: throw IllegalStateException("Empty response")
-        val searchResponse = json.decodeFromString<SearchResponse>(body)
-        return searchResponse.items.filter { !it.archived && !it.fork }
     }
 
     companion object {

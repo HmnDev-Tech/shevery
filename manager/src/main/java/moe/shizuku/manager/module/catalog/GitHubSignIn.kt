@@ -35,7 +35,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-private object GitHubSignIn {
+internal object GitHubSignIn {
     const val DEVICE_URL = "https://github.com/login/device"
     val configured: Boolean get() = BuildConfig.GITHUB_OAUTH_CLIENT_ID.isNotBlank()
     private val http = OkHttpClient.Builder()
@@ -48,7 +48,42 @@ private object GitHubSignIn {
         val deadline: Long,
     )
 
-    class Session(val token: String, val login: String, val expiresAt: Long?)
+    class Credentials(
+        val accessToken: String,
+        val expiresAt: Long?,
+        val refreshToken: String?,
+        val refreshExpiresAt: Long?,
+    )
+
+    class Session(val credentials: Credentials, val login: String)
+
+    private fun credentials(result: JSONObject): Credentials {
+        val token = result.getString("access_token")
+        check(token.isNotBlank() && result.optString("scope").isBlank())
+        val now = System.currentTimeMillis()
+        return Credentials(
+            token,
+            result.optLong("expires_in").takeIf { it > 0 }?.let { now + it * 1000 },
+            result.optString("refresh_token").takeIf { it.isNotBlank() },
+            result.optLong("refresh_token_expires_in").takeIf { it > 0 }?.let { now + it * 1000 },
+        )
+    }
+
+    suspend fun refresh(clientId: String, refreshToken: String): Credentials? {
+        val form = FormBody.Builder()
+            .add("client_id", clientId)
+            .add("grant_type", "refresh_token")
+            .add("refresh_token", refreshToken)
+            .build()
+        val result = post("https://github.com/login/oauth/access_token", form)
+        return when (result.optString("error")) {
+            "bad_refresh_token" -> null
+            "" -> credentials(result).also {
+                check(it.refreshToken != null && it.expiresAt != null)
+            }
+            else -> throw IOException("GitHub could not renew the session")
+        }
+    }
 
     class Denied : IOException()
     class Expired : IOException()
@@ -79,13 +114,10 @@ private object GitHubSignIn {
                 "access_denied" -> throw Denied()
                 "expired_token" -> throw Expired()
                 "" -> {
-                    val token = result.getString("access_token")
-                    check(token.isNotBlank() && result.optString("scope").isBlank())
-                    val expiresAt = result.optLong("expires_in").takeIf { it in 1..86400 }
-                        ?.let { System.currentTimeMillis() + it * 1000 }
+                    val credentials = credentials(result)
                     val user = request(Request.Builder().url("https://api.github.com/user")
-                        .header("Authorization", "Bearer $token").build())
-                    return Session(token, user.getString("login"), expiresAt)
+                        .header("Authorization", "Bearer ${credentials.accessToken}").build())
+                    return Session(credentials, user.getString("login"))
                 }
                 else -> throw IOException("GitHub authorization failed")
             }
@@ -94,14 +126,17 @@ private object GitHubSignIn {
     }
 
     private suspend fun post(url: String, form: FormBody): JSONObject =
-        request(Request.Builder().url(url).post(form).build())
+        request(Request.Builder().url(url).post(form).build(), oauth = true)
 
-    private suspend fun request(request: Request): JSONObject = withContext(Dispatchers.IO) {
-        http.newCall(request.newBuilder().header("Accept", "application/json").build()).execute().use {
-            if (!it.isSuccessful) throw IOException("GitHub returned HTTP ${it.code}")
-            JSONObject(it.body?.string().orEmpty())
+    private suspend fun request(request: Request, oauth: Boolean = false): JSONObject =
+        withContext(Dispatchers.IO) {
+            http.newCall(request.newBuilder().header("Accept", "application/json").build()).execute().use {
+                if (!it.isSuccessful && !(oauth && (it.code == 400 || it.code == 401))) {
+                    throw IOException("GitHub returned HTTP ${it.code}")
+                }
+                JSONObject(it.body?.string().orEmpty())
+            }
         }
-    }
 }
 
 @Composable
@@ -154,9 +189,7 @@ internal fun GitHubSignInDialog(onDismiss: () -> Unit, onConnected: () -> Unit) 
                                 val pending = GitHubSignIn.start()
                                 challenge = pending
                                 val session = GitHubSignIn.complete(pending)
-                                withContext(Dispatchers.IO) {
-                                    TokenStore.setOAuthToken(context, session.token, session.login, session.expiresAt)
-                                }
+                                TokenStore.setOAuthToken(context, session)
                                 onConnected()
                             } catch (e: CancellationException) {
                                 throw e
@@ -182,7 +215,8 @@ internal fun GitHubSignInDialog(onDismiss: () -> Unit, onConnected: () -> Unit) 
 @Composable
 internal fun GitHubAccountSettings() {
     val context = LocalContext.current
-    var connected by remember { mutableStateOf(!TokenStore.getToken(context).isNullOrBlank()) }
+    val scope = rememberCoroutineScope()
+    var connected by remember { mutableStateOf(TokenStore.hasSession(context)) }
     var login by remember { mutableStateOf(TokenStore.getLogin(context)) }
     var showDialog by remember { mutableStateOf(false) }
 
@@ -200,9 +234,12 @@ internal fun GitHubAccountSettings() {
                 title = stringResource(R.string.github_oauth_disconnect),
                 summary = stringResource(R.string.github_oauth_disconnect_description),
                 onClick = {
-                    TokenStore.clearToken(context)
-                    connected = false
-                    login = null
+                    scope.launch {
+                        if (TokenStore.clearToken(context)) {
+                            connected = false
+                            login = null
+                        }
+                    }
                 }
             )
         }
@@ -212,7 +249,7 @@ internal fun GitHubAccountSettings() {
         GitHubSignInDialog(
             onDismiss = { showDialog = false },
             onConnected = {
-                connected = !TokenStore.getToken(context).isNullOrBlank()
+                connected = TokenStore.hasSession(context)
                 login = TokenStore.getLogin(context)
                 showDialog = false
             }
