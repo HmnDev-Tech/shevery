@@ -391,6 +391,7 @@ object ModuleSettings {
     private const val KEY_APP_UPDATE_CHANNEL = "app_update_channel"
     private const val KEY_APP_UPDATE_AUTO_CHECK = "app_update_auto_check"
     private const val KEY_APP_UPDATE_FREQUENCY = "app_update_frequency"
+    private const val KEY_APP_USE_DEVICE_INSTALLER = "app_update_use_device_installer"
     private const val KEY_APP_LAST_CHECK_TIME = "app_last_check_time"
 
     enum class AppUpdateChannel(
@@ -415,6 +416,13 @@ object ModuleSettings {
 
     fun setAppUpdateChannel(channel: AppUpdateChannel) {
         ShizukuSettings.getPreferences().edit().putString(KEY_APP_UPDATE_CHANNEL, channel.value).apply()
+    }
+
+    fun useDeviceUpdateInstaller(): Boolean =
+        ShizukuSettings.getPreferences().getBoolean(KEY_APP_USE_DEVICE_INSTALLER, false)
+
+    fun setUseDeviceUpdateInstaller(enabled: Boolean) {
+        ShizukuSettings.getPreferences().edit().putBoolean(KEY_APP_USE_DEVICE_INSTALLER, enabled).apply()
     }
 
     fun isAppUpdateAutoCheckEnabled(): Boolean {

@@ -530,6 +530,16 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="shevery_update_available_msg">Version %1$s is available (current: %2$s)</string>
     <string name="shevery_update_download_apk">Download APK</string>
     <string name="shevery_update_view_release">View on GitHub</string>
+    <string name="shevery_update_device_installer">Use device APK installer</string>
+    <string name="shevery_update_device_installer_summary">Open updates with the device’s default APK installer.</string>
+    <string name="shevery_update_choose_installer">Choose an installer</string>
+    <string name="shevery_update_save_apk">Save APK</string>
+    <string name="shevery_update_saving_apk">Saving update APK…</string>
+    <string name="shevery_update_apk_saved">Update APK saved</string>
+    <string name="shevery_update_action_failed">Could not prepare update</string>
+    <string name="shevery_update_invalid_apk">The APK does not match the installed Shevery package and signature.</string>
+    <string name="shevery_update_installer_unavailable">No app can open APK files on this device. You can save the APK instead.</string>
+    <string name="shevery_update_save_failed">Could not save the update APK.</string>
     <string name="shevery_update_download_install">Download &amp; Install</string>
     <string name="shevery_update_downloading_title">Downloading update…</string>
     <string name="shevery_update_download_progress">%1$d%% downloaded</string>

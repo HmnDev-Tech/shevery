@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -52,6 +53,7 @@ object AppUpdateDownloader {
                         val buffer = ByteArray(64 * 1024)
                         var read = 0L
                         while (true) {
+                            ensureActive()
                             val n = input.read(buffer)
                             if (n < 0) break
                             read += n

@@ -422,6 +422,16 @@
         </receiver>
 
         <provider
+            android:name=".module.update.AppUpdateFileProvider"
+            android:authorities="${applicationId}.update-apk"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_apk_paths" />
+        </provider>
+
+        <provider
             android:name=".ShizukuManagerProvider"
             android:authorities="${applicationId}.shevery;${applicationId}.shizuku"
             android:directBootAware="true"

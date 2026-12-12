@@ -468,6 +468,16 @@
     <string name="shevery_update_available_msg">Доступна версия %1$s (текущая: %2$s)</string>
     <string name="shevery_update_download_apk">Скачать APK</string>
     <string name="shevery_update_view_release">Открыть на GitHub</string>
+    <string name="shevery_update_device_installer">Использовать установщик APK устройства</string>
+    <string name="shevery_update_device_installer_summary">Открывать обновления в установщике APK, выбранном на устройстве по умолчанию.</string>
+    <string name="shevery_update_choose_installer">Выбрать установщик</string>
+    <string name="shevery_update_save_apk">Сохранить APK</string>
+    <string name="shevery_update_saving_apk">Сохранение APK обновления…</string>
+    <string name="shevery_update_apk_saved">APK обновления сохранён</string>
+    <string name="shevery_update_action_failed">Не удалось подготовить обновление</string>
+    <string name="shevery_update_invalid_apk">Пакет или подпись APK не совпадают с установленным приложением Shevery.</string>
+    <string name="shevery_update_installer_unavailable">На устройстве нет приложения для открытия APK. Вы можете сохранить файл.</string>
+    <string name="shevery_update_save_failed">Не удалось сохранить APK обновления.</string>
     <string name="shevery_update_download_install">Скачать и установить</string>
     <string name="shevery_update_downloading_title">Загрузка обновления…</string>
     <string name="shevery_update_download_progress">Загружено %1$d%%</string>
