@@ -15,7 +15,7 @@
     <string name="home_adb_button_view_help">مطالعه راهنما</string>
     <string name="home_adb_button_view_command">مشاهده دستور</string>
     <string name="home_adb_dialog_view_command_notice">ملاحظات دیگری نیز وجود دارد؛ لطفاً ابتدا تأیید کنید که راهنما را خوانده‌اید.</string>
-    <string name="home_adb_dialog_view_command_message">&lt;font face="monospace"&gt;%1$s&lt;/font&gt;&lt;br/&gt;&lt;br/&gt;* ملاحظات دیگری نیز وجود دارد، لطفاً تأیید کنید که ابتدا راهنما را خوانده اید.</string>
+    <string name="home_adb_dialog_view_command_message">&lt;font face="monospace"&gt;%1$s&lt;/font&gt;&lt;br/&gt;&lt;br/&gt;* ملاحظات دیگری نیز وجود دارد، لطفاً تأیید کنید که ابتدا راهنما را خوانده‌اید.</string>
     <string name="home_adb_dialog_view_command_copy_button">کپی</string>
     <string name="home_adb_dialog_view_command_button_send">ارسال</string>
     <string name="home_wireless_adb_title">شروع از طریق اشکال‌زدایی بی‌سیم</string>
