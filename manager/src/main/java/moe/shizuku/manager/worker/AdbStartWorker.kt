@@ -230,7 +230,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
             // when a configured TCP port (e.g. 5555) is already listening so we don't
             // restart adbd mid-session.
             if (liveTcpPort <= 0) {
-                AdbArm.arm(applicationContext)
+                AdbArm.arm(applicationContext, wireless = !directTcpOnly)
                 if (useDirectTcp) liveTcpPort = EnvironmentUtils.getLiveAdbTcpPort()
             }
 
