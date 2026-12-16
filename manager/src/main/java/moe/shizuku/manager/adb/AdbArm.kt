@@ -69,15 +69,19 @@ object AdbArm {
      * Turn USB debugging + wireless debugging on. Idempotent: writing a value
      * that is already set is a no-op for both paths.
      *
+     * @param wireless false leaves `adb_wifi_enabled` alone, for starts over a fixed TCP port.
+     *
      * @return the method used, or [Method.NONE] when neither path is available
      *         (in which case nothing was written).
      */
-    fun arm(context: Context): Method {
+    fun arm(context: Context, wireless: Boolean = true): Method {
         val app = context.applicationContext
         val method = method(app)
         when (method) {
-            Method.WRITE_SECURE_SETTINGS -> writeWithSecureSettings(app)
-            Method.DEVICE_OWNER -> DeviceOwnerManager.enableAdbViaDpm(app)
+            Method.WRITE_SECURE_SETTINGS -> writeWithSecureSettings(app, wireless)
+            Method.DEVICE_OWNER ->
+                if (wireless) DeviceOwnerManager.enableAdbViaDpm(app)
+                else setUsbDebuggingEnabled(app, true)
             Method.NONE -> Log.d(TAG, "cannot arm adbd: no WRITE_SECURE_SETTINGS and not device owner")
         }
         return method
@@ -162,11 +166,11 @@ object AdbArm {
      * immortal (default is 7 days). This key is deliberately NOT attempted on
      * the Device Owner path.
      */
-    private fun writeWithSecureSettings(context: Context): Boolean {
+    private fun writeWithSecureSettings(context: Context, wireless: Boolean): Boolean {
         return try {
             val cr = context.contentResolver
             Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 1)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (wireless && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Settings.Global.putInt(cr, ADB_WIFI_ENABLED, 1)
             }
             Settings.Global.putLong(cr, ADB_ALLOWED_CONNECTION_TIME, 0L)
