@@ -2,10 +2,8 @@ package moe.shizuku.manager.module
 
 import android.os.ParcelFileDescriptor
 import android.webkit.JavascriptInterface
-import com.hamondev.shevery.api.SheveryPrivilege
-import moe.shizuku.server.IShizukuService
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
-import rikka.shizuku.Shizuku
 import java.io.BufferedInputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -56,6 +54,8 @@ class ModuleJsBridge(
     @JavascriptInterface
     fun getModuleInfo(): String {
         if (!isOriginValid()) return "{}"
+        val uid = runCatching { ModuleShellWorkspace.service()?.uid }.getOrNull()
+        val runtime = ModuleShellWorkspace.directory(module, uid)
         return JSONObject().apply {
             put("ok", true)
             put("id", module.id)
@@ -64,8 +64,8 @@ class ModuleJsBridge(
             put("versionCode", module.versionCode ?: 0)
             put("author", module.author ?: "")
             put("enabled", module.enabled)
-            put("webRoot", module.webRoot?.absolutePath ?: "")
-            put("moduleDir", module.directory.absolutePath)
+            put("webRoot", module.webRoot?.relativeTo(module.directory)?.let(runtime::resolve)?.absolutePath ?: "")
+            put("moduleDir", runtime.absolutePath)
             put("accessMode", ModuleSettings.getAccessMode().value)
             put("trusted", ModuleSettings.isModuleTrusted(module.id))
             put("background", ModuleSettings.canRunBackground(module))
@@ -170,18 +170,18 @@ class ModuleJsBridge(
             }
         }
 
-        val binder = SheveryPrivilege.getBinder() ?: Shizuku.getBinder() ?: return shellError("Shevery service is not running.")
+        val service = ModuleShellWorkspace.service() ?: return shellError("Shevery service is not running.")
 
         val result = JSONObject()
         return try {
-            val service = IShizukuService.Stub.asInterface(binder)
             AdbModuleManager.ensureAdbShim(service)
-            val cwd = resolveModuleDirectory(options.cwd)
-            val env = buildEnvironment(mode, cwd, options.extraEnv)
+            val relativeCwd = resolveModuleDirectory(options.cwd).relativeTo(module.directory)
+            val runtime = runBlocking { ModuleShellWorkspace.prepare(module, service) }
+            val env = buildEnvironment(mode, runtime, runtime.resolve(relativeCwd), options.extraEnv)
             val wrappedCommand = buildString {
                 appendLine("export PATH=\"/data/local/tmp/shevery/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin:\$PATH\"")
                 appendLine("ui_print() { echo \"\$@\"; }")
-                appendLine("cd \"\$SHIZUKU_EXEC_CWD\" 2>/dev/null || cd /data/local/tmp 2>/dev/null || true")
+                appendLine("cd \"\$SHIZUKU_EXEC_CWD\" || exit 1")
                 appendLine(command)
             }
             val remote = service.newProcess(
@@ -242,6 +242,7 @@ class ModuleJsBridge(
 
     private fun buildEnvironment(
         mode: ModuleSettings.AccessMode,
+        runtime: File,
         cwd: File,
         extraEnv: Map<String, String>
     ): Array<String> {
@@ -269,8 +270,8 @@ class ModuleJsBridge(
                 env[key] = value
             }
         }
-        env["MODDIR"] = module.directory.absolutePath
-        env["MODPATH"] = module.directory.absolutePath
+        env["MODDIR"] = runtime.absolutePath
+        env["MODPATH"] = runtime.absolutePath
         env["SHIZUKU_EXEC_CWD"] = cwd.absolutePath
         env["ASH_STANDALONE"] = "1"
         env["SHIZUKU_MODULE_ID"] = module.id
