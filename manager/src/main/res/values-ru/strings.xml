@@ -501,6 +501,7 @@
     <string name="modules_catalog">Каталог</string>
     <string name="modules_catalog_title">Каталог модулей</string>
     <string name="modules_catalog_empty">Модули не найдены</string>
+    <string name="modules_catalog_guest_limit">Гостевой лимит GitHub исчерпан. Войдите, чтобы обновить каталог сейчас, или повторите попытку после сброса лимита.</string>
     <string name="modules_catalog_empty_retry">Повторить попытку</string>
     <string name="modules_catalog_sort_newest">Новые</string>
     <string name="modules_catalog_sort_oldest">Старые</string>

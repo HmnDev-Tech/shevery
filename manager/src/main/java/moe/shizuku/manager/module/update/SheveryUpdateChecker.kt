@@ -2,6 +2,7 @@ package moe.shizuku.manager.module.update
 
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -12,6 +13,7 @@ import moe.shizuku.manager.module.catalog.TokenStore
 import moe.shizuku.manager.module.discovery.RateLimitTracker
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 @Serializable
@@ -25,7 +27,8 @@ data class SheveryAppUpdateResult(
     val htmlUrl: String?,
     val isPreRelease: Boolean,
     val publishedAt: String?,
-    val error: String? = null
+    val error: String? = null,
+    val retryable: Boolean = false
 )
 
 class SheveryUpdateChecker private constructor() {
@@ -44,9 +47,8 @@ class SheveryUpdateChecker private constructor() {
     ): SheveryAppUpdateResult = withContext(Dispatchers.IO) {
         val currentVersion = BuildConfig.VERSION_NAME
         val channel = forceChannel ?: ModuleSettings.getAppUpdateChannel()
-        val githubToken = TokenStore.getToken(context)
-
         try {
+            val githubToken = TokenStore.getToken(context)
             val url = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases"
             val request = buildGitHubRequest(url, githubToken)
             val response = client.newCall(request).execute()
@@ -64,7 +66,10 @@ class SheveryUpdateChecker private constructor() {
                         htmlUrl = null,
                         isPreRelease = false,
                         publishedAt = null,
-                        error = "HTTP ${resp.code}: ${resp.message}"
+                        error = "HTTP ${resp.code}: ${resp.message}",
+                        retryable = resp.code == 408 || resp.code == 429 || resp.code in 500..599 ||
+                            (resp.code == 403 && (resp.header("x-ratelimit-remaining") == "0" ||
+                                resp.header("retry-after") != null))
                     )
                 }
 
@@ -78,7 +83,8 @@ class SheveryUpdateChecker private constructor() {
                     htmlUrl = null,
                     isPreRelease = false,
                     publishedAt = null,
-                    error = "Empty response"
+                    error = "Empty response",
+                    retryable = true
                 )
 
                 val releases = json.decodeFromString<List<GitHubRelease>>(body)
@@ -125,6 +131,8 @@ class SheveryUpdateChecker private constructor() {
                     publishedAt = targetRelease.publishedAt
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to check Shevery update", e)
             SheveryAppUpdateResult(
@@ -137,7 +145,8 @@ class SheveryUpdateChecker private constructor() {
                 htmlUrl = null,
                 isPreRelease = false,
                 publishedAt = null,
-                error = e.message ?: "Unknown error"
+                error = e.message ?: "Unknown error",
+                retryable = e is IOException
             )
         }
     }

@@ -90,7 +90,7 @@ Working directory is the module directory.
 Environment variables:
 
 ```sh
-MODDIR=/data/user/0/<package>/files/adb_modules/<id>
+MODDIR=<module-runtime-directory>
 ASH_STANDALONE=1
 SHIZUKU_MODULE_ID=<id>
 SHIZUKU_MODULE_MODE=safe|custom|full
@@ -98,7 +98,11 @@ SHIZUKU_MODULE_TRUSTED=0|1
 SHIZUKU_MODULE_BACKGROUND=0|1
 ```
 
-Use `MODDIR` for all module-local files. Do not assume root paths such as `/data/adb/modules`.
+Use `MODDIR` for bundled module files. Do not hardcode it or assume root paths such as `/data/adb/modules`.
+In ADB shell mode each action, service invocation, and WebUI shell command gets a separate
+copy of the installed files. An update does not replace the files of an already-running
+invocation. Changes made to these copies are not saved back to the installation. Do not use
+`MODDIR` to persist state between invocations.
 
 ## Actions
 

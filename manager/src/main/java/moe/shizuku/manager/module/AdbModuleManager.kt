@@ -673,10 +673,10 @@ object AdbModuleManager {
         servicesStartedForBinder = false
     }
 
-    private fun runModuleScript(module: AdbModule, script: File, logFile: File): ModuleActionResult =
+    private suspend fun runModuleScript(module: AdbModule, script: File, logFile: File): ModuleActionResult =
         runModuleScriptStreaming(module, script, logFile, live = false, kind = ConsoleKind.ACTION)
 
-    private fun runModuleScriptStreaming(
+    private suspend fun runModuleScriptStreaming(
         module: AdbModule,
         script: File,
         logFile: File,
@@ -686,15 +686,37 @@ object AdbModuleManager {
         check(module.enabled) { "Module is disabled." }
         module.logsDir.mkdirs()
 
-        val scriptContent = try {
-            val bytes = script.readBytes()
-            var text = String(bytes, Charsets.UTF_8)
-            if (text.startsWith("\uFEFF")) text = text.substring(1)
-            text.replace("\r\n", "\n").replace("\r", "\n")
-        } catch (e: Exception) {
-            return ModuleActionResult(exitCode = -1, stdout = "", stderr = "Cannot read script: ${e.message}")
+        val binder = SheveryPrivilege.getBinder() ?: Shizuku.getBinder() ?: error("Shevery service is not running.")
+        val service = IShizukuService.Stub.asInterface(binder)
+        ensureAdbShim(service)
+        val (workspace, scriptContent) = ModuleShellWorkspace.prepare(module, service) { current ->
+            val currentScript = if (kind == ConsoleKind.SERVICE) {
+                check(ModuleSettings.canRunService(current) && ModuleSettings.canRunBackground(current)) {
+                    "Module service is blocked by module access policy."
+                }
+                current.serviceScript
+            } else {
+                check(ModuleSettings.canRunAction(current)) { "Module action is blocked by module access policy." }
+                current.actionScript
+            }
+            check(currentScript != null && currentScript.isFile) { "Module entry script is no longer available." }
+            currentScript.readText().removePrefix("\uFEFF").replace("\r\n", "\n").replace("\r", "\n")
         }
+        return workspace.use {
+            executeModuleScript(module, script, logFile, live, kind, service, it.directory, scriptContent)
+        }
+    }
 
+    private fun executeModuleScript(
+        module: AdbModule,
+        script: File,
+        logFile: File,
+        live: Boolean,
+        kind: ConsoleKind,
+        service: IShizukuService,
+        workingDirectory: File,
+        scriptContent: String
+    ): ModuleActionResult {
         val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
         val streamingBuffer = StringBuilder()
         if (live) {
@@ -718,12 +740,9 @@ object AdbModuleManager {
             )
         }
 
-        val binder = SheveryPrivilege.getBinder() ?: Shizuku.getBinder() ?: error("Shevery service is not running.")
-        val service = IShizukuService.Stub.asInterface(binder)
-        ensureAdbShim(service)
         val env = arrayOf(
-            "MODDIR=${module.directory.absolutePath}",
-            "MODPATH=${module.directory.absolutePath}",
+            "MODDIR=${workingDirectory.absolutePath}",
+            "MODPATH=${workingDirectory.absolutePath}",
             "ASH_STANDALONE=1",
             "SHIZUKU_MODULE_ID=${module.id}",
             "SHIZUKU_MODULE_MODE=${ModuleSettings.getAccessMode().value}",
@@ -737,7 +756,7 @@ object AdbModuleManager {
         val wrappedScript = buildString {
             appendLine("export PATH=\"/data/local/tmp/shevery/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin:\$PATH\"")
             appendLine("ui_print() { echo \"\$@\"; }")
-            appendLine("cd \"\$MODDIR\" 2>/dev/null || cd /data/local/tmp 2>/dev/null || true")
+            appendLine("cd \"\$MODDIR\" || exit 1")
             appendLine(scriptContent)
         }
         fun startProcess() = service.newProcess(arrayOf("sh", "-c", wrappedScript), env, "/data/local/tmp")

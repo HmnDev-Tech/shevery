@@ -1,6 +1,11 @@
 package moe.shizuku.manager.module
 
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import android.webkit.JavascriptInterface
 import com.hamondev.shevery.api.SheveryPrivilege
 import moe.shizuku.server.IShizukuService
@@ -150,14 +155,14 @@ class ModuleJsBridge(
         }
 
         val trusted = ModuleSettings.isModuleTrusted(module.id)
-        val mode = ModuleSettings.getAccessMode()
         if (!module.declaresShellBridge && !trusted) {
             return shellError("Permission denied: module.prop must declare usesShellBridge=true.")
         }
         if (!ModuleSettings.canExposeWebBridge(module)) {
             return shellError("Permission denied: WebUI shell bridge is blocked by module access policy.")
         }
-        if (ModuleSettings.canUseWebNetwork(module) || ModuleSettings.recommandForWebUi()) {
+        val confirmed = ModuleSettings.canUseWebNetwork(module) || ModuleSettings.recommandForWebUi()
+        if (confirmed) {
             val approved = commandReviewer?.confirmCommand(
                 ModuleCommandRequest(
                     module = module,
@@ -176,65 +181,78 @@ class ModuleJsBridge(
         return try {
             val service = IShizukuService.Stub.asInterface(binder)
             AdbModuleManager.ensureAdbShim(service)
-            val cwd = resolveModuleDirectory(options.cwd)
-            val env = buildEnvironment(mode, cwd, options.extraEnv)
-            val wrappedCommand = buildString {
-                appendLine("export PATH=\"/data/local/tmp/shevery/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin:\$PATH\"")
-                appendLine("ui_print() { echo \"\$@\"; }")
-                appendLine("cd \"\$SHIZUKU_EXEC_CWD\" 2>/dev/null || cd /data/local/tmp 2>/dev/null || true")
-                appendLine(command)
+            val (workspace, relativeCwd) = runBlocking(Dispatchers.IO) {
+                ModuleShellWorkspace.prepare(module, service) { current ->
+                    val currentTrusted = ModuleSettings.isModuleTrusted(current.id)
+                    require((current.declaresShellBridge || currentTrusted) && ModuleSettings.canExposeWebBridge(current)) {
+                        "Permission denied: module access policy changed."
+                    }
+                    // A page opened before a module replacement must not suddenly acquire
+                    // permission to run on new content with looser confirmation settings.
+                    require(confirmed || !(ModuleSettings.canUseWebNetwork(current) || ModuleSettings.recommandForWebUi())) { "Module policy changed. Reopen WebUI and try again." }
+                    resolveModuleDirectory(current.directory, options.cwd).relativeTo(current.directory)
+                }
             }
-            val remote = service.newProcess(
-                arrayOf("sh", "-c", wrappedCommand),
-                env,
-                "/data/local/tmp"
-            )
-
-            val stdoutPfd = remote.getInputStream()
-            val stderrPfd = remote.getErrorStream()
-            var stdout = ""
-            var stderr = ""
-            val stdoutThread = Thread {
+            workspace.use {
+                val cwd = workspace.directory.resolve(relativeCwd)
+                val env = buildEnvironment(ModuleSettings.getAccessMode(), workspace.directory, cwd, options.extraEnv)
+                val wrappedCommand = buildString {
+                    appendLine("export PATH=\"/data/local/tmp/shevery/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin:\$PATH\"")
+                    appendLine("ui_print() { echo \"\$@\"; }")
+                    appendLine("cd \"\$SHIZUKU_EXEC_CWD\" || exit 1")
+                    appendLine(command)
+                }
+                val deadline = SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(options.timeoutSeconds)
+                val remote = service.newProcess(arrayOf("sh", "-c", wrappedCommand), env, "/data/local/tmp")
                 try {
-                    stdout = readStreamTail(stdoutPfd)
-                } catch (ignore: Exception) {
+                    val stdoutPfd = remote.inputStream
+                    val stderrPfd = remote.errorStream
+                    val stdout = AtomicReference("")
+                    val stderr = AtomicReference("")
+                    val stdoutThread = thread(isDaemon = true, name = "webui-stdout") {
+                        runCatching { stdout.set(readStreamTail(stdoutPfd)) }
+                    }
+                    val stderrThread = thread(isDaemon = true, name = "webui-stderr") {
+                        runCatching { stderr.set(readStreamTail(stderrPfd)) }
+                    }
+                    val stdinPfd = remote.outputStream
+                    val stdinError = AtomicReference<Exception?>(null)
+                    val stdinThread = thread(isDaemon = true, name = "webui-stdin") {
+                        try {
+                            ParcelFileDescriptor.AutoCloseOutputStream(stdinPfd).use { output ->
+                                output.write(options.stdin.toByteArray(Charsets.UTF_8))
+                            }
+                        } catch (e: Exception) {
+                            stdinError.set(e)
+                        }
+                    }
+                    val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                    val finished = remote.waitForTimeout(remaining, TimeUnit.MILLISECONDS.name)
+                    val exitCode = if (finished) remote.exitValue() else EXIT_TIMEOUT
+                    if (!finished) {
+                        runCatching { remote.destroy() }
+                        runCatching { stdinPfd.close() }
+                        runCatching { stdoutPfd.close() }
+                        runCatching { stderrPfd.close() }
+                    }
+                    for (streamThread in listOf(stdinThread, stdoutThread, stderrThread)) {
+                        val budget = deadline - SystemClock.elapsedRealtime()
+                        if (budget > 0) streamThread.join(budget)
+                    }
+                    if (stdinThread.isAlive) runCatching { stdinPfd.close() }
+                    if (stdoutThread.isAlive) runCatching { stdoutPfd.close() }
+                    if (stderrThread.isAlive) runCatching { stderrPfd.close() }
+                    result.apply {
+                        put("ok", finished && exitCode == 0 && !stdinThread.isAlive && stdinError.get() == null)
+                        put("exitCode", exitCode)
+                        put("stdout", stdout.get())
+                        put("stderr", stderr.get().ifBlank { stdinError.get()?.message.orEmpty() })
+                        put("timedOut", !finished)
+                    }.toString()
+                } finally {
+                    runCatching { remote.destroy() }
                 }
             }
-            val stderrThread = Thread {
-                try {
-                    stderr = readStreamTail(stderrPfd)
-                } catch (ignore: Exception) {
-                }
-            }
-            stdoutThread.start()
-            stderrThread.start()
-
-            ParcelFileDescriptor.AutoCloseOutputStream(remote.getOutputStream()).use { output ->
-                if (options.stdin.isNotEmpty()) {
-                    output.write(options.stdin.toByteArray(Charsets.UTF_8))
-                    output.flush()
-                }
-            }
-
-            val finished = remote.waitForTimeout(options.timeoutSeconds, TimeUnit.SECONDS.name)
-            val exitCode = if (finished) {
-                remote.exitValue()
-            } else {
-                remote.destroy()
-                try { stdoutPfd.close() } catch (ignore: Exception) {}
-                try { stderrPfd.close() } catch (ignore: Exception) {}
-                EXIT_TIMEOUT
-            }
-            stdoutThread.join(3000)
-            stderrThread.join(3000)
-
-            result.apply {
-                put("ok", finished && exitCode == 0)
-                put("exitCode", exitCode)
-                put("stdout", stdout)
-                put("stderr", stderr)
-                put("timedOut", !finished)
-            }.toString()
         } catch (e: Exception) {
             shellError(e.message ?: "Unknown error")
         }
@@ -242,6 +260,7 @@ class ModuleJsBridge(
 
     private fun buildEnvironment(
         mode: ModuleSettings.AccessMode,
+        moduleDir: File,
         cwd: File,
         extraEnv: Map<String, String>
     ): Array<String> {
@@ -269,8 +288,8 @@ class ModuleJsBridge(
                 env[key] = value
             }
         }
-        env["MODDIR"] = module.directory.absolutePath
-        env["MODPATH"] = module.directory.absolutePath
+        env["MODDIR"] = moduleDir.absolutePath
+        env["MODPATH"] = moduleDir.absolutePath
         env["SHIZUKU_EXEC_CWD"] = cwd.absolutePath
         env["ASH_STANDALONE"] = "1"
         env["SHIZUKU_MODULE_ID"] = module.id
@@ -337,11 +356,11 @@ class ModuleJsBridge(
         }
     }
 
-    private fun resolveModuleDirectory(relativePath: String): File {
-        if (relativePath.isBlank() || relativePath == ".") return module.directory
+    private fun resolveModuleDirectory(moduleDir: File, relativePath: String): File {
+        if (relativePath.isBlank() || relativePath == ".") return moduleDir
         val clean = cleanRelativePath(relativePath)
-        val directory = File(module.directory, clean)
-        ensureInside(module.directory, directory)
+        val directory = File(moduleDir, clean)
+        ensureInside(moduleDir, directory)
         require(directory.isDirectory) { "cwd is not a directory: $relativePath" }
         return directory
     }

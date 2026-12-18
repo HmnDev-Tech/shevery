@@ -13,6 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Warning
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,12 +46,24 @@ fun DeviceOwnerContent(
     var isActivating by remember { mutableStateOf(false) }
 
     var isShizukuRunning by remember { mutableStateOf(Shizuku.pingBinder()) }
-    DisposableEffect(Unit) {
-        val received = Shizuku.OnBinderReceivedListener { isShizukuRunning = true }
-        val dead = Shizuku.OnBinderDeadListener { isShizukuRunning = false }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(context, lifecycleOwner) {
+        fun refreshStatus() {
+            isShizukuRunning = Shizuku.pingBinder()
+            isDeviceOwnerActive = DeviceOwnerManager.isDeviceOwner(context)
+            isProfileOwnerActive = DeviceOwnerManager.isProfileOwner(context)
+            isOwner = isDeviceOwnerActive || isProfileOwnerActive
+        }
+        val received = Shizuku.OnBinderReceivedListener { refreshStatus() }
+        val dead = Shizuku.OnBinderDeadListener { refreshStatus() }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshStatus()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         Shizuku.addBinderDeadListener(dead)
         Shizuku.addBinderReceivedListenerSticky(received)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
             Shizuku.removeBinderReceivedListener(received)
             Shizuku.removeBinderDeadListener(dead)
         }
