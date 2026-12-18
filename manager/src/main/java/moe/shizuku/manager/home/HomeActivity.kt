@@ -240,9 +240,6 @@ abstract class HomeActivity : AppActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeZipIntent(intent)
-        lifecycleScope.launch(Dispatchers.IO) {
-            ShizukuSettings.removeRetiredFeatureData(applicationContext)
-        }
         if (intent.getStringExtra(PluginContract.EXTRA_TARGET_SECTION) ==
             PluginContract.TARGET_SECTION_AUTOMATION
         ) {
@@ -253,6 +250,9 @@ abstract class HomeActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         consumeZipIntent(intent)
+        lifecycleScope.launch(Dispatchers.IO) {
+            ShizukuSettings.removeRetiredFeatureData(applicationContext)
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

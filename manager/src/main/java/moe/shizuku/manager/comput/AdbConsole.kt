@@ -17,10 +17,16 @@ import java.io.ByteArrayOutputStream
 internal suspend fun runAdb(command: String): String = withContext(Dispatchers.IO) {
     val binder = checkNotNull(Shizuku.getBinder()) { "Start Shevery first." }
     val service = IShizukuService.Stub.asInterface(binder)
-    val process = service.newProcess(arrayOf("/system/bin/sh", "-c", command), null, null)
+    // The server logs argv in debug builds. Send user input over stdin and
+    // buffer the complete script before running it, so a full output pipe
+    // cannot block the write. No interactive stdin remains after submission.
+    val launcher = """script=$(/system/bin/cat) || exit 1; exec /system/bin/sh -c "${'$'}script" """
+    val process = service.newProcess(arrayOf("/system/bin/sh", "-c", launcher), null, null)
     var finished = false
     try {
-        process.getOutputStream()?.close()
+        ParcelFileDescriptor.AutoCloseOutputStream(process.getOutputStream()).use {
+            it.write(command.toByteArray())
+        }
         process.getInputStream().use { stdout ->
             process.getErrorStream().use { stderr ->
                 val out = Pipe(stdout)
