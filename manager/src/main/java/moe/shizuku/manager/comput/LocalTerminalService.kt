@@ -24,7 +24,7 @@ import moe.shizuku.manager.R
 /** Owns one interactive PTY independently of Activity and configuration changes. */
 class LocalTerminalService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private lateinit var runtime: TermuxRuntime
+    private val runtime by lazy { TermuxRuntime(applicationContext) }
     private lateinit var terminal: LocalTerminalModel
     private var prepareJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -36,7 +36,6 @@ class LocalTerminalService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        runtime = TermuxRuntime(applicationContext)
         terminal = LocalTerminalModel(
             onIdle = ::idle,
             onRestart = {
