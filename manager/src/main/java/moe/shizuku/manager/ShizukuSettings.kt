@@ -128,6 +128,12 @@ object ShizukuSettings {
     internal fun removeRetiredFeatureData(context: Context) {
         val preferences = getPreferences()
         if (preferences.getBoolean(RETIRED_FEATURE_DATA_REMOVED, false)) return
+        // Keep only explicitly saved command lists on direct upgrades from old Comput.
+        val macros = preferences.all["comput_macros"] as? String
+        if (macros != null) {
+            val console = context.getSharedPreferences("comput", Context.MODE_PRIVATE)
+            if (!console.contains("ADB") && !console.edit().putString("ADB", macros).commit()) return
+        }
         if (!removeRetiredSettings(preferences)) return
         val removed = runCatching {
             check(context.deleteSharedPreferences("chatgpt_oauth"))

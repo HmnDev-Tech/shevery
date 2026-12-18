@@ -1,0 +1,32 @@
+<resources>
+    <string name="comput_adb" translatable="false">ADB</string>
+    <string name="comput_termux" translatable="false">Termux</string>
+    <string name="comput_fullscreen">Enter full screen</string>
+    <string name="comput_exit_fullscreen">Exit full screen</string>
+    <string name="comput_actions">Terminal actions</string>
+    <string name="comput_copy">Copy output</string>
+    <string name="comput_clear">Clear output</string>
+    <string name="comput_filter">Filter output</string>
+    <string name="comput_no_results">No matching lines</string>
+    <string name="comput_commands">Commands</string>
+    <string name="comput_presets">Examples</string>
+    <string name="comput_history">Recent commands</string>
+    <string name="comput_macros">Macros</string>
+    <string name="comput_save_macro">Save as macro</string>
+    <string name="comput_macro_hint">Macros are saved on this device. Avoid saving passwords or tokens.</string>
+    <string name="comput_macro_name">Macro name</string>
+    <string name="comput_macro_delete">Delete macro “%1$s”</string>
+    <string name="comput_command">Command</string>
+    <string name="comput_run">Run command</string>
+    <string name="comput_stop">Stop command</string>
+    <string name="comput_stop_waiting">Stop waiting</string>
+    <string name="comput_stop_warning">The command may keep running in Termux. Stop waiting for its output?</string>
+    <string name="comput_adb_hint">Run shell commands on this device through Shevery. Try adb shell id or choose an example.</string>
+    <string name="comput_termux_hint">Run commands in the installed Termux app. Output appears when each command finishes. Use non-interactive commands.</string>
+    <string name="comput_setup">Set up Termux</string>
+    <string name="comput_instructions">1. Install and open Termux once.\n\n2. In ~/.termux/termux.properties set allow-external-apps=true and run termux-reload-settings in Termux.\n\n3. Grant Shevery permission to run commands when prompted. If blocked, enable it in Android app settings.\n\nOnly grant this permission to trusted apps. They can access your Termux files and packages.</string>
+    <string name="comput_install">Get Termux</string>
+    <string name="comput_permission_granted">Permission granted. Tap Run to start the command.</string>
+    <string name="comput_duplicate">A macro with this name already exists.</string>
+    <string name="comput_command_limit">Use at most 16,384 characters without NUL.</string>
+</resources>

@@ -1,0 +1,30 @@
+<resources>
+    <string name="comput_fullscreen">На весь экран</string>
+    <string name="comput_exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="comput_actions">Действия терминала</string>
+    <string name="comput_copy">Копировать вывод</string>
+    <string name="comput_clear">Очистить вывод</string>
+    <string name="comput_filter">Фильтр вывода</string>
+    <string name="comput_no_results">Подходящих строк нет</string>
+    <string name="comput_commands">Команды</string>
+    <string name="comput_presets">Примеры</string>
+    <string name="comput_history">Недавние команды</string>
+    <string name="comput_macros">Макросы</string>
+    <string name="comput_save_macro">Сохранить как макрос</string>
+    <string name="comput_macro_hint">Макросы сохраняются на устройстве. Не сохраняйте пароли и токены.</string>
+    <string name="comput_macro_name">Название макроса</string>
+    <string name="comput_macro_delete">Удалить макрос «%1$s»</string>
+    <string name="comput_command">Команда</string>
+    <string name="comput_run">Выполнить команду</string>
+    <string name="comput_stop">Остановить команду</string>
+    <string name="comput_stop_waiting">Перестать ждать</string>
+    <string name="comput_stop_warning">Команда может продолжить работу в Termux. Перестать ждать результат?</string>
+    <string name="comput_adb_hint">Выполняйте команды на этом устройстве через Shevery. Введите adb shell id или выберите пример.</string>
+    <string name="comput_termux_hint">Команды выполняются в установленном приложении Termux. Вывод появится после завершения команды. Используйте команды без интерактивного ввода.</string>
+    <string name="comput_setup">Настройка Termux</string>
+    <string name="comput_instructions">1. Установите и откройте Termux.\n\n2. Укажите allow-external-apps=true в файле ~/.termux/termux.properties и выполните termux-reload-settings в Termux.\n\n3. При запросе разрешите Shevery выполнять команды. Если запрос заблокирован, дайте разрешение в настройках Android.\n\nДавайте это разрешение только доверенным приложениям. Они получат доступ к файлам и пакетам Termux.</string>
+    <string name="comput_install">Скачать Termux</string>
+    <string name="comput_permission_granted">Разрешение получено. Нажмите кнопку запуска для выполнения команды.</string>
+    <string name="comput_duplicate">Макрос с таким названием уже есть.</string>
+    <string name="comput_command_limit">Не более 16 384 символов без нулевого байта.</string>
+</resources>
