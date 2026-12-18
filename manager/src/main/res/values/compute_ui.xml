@@ -55,4 +55,7 @@
     <string name="comput_local_restart">New session</string>
     <string name="comput_external">External Termux</string>
     <string name="comput_local_install">Preparing Termux. On first use, Comput downloads about 33 MB from GitHub and installs Bash and pkg.</string>
+    <string name="comput_local_background">Terminal session is running. Tap to return.</string>
+    <string name="comput_local_stop">Stop session</string>
+    <string name="comput_local_keyboard">Keyboard</string>
 </resources>

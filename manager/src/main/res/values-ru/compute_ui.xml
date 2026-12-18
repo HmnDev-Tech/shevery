@@ -53,4 +53,7 @@
     <string name="comput_local_restart">Новый сеанс</string>
     <string name="comput_external">Внешний Termux</string>
     <string name="comput_local_install">Подготовка Termux. При первом запуске Comput скачает около 33 МБ с GitHub и установит Bash и pkg.</string>
+    <string name="comput_local_background">Терминал работает. Нажмите, чтобы вернуться.</string>
+    <string name="comput_local_stop">Завершить сеанс</string>
+    <string name="comput_local_keyboard">Клавиатура</string>
 </resources>

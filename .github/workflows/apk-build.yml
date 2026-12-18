@@ -87,6 +87,7 @@ jobs:
           --tests moe.shizuku.manager.BackupAndCredentialsRobolectricTest
           --tests moe.shizuku.manager.comput.ComputCommandTest
           --tests moe.shizuku.manager.comput.ComputBackendTest
+          --tests moe.shizuku.manager.comput.LocalTerminalTest
           --tests moe.shizuku.manager.module.ModuleSnapshotTest
           --tests moe.shizuku.manager.module.discovery.CatalogGitHubQuotaTest
 

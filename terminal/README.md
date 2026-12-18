@@ -36,3 +36,17 @@ On a clean install without com.termux, open Comput → Termux and wait for Bash.
 Run `pkg update`, `pkg install hello`, `hello`, `pkg upgrade`, and `echo test > ~/check`.
 Rotate the screen and check shell state. Reopen the terminal offline, run
 `hello` and `cat ~/check`, then `pkg uninstall hello`. Check ADB / sh separately.
+
+The interactive shell belongs to a foreground service. Leaving Comput, rotating
+the screen, or switching apps keeps the session and its child processes alive.
+Tap the service notification to reattach to the same PTY. The service holds a
+partial wake lock until the session exits or is explicitly stopped. Use the
+notification stop action to end the session and release the wake lock.
+Android can still terminate the process, restrict network access in Doze, or
+stop it after a force-stop. Commands are never automatically replayed.
+
+Background smoke test: run `sleep 30; echo done > ~/background-check`, return to
+Home, lock the device, then unlock and reopen the terminal. Verify the file and
+shell history in the existing session. Run `pkg install hello` on a clean prefix,
+tap Y then Enter at the prompt, and verify `hello`. Repeat with N and Enter for
+a package that has not been installed. The shortcut keys do not open the IME.

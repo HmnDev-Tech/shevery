@@ -1,6 +1,10 @@
 package moe.shizuku.manager.comput
 
-import android.app.Application
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
 import android.content.ClipboardManager
 import android.graphics.Color
 import android.os.Bundle
@@ -8,65 +12,135 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.ViewModelProvider
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import moe.shizuku.manager.R
+import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import rikka.core.util.ClipboardUtils
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 
-class LocalTerminalActivity : ComponentActivity() {
+class LocalTerminalActivity : FragmentActivity() {
+    private var unlocked by mutableStateOf(false)
+    private var terminal by mutableStateOf<LocalTerminalModel?>(null)
+    private var bound = false
+    private var startError by mutableStateOf<String?>(null)
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            terminal = (binder as LocalTerminalService.SessionBinder).model
+        }
+
+        override fun onServiceDisconnected(name: ComponentName) {
+            terminal = null
+        }
+    }
+
+    private fun startTerminal(retry: Boolean = false) {
+        try {
+            ContextCompat.startForegroundService(this, Intent(this, LocalTerminalService::class.java).apply {
+                action = if (retry) LocalTerminalService.ACTION_RETRY else LocalTerminalService.ACTION_OPEN
+            })
+            if (!bound) {
+                bound = bindService(Intent(this, LocalTerminalService::class.java), connection, Context.BIND_AUTO_CREATE)
+                check(bound) { "Unable to bind terminal service" }
+            }
+            startError = null
+        } catch (error: Exception) {
+            startError = error.localizedMessage ?: error.toString()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A notification can reopen this Activity directly after the app lock expires.
+        unlocked = AuthManager.isAppOpenSessionValid()
+        if (unlocked && !bound) startTerminal()
+    }
+
+    override fun onStop() {
+        // Keep the service running, but detach the display until the next auth check.
+        unlocked = false
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (bound) unbindService(connection)
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val terminal = ViewModelProvider(this)[LocalTerminalModel::class.java]
         setContent {
             ShizukuExpressiveTheme {
                 Surface {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+                        if (!unlocked) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                FilledTonalButton(onClick = {
+                                    AuthManager.authenticate(
+                                        activity = this@LocalTerminalActivity,
+                                        title = getString(R.string.security_auth_prompt_title),
+                                        subtitle = getString(R.string.security_auth_prompt_app_open)
+                                    ) { success ->
+                                        if (success) {
+                                            unlocked = true
+                                            if (!bound) startTerminal()
+                                        }
+                                    }
+                                }) { Text(stringResource(R.string.security_auth_prompt_title)) }
+                            }
+                            return@Column
+                        }
                         Text(
                             stringResource(R.string.comput_local_warning),
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.bodySmall
                         )
-                        val size = with(LocalDensity.current) { 14.sp.roundToPx() }
-                        val session = terminal.session
-                        if (session == null) {
+                        val model = terminal
+                        val error = startError ?: model?.error
+                        if (model?.stopped == true) {
+                            LaunchedEffect(Unit) { finish() }
+                            return@Column
+                        }
+                        if (model == null || model.session == null || error != null) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                val error = terminal.error
                                 if (error == null) {
                                     LinearProgressIndicator(Modifier.fillMaxWidth())
                                     Text(stringResource(R.string.comput_local_install))
                                 } else {
                                     Text(error)
-                                    FilledTonalButton(onClick = terminal::install) {
+                                    FilledTonalButton(onClick = { startTerminal(retry = true) }) {
                                         Text(stringResource(R.string.shevery_update_retry))
                                     }
                                 }
                             }
                             return@Column
                         }
+                        val terminal = model
+                        val size = with(LocalDensity.current) { 14.sp.roundToPx() }
+                        val session = terminal.session ?: return@Column
                         key(session) {
                             AndroidView(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -79,20 +153,43 @@ class LocalTerminalActivity : ComponentActivity() {
                                         terminal.display = WeakReference(this)
                                         attachSession(session)
                                         requestFocus()
-                                        post { terminal.keyboard() }
                                     }
+                                },
+                                onRelease = { view ->
+                                    if (terminal.display.get() === view) terminal.display.clear()
                                 }
                             )
                         }
                         if (terminal.exited) {
-                            FilledTonalButton(onClick = terminal::restart, modifier = Modifier.padding(8.dp)) {
+                            FilledTonalButton(onClick = { startTerminal(retry = true) }, modifier = Modifier.padding(8.dp)) {
                                 Text(stringResource(R.string.comput_local_restart))
                             }
                         } else {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                for (key in TerminalQuickKey.entries) {
+                                    FilledTonalButton(
+                                        onClick = { session.write(key.sequence) },
+                                        modifier = Modifier.weight(if (key == TerminalQuickKey.ENTER) 1.6f else 1f),
+                                        shape = RoundedCornerShape(16.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp)
+                                    ) { Text(key.label) }
+                                }
+                                IconButton(onClick = terminal::keyboard) {
+                                    Icon(Icons.Rounded.Keyboard, stringResource(R.string.comput_local_keyboard))
+                                }
+                            }
                             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
                                 for ((label, sequence) in keys) {
                                     TextButton(onClick = { session.write(sequence) }) { Text(label) }
                                 }
+                                TextButton(onClick = {
+                                    startService(Intent(this@LocalTerminalActivity, LocalTerminalService::class.java)
+                                        .setAction(LocalTerminalService.ACTION_STOP))
+                                }) { Text(stringResource(R.string.comput_local_stop)) }
                             }
                         }
                     }
@@ -107,43 +204,49 @@ private val keys = listOf(
     "←" to "\u001b[D", "↑" to "\u001b[A", "↓" to "\u001b[B", "→" to "\u001b[C"
 )
 
-// Keep the PTY across configuration changes without retaining the old Activity.
-class LocalTerminalModel(app: Application) : AndroidViewModel(app), TerminalSessionClient, TerminalViewClient {
+// The started service owns the session. The view is only a detachable display.
+internal class LocalTerminalModel(
+    private val onIdle: () -> Unit,
+    private val onRestart: () -> Unit
+) : TerminalSessionClient, TerminalViewClient {
     var display = WeakReference<TerminalView>(null)
     var exited by mutableStateOf(false)
         private set
-    private val runtime = TermuxRuntime(app)
     var session by mutableStateOf<TerminalSession?>(null)
         private set
     var error by mutableStateOf<String?>(null)
         private set
+    var stopped by mutableStateOf(false)
+        private set
 
-    init { install() }
-
-    fun install() {
-        error = null
-        viewModelScope.launch {
-            try {
-                runtime.prepare()
-                session = runtime.session(this@LocalTerminalModel)
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (failure: Exception) {
-                error = failure.localizedMessage ?: failure.toString()
-            }
-        }
-    }
-
-    fun restart() {
-        if (!exited) return
-        session = runtime.session(this)
+    fun preparing() {
+        session = null
         exited = false
+        error = null
+        stopped = false
     }
 
-    override fun onCleared() {
-        display.clear()
-        // The PTY is created lazily on layout. Never signal pid 0.
+    fun attach(next: TerminalSession) {
+        // Create the PTY even if installation completes after the Activity has left.
+        session = next
+        next.updateSize(80, 24, 8, 16)
+    }
+
+    fun fail(failure: Throwable) {
+        error = failure.localizedMessage ?: failure.toString()
+        stopProcess()
+        onIdle()
+    }
+
+    private fun stopProcess() {
         session?.takeIf { it.pid > 0 }?.finishIfRunning()
+    }
+
+    fun close() {
+        stopped = true
+        display.clear()
+        stopProcess()
+        session = null
     }
 
     fun keyboard() {
@@ -157,7 +260,10 @@ class LocalTerminalModel(app: Application) : AndroidViewModel(app), TerminalSess
     }
 
     override fun onSessionFinished(finished: TerminalSession) {
-        if (finished === session) exited = true
+        if (finished === session) {
+            exited = true
+            if (!stopped) onIdle()
+        }
     }
 
     override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
@@ -172,7 +278,7 @@ class LocalTerminalModel(app: Application) : AndroidViewModel(app), TerminalSess
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent, session: TerminalSession): Boolean {
         if (!exited || keyCode != KeyEvent.KEYCODE_ENTER) return false
-        restart()
+        onRestart()
         return true
     }
 
