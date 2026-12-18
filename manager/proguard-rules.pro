@@ -85,3 +85,6 @@
 -keep class moe.shizuku.manager.adb.AdbProtocolNative { native <methods>; }
 -keep class moe.shizuku.manager.stealth.StealthNative { native <methods>; }
 -keep class moe.shizuku.manager.module.ModuleNative { native <methods>; }
+
+# libtermux exports Java_com_termux_terminal_JNI_* by name.
+-keep class com.termux.terminal.JNI { *; }

@@ -30,6 +30,8 @@ import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.utils.CustomTabsHelper
 import rikka.core.util.ClipboardUtils
 
+internal const val TERMUX_SETUP = """(mkdir -p ~/.termux && cd ~/.termux && touch termux.properties && sed --follow-symlinks -i -E 's/^[[:space:]]*allow-external-apps([[:space:]:=].*)?$/allow-external-apps=true/' termux.properties && (grep -qx 'allow-external-apps=true' termux.properties || printf '\nallow-external-apps=true\n' >> termux.properties))"""
+
 @Composable
 internal fun ComputGuide(showTermux: Boolean) {
     var termux by rememberSaveable { mutableStateOf(showTermux) }
@@ -47,7 +49,7 @@ internal fun ComputGuide(showTermux: Boolean) {
             )
             FilterChip(
                 selected = termux, onClick = { termux = true }, shape = CircleShape,
-                label = { Text(stringResource(R.string.comput_termux)) },
+                label = { Text(stringResource(R.string.comput_external)) },
                 leadingIcon = { ShizukuIcon(R.drawable.ic_code_24dp, modifier = Modifier.size(18.dp)) }
             )
         }
@@ -67,7 +69,7 @@ internal fun ComputGuide(showTermux: Boolean) {
                         }) { Text(stringResource(R.string.comput_install)) }
                     }
                     Step(2, R.string.comput_guide_access, R.string.comput_guide_properties) {
-                        Snippet("allow-external-apps=true")
+                        Snippet(TERMUX_SETUP)
                         Text(stringResource(R.string.comput_guide_reload), style = MaterialTheme.typography.bodyMedium)
                         Snippet("termux-reload-settings")
                     }

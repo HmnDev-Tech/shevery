@@ -461,6 +461,8 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:exported="false"
             android:foregroundServiceType="specialUse" />
+        <activity android:name=".comput.LocalTerminalActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".comput.TermuxResultReceiver" android:exported="false" />
     </application>
 

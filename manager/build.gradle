@@ -78,6 +78,7 @@ android {
     packagingOptions {
         jniLibs {
             useLegacyPackaging true
+            keepDebugSymbols += ["**/libproot*.so", "**/libtalloc-2.so", "**/libandroid-shmem.so"]
         }
         resources {
             excludes += ['**']
@@ -210,6 +211,7 @@ gradle.projectsEvaluated {
 }
 
 dependencies {
+    implementation project(':terminal')
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
 

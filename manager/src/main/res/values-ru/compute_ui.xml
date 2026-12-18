@@ -32,7 +32,7 @@
     <string name="comput_empty_history">Здесь появятся выполненные команды.</string>
     <string name="comput_empty_macros">Введите команду и откройте «Макросы», чтобы её сохранить.</string>
     <string name="comput_copy_code">Скопировать фрагмент</string>
-    <string name="comput_guide_overview">В ADB / sh можно проверить состояние устройства, а в Termux — установить и обновить пакеты.</string>
+    <string name="comput_guide_overview">Встроенный Termux работает без отдельного приложения. Откройте Comput → Termux, дождитесь установки и попробуйте pkg update, pkg install hello и hello. Пакеты и домашний каталог сохраняются в Shevery. Для подключения отдельного приложения выберите «Внешний Termux».</string>
     <string name="comput_guide_service">Проверьте подключение</string>
     <string name="comput_guide_connect">Запустите службу на главном экране. В Comput выберите ADB / sh и выполните команду, чтобы узнать, от чьего имени работает оболочка.</string>
     <string name="comput_guide_try">Узнайте заряд аккумулятора</string>
@@ -43,9 +43,14 @@
     <string name="comput_guide_install">Подготовьте Termux</string>
     <string name="comput_guide_open">Установите и откройте Termux. Дождитесь завершения первой настройки.</string>
     <string name="comput_guide_access">Разрешите команды из Shevery</string>
-    <string name="comput_guide_properties">В Termux откройте файл ~/.termux/termux.properties, задайте параметр и сохраните файл.</string>
-    <string name="comput_guide_reload">Примените настройки командой в Termux.</string>
+    <string name="comput_guide_properties">Скопируйте и выполните эту команду в Termux. Она разрешит приложениям с правом RUN_COMMAND запускать команды в Termux.</string>
+    <string name="comput_guide_reload">Затем выполните в Termux вторую команду, чтобы применить настройки.</string>
     <string name="comput_guide_packages">Установите тестовый пакет</string>
-    <string name="comput_guide_permission">В Comput выберите Termux. Запускайте строки по одной. При запросе дайте Shevery разрешение и повторите запуск. Последняя команда выведет приветствие.</string>
+    <string name="comput_guide_permission">В Comput выберите «Внешний Termux». Запускайте строки по одной. При запросе дайте Shevery разрешение и повторите запуск. Последняя команда выведет приветствие.</string>
     <string name="comput_guide_caution">Давайте разрешение только доверенным приложениям. Они получат доступ к файлам Termux. Используйте команды без интерактивного ввода. Если прекратить ожидание в Comput, команда может продолжить работу в Termux.</string>
+    <string name="comput_local">Termux</string>
+    <string name="comput_local_warning">Команды имеют доступ к данным Shevery. Запускайте только проверенные команды.</string>
+    <string name="comput_local_restart">Новый сеанс</string>
+    <string name="comput_external">Внешний Termux</string>
+    <string name="comput_local_install">Подготовка Termux. При первом запуске Comput скачает около 33 МБ с GitHub и установит Bash и pkg.</string>
 </resources>

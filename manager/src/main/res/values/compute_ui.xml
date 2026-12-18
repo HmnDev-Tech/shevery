@@ -34,7 +34,7 @@
     <string name="comput_empty_history">Commands you run here will appear in this list.</string>
     <string name="comput_empty_macros">Enter a command first, then open Macros to save it.</string>
     <string name="comput_copy_code">Copy snippet</string>
-    <string name="comput_guide_overview">Use ADB / sh to inspect your device. Switch to Termux to manage packages in its own environment.</string>
+    <string name="comput_guide_overview">Open Comput → Termux without installing another app. After setup try pkg update, pkg install hello and hello. Packages and home files stay in Shevery. Select External Termux only to connect a separate app.</string>
     <string name="comput_guide_service">Check the connection</string>
     <string name="comput_guide_connect">Start the service on the Home tab. Select ADB / sh in Comput and run this command to see which user runs the shell.</string>
     <string name="comput_guide_try">Read the battery status</string>
@@ -45,9 +45,14 @@
     <string name="comput_guide_install">Prepare Termux</string>
     <string name="comput_guide_open">Install Termux and open it once. Wait for the initial setup to finish.</string>
     <string name="comput_guide_access">Allow commands from Shevery</string>
-    <string name="comput_guide_properties">In Termux, edit ~/.termux/termux.properties. Set the following option and save the file.</string>
-    <string name="comput_guide_reload">Run this in Termux to reload the settings.</string>
+    <string name="comput_guide_properties">Copy and run this command in Termux. It allows apps with RUN_COMMAND permission to execute commands in Termux.</string>
+    <string name="comput_guide_reload">Then run this second command in Termux to apply the settings.</string>
     <string name="comput_guide_packages">Install a test package</string>
-    <string name="comput_guide_permission">In Comput, select Termux. Run each line separately. Grant Shevery access when prompted, then press Run again. The last command prints a greeting.</string>
+    <string name="comput_guide_permission">In Comput, select External Termux. Run each line separately. Grant Shevery access when prompted, then press Run again. The last command prints a greeting.</string>
     <string name="comput_guide_caution">Only grant access to trusted apps. They can read your Termux files. Use non-interactive commands. Stopping the wait in Comput may leave a command running in Termux.</string>
+    <string name="comput_local">Termux</string>
+    <string name="comput_local_warning">Commands can access Shevery data. Run only commands you trust.</string>
+    <string name="comput_local_restart">New session</string>
+    <string name="comput_external">External Termux</string>
+    <string name="comput_local_install">Preparing Termux. On first use, Comput downloads about 33 MB from GitHub and installs Bash and pkg.</string>
 </resources>

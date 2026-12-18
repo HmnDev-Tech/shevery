@@ -5,6 +5,7 @@
 
 package moe.shizuku.manager.comput
 
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -174,6 +175,14 @@ internal fun ComputScreen(fullscreen: Boolean, onFullscreenChange: (Boolean) -> 
                         }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(
+                            onClick = { activity.startActivity(Intent(activity, LocalTerminalActivity::class.java)) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Rounded.Terminal, null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.comput_local))
+                        }
                         ComputMode.entries.forEach { mode ->
                             val active = mode == state.mode
                             Surface(
@@ -186,7 +195,7 @@ internal fun ComputScreen(fullscreen: Boolean, onFullscreenChange: (Boolean) -> 
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Icon(if (mode == ComputMode.ADB) Icons.Rounded.Terminal else Icons.Rounded.Code,
                                         null, Modifier.size(20.dp))
-                                    Text(stringResource(if (mode == ComputMode.ADB) R.string.comput_shell else R.string.comput_termux),
+                                    Text(stringResource(if (mode == ComputMode.ADB) R.string.comput_shell else R.string.comput_external),
                                         style = MaterialTheme.typography.labelLarge)
                                 }
                             }
@@ -325,7 +334,7 @@ private fun OutputCard(
                 ) {
                     Text(
                         stringResource(if (fullscreen) {
-                            if (termux) R.string.comput_termux else R.string.comput_adb
+                            if (termux) R.string.comput_external else R.string.comput_adb
                         } else R.string.comput_output),
                         modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium
                     )
