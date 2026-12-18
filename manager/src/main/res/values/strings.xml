@@ -1053,4 +1053,6 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="lab_version_welcome_summary">Show what’s new the first time you open a different version.</string>
     <string name="lab_accessibility_quick_check">Frequent accessibility checks</string>
     <string name="lab_accessibility_quick_check_summary">Check pinned services every 15 seconds instead of every minute when keep-alive is enabled.</string>
+    <string name="device_owner_activation_requirements">For Device Owner setup, use a device with no accounts, other users, or work profile. Freezing apps does not remove their accounts.</string>
+    <string name="device_owner_copy_error">Copy error</string>
 </resources>

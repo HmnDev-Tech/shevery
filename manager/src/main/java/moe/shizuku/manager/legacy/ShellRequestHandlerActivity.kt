@@ -1,15 +1,18 @@
 package moe.shizuku.manager.legacy
 
+import android.app.Activity
 import android.os.Bundle
-import moe.shizuku.manager.app.AppActivity
 import moe.shizuku.manager.shell.ShellBinderRequestHandler
 
-class ShellRequestHandlerActivity : AppActivity() {
+class ShellRequestHandlerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        ShellBinderRequestHandler.handleRequest(this, intent)
-        finish()
+        try {
+            ShellBinderRequestHandler.handleRequest(this, intent)
+        } finally {
+            finish()
+        }
     }
 }

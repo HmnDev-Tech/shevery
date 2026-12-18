@@ -2,6 +2,9 @@ package moe.shizuku.manager.settings
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +47,7 @@ fun DeviceOwnerContent(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Device Owner, 1 = Profile Owner
     var showDeactivateDialog by remember { mutableStateOf(false) }
     var isActivating by remember { mutableStateOf(false) }
+    var activationError by remember { mutableStateOf<String?>(null) }
 
     var isShizukuRunning by remember { mutableStateOf(Shizuku.pingBinder()) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -133,6 +137,13 @@ fun DeviceOwnerContent(
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
+                    if (selectedTab == 0) {
+                        Text(
+                            stringResource(R.string.device_owner_activation_requirements),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     MonospaceLog(text = currentCommand)
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
@@ -160,7 +171,7 @@ fun DeviceOwnerContent(
                                             isProfileOwnerActive = DeviceOwnerManager.isProfileOwner(context)
                                             Toast.makeText(context, R.string.activate_via_shizuku_success, Toast.LENGTH_LONG).show()
                                         } else {
-                                            Toast.makeText(context, context.getString(R.string.activate_via_shizuku_failed, msg), Toast.LENGTH_LONG).show()
+                                            activationError = msg
                                         }
                                     }
                                 }
@@ -206,6 +217,29 @@ fun DeviceOwnerContent(
                 )
             }
         }
+    }
+
+    activationError?.let { details ->
+        val message = stringResource(R.string.activate_via_shizuku_failed, details)
+        AlertDialog(
+            onDismissRequest = { activationError = null },
+            title = { Text(stringResource(R.string.activate_via_shizuku)) },
+            text = {
+                SelectionContainer {
+                    Text(message, Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { ClipboardUtils.put(context, message) }) {
+                    Text(stringResource(R.string.device_owner_copy_error))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activationError = null }) {
+                    Text(stringResource(R.string.accessibility_close))
+                }
+            }
+        )
     }
 
     if (showDeactivateDialog) {

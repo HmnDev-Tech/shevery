@@ -1,5 +1,10 @@
 package moe.shizuku.manager.logs
 
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.service.WatchdogManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -95,6 +100,25 @@ class LogReportTest {
         val unavailable = empty.copy(logcatAvailable = false)
         assertFalse(empty.exportText().contains("unavailable"))
         assertTrue(unavailable.exportText().contains("Android log buffer unavailable."))
+    }
+
+    @Test
+    fun binderLossReportDistinguishesUnavailableStateFromFalse() {
+        val format = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val loss = WatchdogManager.BinderLossDiagnostic(
+            timestampMillis = 0,
+            interactive = false,
+            keyguardLocked = null,
+            lastLaunchMode = ShizukuSettings.LaunchMethod.ADB,
+            tcpMode = true
+        )
+        assertEquals(
+            "Last unexpected Binder loss observed by manager: 1970-01-01 00:00:00.000 +0000, " +
+                "interactive=false, keyguardLocked=unknown, lastLaunchMode=ADB, tcpMode=true",
+            formatBinderLossDiagnostic(loss, format)
+        )
     }
 
     private fun line(message: String, level: String = "I", pid: Int = 123, tag: String = "Shevery"): String =

@@ -22,6 +22,8 @@ In Android's enterprise architecture (`DevicePolicyManager`), a **Device Owner**
 
 Navigate to **Settings → Device Owner**. When Shevery is not yet an owner, the screen shows a tab selector for **Device Owner** and **Profile Owner**.
 
+For either **Device Owner** activation method, use a device with no accounts, secondary users, or work profile. Freezing an app does not remove its accounts from Android. On one-tap failure, copy the error from the dialog and review it for private details before sharing. Use a spare device or emulator to investigate setup problems rather than resetting your everyday phone.
+
 ### Method 1: 1-Tap Activation via Shizuku (Recommended)
 
 If the Shevery/Shizuku server is already running (via Wireless Debugging, PC ADB, or Root):
@@ -35,7 +37,7 @@ If the Shevery/Shizuku server is already running (via Wireless Debugging, PC ADB
 
 Run one of the following commands via `adb shell`:
 
-**Device Owner** (requires no accounts or secondary users on the device during activation):
+**Device Owner**:
 ```bash
 adb shell dpm set-device-owner com.hamondev.shevery/moe.shizuku.manager.receiver.SheveryDeviceAdminReceiver
 ```

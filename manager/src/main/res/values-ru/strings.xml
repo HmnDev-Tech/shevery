@@ -945,4 +945,6 @@
     <string name="lab_version_welcome_summary">Показывать экран «Что нового» при первом запуске другой версии.</string>
     <string name="lab_accessibility_quick_check">Частая проверка служб специальных возможностей</string>
     <string name="lab_accessibility_quick_check_summary">Проверять закреплённые службы раз в 15 секунд вместо одной минуты, если включено удержание.</string>
+    <string name="device_owner_activation_requirements">Для настройки Device Owner используйте устройство без аккаунтов, других пользователей или рабочего профиля. Заморозка приложений не удаляет их аккаунты.</string>
+    <string name="device_owner_copy_error">Копировать ошибку</string>
 </resources>

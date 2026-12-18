@@ -1,6 +1,8 @@
 package moe.shizuku.manager.service
 
+import android.app.KeyguardManager
 import android.content.Context
+import android.os.PowerManager
 import android.os.SystemClock
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,19 @@ object WatchdogManager {
         val fallbackAttempted: Boolean = false,
         val error: String? = null
     )
+
+    internal data class BinderLossDiagnostic(
+        val timestampMillis: Long,
+        val interactive: Boolean?,
+        val keyguardLocked: Boolean?,
+        @LaunchMethod val lastLaunchMode: Int,
+        val tcpMode: Boolean
+    )
+
+    // Keep the last unexpected loss even if it falls out of the rolling logcat buffer.
+    @Volatile
+    internal var lastBinderLossDiagnostic: BinderLossDiagnostic? = null
+        private set
 
     private const val EXPECTED_DEATH_WINDOW_MS = 30_000L
     private const val MIN_RESTART_INTERVAL_MS = 15_000L
@@ -118,6 +133,15 @@ object WatchdogManager {
         if (isStarterActive) return
         if (consumeExpectedDeath()) return
         if (isUserStopRequested()) return
+        runCatching {
+            lastBinderLossDiagnostic = BinderLossDiagnostic(
+                timestampMillis = System.currentTimeMillis(),
+                interactive = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive,
+                keyguardLocked = (context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked,
+                lastLaunchMode = ShizukuSettings.getLastLaunchMode(),
+                tcpMode = ShizukuSettings.isTcpMode()
+            )
+        }
         if (!ModuleSettings.isWatchdogEnabled()) return
 
         val appContext = context.applicationContext
