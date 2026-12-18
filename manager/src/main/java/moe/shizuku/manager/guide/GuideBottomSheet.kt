@@ -73,7 +73,11 @@ import moe.shizuku.manager.utils.CustomTabsHelper
 import rikka.core.util.ClipboardUtils
 
 @Composable
-internal fun GuideBottomSheet(initialTopic: GuideTopic?, onDismiss: () -> Unit) {
+internal fun GuideBottomSheet(
+    initialTopic: GuideTopic?,
+    showTermux: Boolean = false,
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -228,6 +232,8 @@ internal fun GuideBottomSheet(initialTopic: GuideTopic?, onDismiss: () -> Unit) 
                             }
                         }
                     }
+                } else if (topic == GuideTopic.COMPUT) {
+                    item(key = "comput-guide") { ComputGuide(showTermux) }
                 } else {
                     item(key = "detail-sections") {
                         val copySection: (String, String) -> Unit = { title, body ->

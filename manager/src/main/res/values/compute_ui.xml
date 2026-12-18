@@ -3,12 +3,10 @@
     <string name="comput_termux" translatable="false">Termux</string>
     <string name="comput_fullscreen">Enter full screen</string>
     <string name="comput_exit_fullscreen">Exit full screen</string>
-    <string name="comput_actions">Terminal actions</string>
     <string name="comput_copy">Copy output</string>
     <string name="comput_clear">Clear output</string>
     <string name="comput_filter">Filter output</string>
     <string name="comput_no_results">No matching lines</string>
-    <string name="comput_commands">Commands</string>
     <string name="comput_presets">Examples</string>
     <string name="comput_history">Recent commands</string>
     <string name="comput_macros">Macros</string>
@@ -21,12 +19,35 @@
     <string name="comput_stop">Stop command</string>
     <string name="comput_stop_waiting">Stop waiting</string>
     <string name="comput_stop_warning">The command may keep running in Termux. Stop waiting for its output?</string>
-    <string name="comput_adb_hint">Run shell commands on this device through Shevery. Try adb shell id or choose an example.</string>
+    <string name="comput_adb_hint">Ready for a command. Choose a suggestion or type your own.</string>
     <string name="comput_termux_hint">Run commands in the installed Termux app. Output appears when each command finishes. Use non-interactive commands.</string>
     <string name="comput_setup">Set up Termux</string>
-    <string name="comput_instructions">1. Install and open Termux once.\n\n2. In ~/.termux/termux.properties set allow-external-apps=true and run termux-reload-settings in Termux.\n\n3. Grant Shevery permission to run commands when prompted. If blocked, enable it in Android app settings.\n\nOnly grant this permission to trusted apps. They can access your Termux files and packages.</string>
     <string name="comput_install">Get Termux</string>
     <string name="comput_permission_granted">Permission granted. Tap Run to start the command.</string>
     <string name="comput_duplicate">A macro with this name already exists.</string>
     <string name="comput_command_limit">Use at most 16,384 characters without NUL.</string>
+    <string name="comput_output">Output</string>
+    <string name="comput_clear_input">Clear command</string>
+    <string name="comput_guide">Comput guide</string>
+    <string name="comput_shell">ADB / sh</string>
+    <string name="comput_bottom">Jump to latest output</string>
+    <string name="comput_empty_history">Commands you run here will appear in this list.</string>
+    <string name="comput_empty_macros">Enter a command first, then open Macros to save it.</string>
+    <string name="comput_copy_code">Copy snippet</string>
+    <string name="comput_guide_overview">Use ADB / sh to inspect your device. Switch to Termux to manage packages in its own environment.</string>
+    <string name="comput_guide_service">Check the connection</string>
+    <string name="comput_guide_connect">Start the service on the Home tab. Select ADB / sh in Comput and run this command to see which user runs the shell.</string>
+    <string name="comput_guide_try">Read the battery status</string>
+    <string name="comput_guide_run">Tap a suggestion to fill the command field. Check the text and press the arrow to run it. Look for level in the result.</string>
+    <string name="comput_guide_read">Explore the output</string>
+    <string name="comput_guide_output">Use the expand icon above the output to fill the screen. Search filters the lines and highlights matches. Press Back to return. An exit code of 0 usually means success.</string>
+    <string name="comput_guide_limits">Each command starts a new shell. Run related steps together with &amp;&amp;. Review commands before running them with elevated privileges.</string>
+    <string name="comput_guide_install">Prepare Termux</string>
+    <string name="comput_guide_open">Install Termux and open it once. Wait for the initial setup to finish.</string>
+    <string name="comput_guide_access">Allow commands from Shevery</string>
+    <string name="comput_guide_properties">In Termux, edit ~/.termux/termux.properties. Set the following option and save the file.</string>
+    <string name="comput_guide_reload">Run this in Termux to reload the settings.</string>
+    <string name="comput_guide_packages">Install a test package</string>
+    <string name="comput_guide_permission">In Comput, select Termux. Run each line separately. Grant Shevery access when prompted, then press Run again. The last command prints a greeting.</string>
+    <string name="comput_guide_caution">Only grant access to trusted apps. They can read your Termux files. Use non-interactive commands. Stopping the wait in Comput may leave a command running in Termux.</string>
 </resources>

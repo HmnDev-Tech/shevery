@@ -1,12 +1,10 @@
 <resources>
     <string name="comput_fullscreen">На весь экран</string>
     <string name="comput_exit_fullscreen">Выйти из полноэкранного режима</string>
-    <string name="comput_actions">Действия терминала</string>
     <string name="comput_copy">Копировать вывод</string>
     <string name="comput_clear">Очистить вывод</string>
     <string name="comput_filter">Фильтр вывода</string>
     <string name="comput_no_results">Подходящих строк нет</string>
-    <string name="comput_commands">Команды</string>
     <string name="comput_presets">Примеры</string>
     <string name="comput_history">Недавние команды</string>
     <string name="comput_macros">Макросы</string>
@@ -19,12 +17,35 @@
     <string name="comput_stop">Остановить команду</string>
     <string name="comput_stop_waiting">Перестать ждать</string>
     <string name="comput_stop_warning">Команда может продолжить работу в Termux. Перестать ждать результат?</string>
-    <string name="comput_adb_hint">Выполняйте команды на этом устройстве через Shevery. Введите adb shell id или выберите пример.</string>
+    <string name="comput_adb_hint">Введите команду или выберите подсказку под полем ввода.</string>
     <string name="comput_termux_hint">Команды выполняются в установленном приложении Termux. Вывод появится после завершения команды. Используйте команды без интерактивного ввода.</string>
     <string name="comput_setup">Настройка Termux</string>
-    <string name="comput_instructions">1. Установите и откройте Termux.\n\n2. Укажите allow-external-apps=true в файле ~/.termux/termux.properties и выполните termux-reload-settings в Termux.\n\n3. При запросе разрешите Shevery выполнять команды. Если запрос заблокирован, дайте разрешение в настройках Android.\n\nДавайте это разрешение только доверенным приложениям. Они получат доступ к файлам и пакетам Termux.</string>
     <string name="comput_install">Скачать Termux</string>
     <string name="comput_permission_granted">Разрешение получено. Нажмите кнопку запуска для выполнения команды.</string>
     <string name="comput_duplicate">Макрос с таким названием уже есть.</string>
     <string name="comput_command_limit">Не более 16 384 символов без нулевого байта.</string>
+    <string name="comput_output">Вывод</string>
+    <string name="comput_clear_input">Очистить команду</string>
+    <string name="comput_guide">Руководство по Comput</string>
+    <string name="comput_shell">ADB / sh</string>
+    <string name="comput_bottom">К концу вывода</string>
+    <string name="comput_empty_history">Здесь появятся выполненные команды.</string>
+    <string name="comput_empty_macros">Введите команду и откройте «Макросы», чтобы её сохранить.</string>
+    <string name="comput_copy_code">Скопировать фрагмент</string>
+    <string name="comput_guide_overview">В ADB / sh можно проверить состояние устройства, а в Termux — установить и обновить пакеты.</string>
+    <string name="comput_guide_service">Проверьте подключение</string>
+    <string name="comput_guide_connect">Запустите службу на главном экране. В Comput выберите ADB / sh и выполните команду, чтобы узнать, от чьего имени работает оболочка.</string>
+    <string name="comput_guide_try">Узнайте заряд аккумулятора</string>
+    <string name="comput_guide_run">Нажмите на подсказку под полем команды, проверьте текст и нажмите стрелку запуска. В выводе найдите строку level.</string>
+    <string name="comput_guide_read">Изучите вывод</string>
+    <string name="comput_guide_output">Нажмите значок разворачивания над выводом. Поиск оставит только подходящие строки и подсветит совпадения. Кнопка «Назад» вернёт обычный вид. Код выхода 0 обычно означает успех.</string>
+    <string name="comput_guide_limits">Каждый запуск открывает новую оболочку. Связанные команды можно объединить через &amp;&amp;. Проверяйте команды перед запуском с повышенными правами.</string>
+    <string name="comput_guide_install">Подготовьте Termux</string>
+    <string name="comput_guide_open">Установите и откройте Termux. Дождитесь завершения первой настройки.</string>
+    <string name="comput_guide_access">Разрешите команды из Shevery</string>
+    <string name="comput_guide_properties">В Termux откройте файл ~/.termux/termux.properties, задайте параметр и сохраните файл.</string>
+    <string name="comput_guide_reload">Примените настройки командой в Termux.</string>
+    <string name="comput_guide_packages">Установите тестовый пакет</string>
+    <string name="comput_guide_permission">В Comput выберите Termux. Запускайте строки по одной. При запросе дайте Shevery разрешение и повторите запуск. Последняя команда выведет приветствие.</string>
+    <string name="comput_guide_caution">Давайте разрешение только доверенным приложениям. Они получат доступ к файлам Termux. Используйте команды без интерактивного ввода. Если прекратить ожидание в Comput, команда может продолжить работу в Termux.</string>
 </resources>
