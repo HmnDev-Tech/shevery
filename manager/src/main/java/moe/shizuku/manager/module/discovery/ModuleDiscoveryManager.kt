@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -18,7 +20,9 @@ class ModuleDiscoveryManager private constructor(context: Context) {
 
     private val appContext = context.applicationContext
 
+    private val refreshMutex = Mutex()
     private val client = OkHttpClient.Builder()
+        .addInterceptor(CatalogGitHubQuota.shared)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
@@ -39,35 +43,50 @@ class ModuleDiscoveryManager private constructor(context: Context) {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private val _guestLimitReached = MutableStateFlow(false)
+    val guestLimitReached: StateFlow<Boolean> = _guestLimitReached.asStateFlow()
+
     suspend fun refresh(): List<DiscoveredModule> = withContext(Dispatchers.IO) {
-        if (rateLimit.isExhausted()) {
-            val cached = cache.load()
-            _modules.value = cached
-            _error.value = "Rate limited. Reset in ${rateLimit.secondsUntilReset()}s."
-            return@withContext cached
-        }
+        refreshMutex.withLock { refreshLocked() }
+    }
+
+    private suspend fun refreshLocked(): List<DiscoveredModule> {
+        _guestLimitReached.value = false
 
         _isLoading.value = true
         _error.value = null
 
-        try {
+        return try {
             val (repos, token) = searchRepos("topic:shevery-modules&sort=stars&per_page=100")
-            val modules = validateRepos(repos, token)
-            cache.save(modules)
-            _modules.value = modules
-            _error.value = null
-            modules
+            val (found, limit) = validateRepos(repos, token)
+            if (limit == null) {
+                cache.save(found)
+                _modules.value = found
+                found
+            } else {
+                reportLimit(limit)
+                // A partial scan must not replace a complete cached catalog.
+                (found + _modules.value + cache.load())
+                    .distinctBy { Triple(it.repoFullName, it.subPath, it.moduleId) }
+                    .also { _modules.value = it }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Discovery refresh failed", e)
-            val cached = cache.load()
+            val cached = _modules.value.ifEmpty { cache.load() }
             _modules.value = cached
-            _error.value = e.message ?: "Unknown error"
+            if (e is CatalogRateLimit) reportLimit(e)
+            else _error.value = e.message ?: "Unknown error"
             cached
         } finally {
             _isLoading.value = false
         }
+    }
+
+    private fun reportLimit(limit: CatalogRateLimit) {
+        _guestLimitReached.value = limit.signInUseful
+        _error.value = limit.message
     }
 
     suspend fun loadCached(): List<DiscoveredModule> = withContext(Dispatchers.IO) {
@@ -114,15 +133,16 @@ class ModuleDiscoveryManager private constructor(context: Context) {
         }
     }
 
-    private fun validateRepos(repos: List<GitHubRepo>, token: String?): List<DiscoveredModule> {
+    private fun validateRepos(
+        repos: List<GitHubRepo>, token: String?
+    ): Pair<List<DiscoveredModule>, CatalogRateLimit?> {
         val modules = mutableListOf<DiscoveredModule>()
         val auth = token?.let { "Bearer $it" }
         val moduleCountByOwner = mutableMapOf<String, Int>()
         val skippedOwners = mutableSetOf<String>()
 
+        var limit: CatalogRateLimit? = null
         for (repo in repos) {
-            if (rateLimit.isExhausted()) break
-
             val owner = repo.owner.login
             val name = repo.fullName.substringAfter('/')
             val isOfficialOwner = owner.equals(OFFICIAL_OWNER, ignoreCase = true)
@@ -141,6 +161,11 @@ class ModuleDiscoveryManager private constructor(context: Context) {
 
             val found = try {
                 validator.validateRepo(owner, name, auth)
+            } catch (e: CatalogRateLimit) {
+                limit = e
+                break
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Validation failed for ${repo.fullName}", e)
                 emptyList()
@@ -177,7 +202,7 @@ class ModuleDiscoveryManager private constructor(context: Context) {
             }
         }
 
-        return modules.sortedByDescending { it.stars }
+        return modules.sortedByDescending { it.stars } to limit
     }
 
     suspend fun getOfficialModules(): List<DiscoveredModule> {
@@ -187,8 +212,10 @@ class ModuleDiscoveryManager private constructor(context: Context) {
 
         return withContext(Dispatchers.IO) {
             try {
-                val (repos, token) = searchRepos("topic:shevery-modules+user:$OFFICIAL_OWNER&sort=stars&per_page=30")
-                validateRepos(repos, token)
+                refreshMutex.withLock {
+                    val (repos, token) = searchRepos("topic:shevery-modules+user:$OFFICIAL_OWNER&sort=stars&per_page=30")
+                    validateRepos(repos, token).first
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

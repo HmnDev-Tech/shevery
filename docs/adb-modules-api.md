@@ -91,10 +91,13 @@ SHIZUKU_MODULE_TRUSTED=0|1
 SHIZUKU_MODULE_BACKGROUND=0|1
 ```
 
-Use `"$MODDIR/lib/core.sh"` and similar paths for bundled files. Treat the ADB
-directory as a disposable copy. Other processes running as shell can access it.
-Shevery can replace it when the installed files change or verification fails.
-Changes made by shell are never copied back to the installation or its backup.
+Use `"$MODDIR/lib/core.sh"` and similar paths for bundled files. For actions
+and services, `$0` points to the entry script in the same runtime directory.
+Each ADB action, service and WebUI command gets its own copy, even after a
+same-version reinstall. Updates leave running invocations on their original
+files. Other processes running as shell can access these copies. Shevery
+removes each copy after the invocation and never copies changes back to the
+installation. Keep persistent state outside `$MODDIR`.
 
 ## Actions
 
@@ -190,8 +193,8 @@ console.log(info.id);         // e.g. "my-module"
 console.log(info.enabled);    // true
 console.log(info.accessMode); // "full"
 console.log(info.trusted);    // true for Full Trust modules
-console.log(info.moduleDir);  // runtime path for shell commands
-console.log(info.webRoot);    // WebUI path within that directory, if present
+console.log(info.moduleDir);  // installed module directory
+console.log(info.webRoot);    // installed WebUI directory, if present
 ```
 
 #### Shell Execution
@@ -227,7 +230,7 @@ Rules:
 - `execWithOptions().timeoutSeconds` is clamped to `1..600` seconds.
 - `stdin` is limited to 64 KB.
 - stdout/stderr return only the last 64 KB per stream, but the process streams are still drained to avoid deadlocks.
-- `cwd` selects an existing subdirectory relative to the module. Shevery validates it against the installation and runs the command in the matching runtime directory. It defaults to `$MODDIR`.
+- `cwd` selects an existing subdirectory relative to the module. It defaults to `$MODDIR`. Use `$MODDIR` inside shell commands because the installation paths from `getModuleInfo()` may be inaccessible to ADB.
 - extra env keys must match `[A-Za-z_][A-Za-z0-9_]*`.
 
 If the module is disabled, missing `usesShellBridge=true`, or blocked by Safe/Custom policy, shell calls return JSON with `ok: false`, `exitCode: -1`, and the error text in `stderr`. Full Trust modules do not require `usesShellBridge=true`.

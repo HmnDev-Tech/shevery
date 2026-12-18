@@ -107,10 +107,10 @@ SHIZUKU_MODULE_TRUSTED=0|1
 SHIZUKU_MODULE_BACKGROUND=0|1
 ```
 
-Load bundled helpers with `. "$MODDIR/lib/core.sh"`. In ADB mode, actions,
-services and WebUI commands share a temporary shell-readable copy. Keep
-persistent state outside that directory. Shell changes to the copy do not
-update the installed module.
+Load bundled helpers with `. "$MODDIR/lib/core.sh"`. In ADB mode, each action,
+service and WebUI command gets its own temporary copy. An update leaves
+running services on their original files. Keep persistent state outside
+that directory. Shell changes to the copy do not update the installed module.
 
 ## Action vs Service
 

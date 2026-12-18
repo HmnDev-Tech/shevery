@@ -35,6 +35,8 @@ class ModuleValidator(private val client: OkHttpClient, private val rateLimit: R
 
         val response = try {
             client.newCall(request).execute()
+        } catch (e: CatalogRateLimit) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Failed to fetch $url", e)
             return null
@@ -71,6 +73,8 @@ class ModuleValidator(private val client: OkHttpClient, private val rateLimit: R
 
         val response = try {
             client.newCall(request).execute()
+        } catch (e: CatalogRateLimit) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Failed to list root contents for $owner/$repo", e)
             return emptyList()
@@ -116,6 +120,8 @@ class ModuleValidator(private val client: OkHttpClient, private val rateLimit: R
 
         val response = try {
             client.newCall(request).execute()
+        } catch (e: CatalogRateLimit) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Failed to list contents for $owner/$repo/$parentDir", e)
             return emptyList()
@@ -159,6 +165,8 @@ class ModuleValidator(private val client: OkHttpClient, private val rateLimit: R
 
         val response = try {
             client.newCall(request).execute()
+        } catch (e: CatalogRateLimit) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Failed to fetch raw content", e)
             return null
@@ -177,7 +185,7 @@ class ModuleValidator(private val client: OkHttpClient, private val rateLimit: R
         subPath: String,
         authHeader: String? = null
     ): String? {
-        if (rateLimit.isExhausted()) return null
+        if (rateLimit.getRemaining() == 0) return null
         val url = "https://api.github.com/repos/$owner/$repo/commits?path=$subPath&per_page=1"
         val builder = Request.Builder()
             .url(url)

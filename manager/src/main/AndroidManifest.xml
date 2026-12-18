@@ -5,8 +5,10 @@
     <uses-sdk tools:overrideLibrary="com.rosan.dhizuku.api" />
 
     <queries>
+        <package android:name="com.termux" />
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -459,6 +461,9 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:exported="false"
             android:foregroundServiceType="specialUse" />
+        <activity android:name=".comput.LocalTerminalActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <receiver android:name=".comput.TermuxResultReceiver" android:exported="false" />
     </application>
 
 </manifest>

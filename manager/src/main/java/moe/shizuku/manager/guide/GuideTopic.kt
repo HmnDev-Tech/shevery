@@ -25,6 +25,15 @@ internal enum class GuideTopic(
     @param:StringRes val caution: Int,
     val url: String?
 ) {
+    COMPUT(
+        GuideCategory.AUTOMATION_EXTRAS,
+        R.drawable.ic_terminal_24,
+        R.string.comput_title,
+        R.string.comput_guide_overview,
+        R.string.comput_guide_run,
+        R.string.comput_guide_caution,
+        null
+    ),
     LAB(
         GuideCategory.AUTOMATION_EXTRAS,
         R.drawable.ic_learn_more_24dp,

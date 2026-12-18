@@ -165,22 +165,72 @@ object BackupRestoreUtil {
                 synchronized(AdbModuleManager) {
                     val backup = File(parent, AdbModuleManager.MODULES_RESTORE_BACKUP)
                     check(backup.deleteRecursively()) { "Unable to clear the old restore directory." }
-                    // Full Trust must be granted to the restored content by the current user.
-                    ModuleSettings.clearTrustedModules(persistNow = true)
+                    val prefs = ShizukuSettings.getPreferences()
+                    val editor = settings ?: prefs.edit()
+                    // Commit removal of Full Trust together with the restored preferences.
+                    editor.remove(ModuleSettings.KEY_TRUSTED_MODULES)
                     check(modulesRoot.renameTo(backup)) { "Unable to stage the current modules directory." }
-                    if (!staging.renameTo(modulesRoot)) {
-                        check(backup.renameTo(modulesRoot)) { "Unable to recover modules from ${backup.name}." }
-                        error("Unable to activate the restored modules directory.")
+                    var activated = false
+                    try {
+                        check(staging.renameTo(modulesRoot)) { "Unable to activate the restored modules directory." }
+                        activated = true
+                        commitSettings(prefs, editor, trustOnly = settings == null)
+                    } catch (failure: Throwable) {
+                        try {
+                            if (activated) {
+                                check(modulesRoot.renameTo(staging)) { "Unable to remove restored modules; previous modules retained in ${backup.name}." }
+                            }
+                            check(backup.renameTo(modulesRoot)) { "Unable to recover modules from ${backup.name}." }
+                        } catch (rollbackFailure: Throwable) {
+                            failure.addSuppressed(rollbackFailure)
+                        }
+                        throw failure
                     }
                     backup.deleteRecursively()
                 }
                 AdbModuleManager.notifyModulesChanged()
+            } else {
+                settings?.let { commitSettings(ShizukuSettings.getPreferences(), it) }
             }
-
-            settings?.let { check(it.commit()) { "Unable to save restored settings." } }
         } finally {
             staging.deleteRecursively()
         }
+    }
+
+    // Android applies editor changes to its in-memory map before reporting
+    // whether the disk write succeeded. Restore that previous map on failure.
+    internal fun commitSettings(
+        preferences: SharedPreferences,
+        editor: SharedPreferences.Editor,
+        trustOnly: Boolean = false
+    ) {
+        fun touched(key: String) = if (trustOnly) key == ModuleSettings.KEY_TRUSTED_MODULES
+            else !isLocalOnlySetting(key) || key == ModuleSettings.KEY_TRUSTED_MODULES
+        val previous = preferences.all.filterKeys(::touched)
+        val failure = try {
+            if (editor.commit()) return
+            IllegalStateException("Unable to save restored settings.")
+        } catch (e: RuntimeException) {
+            e
+        }
+        try {
+            val rollback = preferences.edit()
+            (preferences.all.keys.filter(::touched) - previous.keys).forEach { rollback.remove(it) }
+            previous.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> rollback.putBoolean(key, value)
+                    is Int -> rollback.putInt(key, value)
+                    is Long -> rollback.putLong(key, value)
+                    is Float -> rollback.putFloat(key, value)
+                    is String -> rollback.putString(key, value)
+                    is Set<*> -> rollback.putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+            check(rollback.commit()) { "Unable to persist previous settings." }
+        } catch (e: RuntimeException) {
+            failure.addSuppressed(e)
+        }
+        throw failure
     }
 
     private fun readEntryText(zip: ZipFile, entry: ZipEntry): String {

@@ -572,6 +572,7 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="modules_catalog_continue">Continue</string>
     <string name="modules_catalog_go_back">Go back</string>
     <string name="modules_catalog_empty">No modules found — check your token and internet connection, then try again</string>
+    <string name="modules_catalog_guest_limit">The guest GitHub limit was reached. Sign in to refresh now, or try again after the limit resets.</string>
     <string name="modules_catalog_empty_retry">Try again</string>
     <string name="modules_catalog_sort_newest">Newest</string>
     <string name="modules_catalog_sort_oldest">Oldest</string>

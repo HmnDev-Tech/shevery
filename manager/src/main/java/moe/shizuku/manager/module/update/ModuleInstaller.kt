@@ -7,6 +7,7 @@ import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.module.discovery.ContentItem
 import moe.shizuku.manager.module.discovery.GitHubRepo
+import moe.shizuku.manager.module.discovery.CatalogGitHubQuota
 import moe.shizuku.manager.module.discovery.RateLimitTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit
 class ModuleInstaller private constructor() {
 
     private val client = OkHttpClient.Builder()
+        .addInterceptor(CatalogGitHubQuota.shared)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
