@@ -86,7 +86,7 @@ internal class ModuleShellWorkspace private constructor(
             root=$1
             target=$root/$2
             mkdir -p "$root"
-            [ ! -L "$root" ] && [ "$(stat -c '%u:%a' "$root")" = 2000:700 ]
+            [ ! -L "$root" ] && [ "$(stat -c '%u:%a' "$root")" = 2000:700 ] || exit 1
             mkdir "$target"
             cd "$target"
             cpio -i
@@ -95,7 +95,7 @@ internal class ModuleShellWorkspace private constructor(
 
         private val cleanupScript = $$"""
             set -eu
-            [ ! -L "$1" ] && [ "$(stat -c '%u:%a' "$1")" = 2000:700 ]
+            [ ! -L "$1" ] && [ "$(stat -c '%u:%a' "$1")" = 2000:700 ] || exit 1
             rm -rf "$1/$2"
         """.trimIndent()
     }

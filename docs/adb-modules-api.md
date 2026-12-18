@@ -73,24 +73,17 @@ Safety limits:
 
 ## Runtime Environment
 
-Scripts run through Shizuku server process creation. The command is:
-
-```sh
-sh /path/to/module/action.sh
-```
-
-or:
-
-```sh
-sh /path/to/module/service.sh
-```
-
-Working directory is the module directory.
+Shevery runs actions and services through the Shizuku server with the module's
+runtime directory as the working directory. In ADB mode, the shell cannot
+reliably read app-private storage. Shevery streams the module files to a
+shell-owned directory under `/data/local/tmp` before execution. Root mode
+continues to use the installed directory.
 
 Environment variables:
 
 ```sh
-MODDIR=<module-runtime-directory>
+MODDIR=<runtime-directory>
+MODPATH=<runtime-directory>
 ASH_STANDALONE=1
 SHIZUKU_MODULE_ID=<id>
 SHIZUKU_MODULE_MODE=safe|custom|full
@@ -98,11 +91,13 @@ SHIZUKU_MODULE_TRUSTED=0|1
 SHIZUKU_MODULE_BACKGROUND=0|1
 ```
 
-Use `MODDIR` for bundled module files. Do not hardcode it or assume root paths such as `/data/adb/modules`.
-In ADB shell mode each action, service invocation, and WebUI shell command gets a separate
-copy of the installed files. An update does not replace the files of an already-running
-invocation. Changes made to these copies are not saved back to the installation. Do not use
-`MODDIR` to persist state between invocations.
+Use `"$MODDIR/lib/core.sh"` and similar paths for bundled files. For actions
+and services, `$0` points to the entry script in the same runtime directory.
+Each ADB action, service and WebUI command gets its own copy, even after a
+same-version reinstall. Updates leave running invocations on their original
+files. Other processes running as shell can access these copies. Shevery
+removes each copy after the invocation and never copies changes back to the
+installation. Keep persistent state outside `$MODDIR`.
 
 ## Actions
 
@@ -198,7 +193,8 @@ console.log(info.id);         // e.g. "my-module"
 console.log(info.enabled);    // true
 console.log(info.accessMode); // "full"
 console.log(info.trusted);    // true for Full Trust modules
-console.log(info.moduleDir);  // absolute path to module storage
+console.log(info.moduleDir);  // installed module directory
+console.log(info.webRoot);    // installed WebUI directory, if present
 ```
 
 #### Shell Execution
@@ -234,7 +230,7 @@ Rules:
 - `execWithOptions().timeoutSeconds` is clamped to `1..600` seconds.
 - `stdin` is limited to 64 KB.
 - stdout/stderr return only the last 64 KB per stream, but the process streams are still drained to avoid deadlocks.
-- `cwd` must stay inside the module directory and is used as the process working directory. When omitted, the module directory is used.
+- `cwd` selects an existing subdirectory relative to the module. It defaults to `$MODDIR`. Use `$MODDIR` inside shell commands because the installation paths from `getModuleInfo()` may be inaccessible to ADB.
 - extra env keys must match `[A-Za-z_][A-Za-z0-9_]*`.
 
 If the module is disabled, missing `usesShellBridge=true`, or blocked by Safe/Custom policy, shell calls return JSON with `ok: false`, `exitCode: -1`, and the error text in `stderr`. Full Trust modules do not require `usesShellBridge=true`.

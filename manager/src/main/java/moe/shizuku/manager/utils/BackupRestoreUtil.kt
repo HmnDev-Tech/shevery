@@ -162,8 +162,6 @@ object BackupRestoreUtil {
                         AdbModuleManager.markScriptsExecutable(directory, action)
                     }
                 }
-                staging.setReadable(true, false)
-                staging.setExecutable(true, false)
                 synchronized(AdbModuleManager) {
                     val backup = File(parent, AdbModuleManager.MODULES_RESTORE_BACKUP)
                     check(backup.deleteRecursively()) { "Unable to clear the old restore directory." }
