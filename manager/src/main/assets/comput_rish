@@ -1,0 +1,13 @@
+#!/system/bin/sh
+# The manager provides the loader and RISH_APPLICATION_ID; no external app is needed.
+DEX="${0%/*}/rish_shizuku.dex"
+if [ ! -r "$DEX" ]; then
+    echo "Bundled rish loader missing. Restart the built-in Termux session." >&2
+    exit 1
+fi
+# The ADB service cannot access Termux's private PREFIX or home.
+# Never pass the PRoot or Termux environment to the privileged shell.
+unset LD_LIBRARY_PATH LD_PRELOAD
+export RISH_PRESERVE_ENV=0
+cd / || exit 1
+exec /system/bin/app_process -Djava.class.path="$DEX" /system/bin --nice-name=rish rikka.shizuku.shell.ShizukuShellLoader --shevery-comput-uid-2000 "$@"

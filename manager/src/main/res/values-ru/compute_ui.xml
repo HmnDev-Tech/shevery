@@ -32,7 +32,7 @@
     <string name="comput_empty_history">Здесь появятся выполненные команды.</string>
     <string name="comput_empty_macros">Введите команду и откройте «Макросы», чтобы её сохранить.</string>
     <string name="comput_copy_code">Скопировать фрагмент</string>
-    <string name="comput_guide_overview">Встроенный Termux работает без отдельного приложения. Откройте Comput → Termux, дождитесь установки и попробуйте pkg update, pkg install hello и hello. Пакеты и домашний каталог сохраняются в Shevery. Для подключения отдельного приложения выберите «Внешний Termux».</string>
+    <string name="comput_guide_overview">Встроенный Termux работает без отдельного приложения. Откройте Comput → Termux, дождитесь установки и попробуйте pkg update, pkg install hello и hello. Пакеты и домашний каталог сохраняются в Shevery. Для подключения отдельного приложения выберите «Внешний Termux». Запустите Shevery через ADB и введите rish для UID 2000 в том же терминале или включите автовход в Lab. Команда exit вернёт в Bash и pkg.</string>
     <string name="comput_guide_service">Проверьте подключение</string>
     <string name="comput_guide_connect">Запустите службу на главном экране. В Comput выберите ADB / sh и выполните команду, чтобы узнать, от чьего имени работает оболочка.</string>
     <string name="comput_guide_try">Узнайте заряд аккумулятора</string>
@@ -56,4 +56,6 @@
     <string name="comput_local_background">Терминал работает. Нажмите, чтобы вернуться.</string>
     <string name="comput_local_stop">Завершить сеанс</string>
     <string name="comput_local_keyboard">Клавиатура</string>
+    <string name="lab_embedded_rish">Запуск Termux с UID 2000</string>
+    <string name="lab_embedded_rish_summary">Автоматически входить в rish Shevery при новом сеансе встроенного Termux. Сначала запустите Shevery через ADB. Команда exit вернёт в Bash для pkg; rish можно вызвать вручную. Выполняйте только проверенные команды.</string>
 </resources>

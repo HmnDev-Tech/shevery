@@ -20,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
 
 /** Owns one interactive PTY independently of Activity and configuration changes. */
 class LocalTerminalService : Service() {
@@ -81,7 +82,7 @@ class LocalTerminalService : Service() {
             prepareJob = scope.launch {
                 try {
                     runtime.prepare()
-                    terminal.attach(runtime.session(terminal))
+                    terminal.attach(runtime.session(terminal, ShizukuSettings.isEmbeddedRishEnabled()))
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (failure: Exception) {

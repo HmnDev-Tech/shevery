@@ -52,6 +52,14 @@ object ShizukuSettings {
         getPreferences().edit().putBoolean(REDUCED_EXPRESSIVE_MOTION, value).apply()
     }
 
+    private const val LAB_EMBEDDED_RISH = "lab_embedded_rish"
+
+    fun isEmbeddedRishEnabled(): Boolean = getPreferences().getBoolean(LAB_EMBEDDED_RISH, false)
+
+    fun setEmbeddedRishEnabled(value: Boolean) {
+        getPreferences().edit().putBoolean(LAB_EMBEDDED_RISH, value).apply()
+    }
+
     const val SHAKE_FOR_GUIDE = "shake_for_guide"
     const val USE_CLASSIC_NAV = "use_classic_nav"
 

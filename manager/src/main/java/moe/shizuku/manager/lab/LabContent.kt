@@ -83,6 +83,7 @@ internal fun LabContent(calibrating: Boolean, onCalibratingChange: (Boolean) -> 
     var reduced by remember { mutableStateOf(ShizukuSettings.reducedExpressiveMotion()) }
     var welcome by remember { mutableStateOf(VersionWelcome.isEnabled()) }
     var quickCheck by remember { mutableStateOf(AccessibilityKeepAliveStore.isQuickCheckEnabled()) }
+    var embeddedRish by remember { mutableStateOf(ShizukuSettings.isEmbeddedRishEnabled()) }
     val detector = remember(context, sensitivity) {
         ShakeDetector(context.applicationContext, ShakeSensitivity.entries[sensitivity]) { hits++ }
     }
@@ -134,6 +135,13 @@ internal fun LabContent(calibrating: Boolean, onCalibratingChange: (Boolean) -> 
                 1, 2, null, stringResource(R.string.lab_accessibility_quick_check), quickCheck,
                 summary = stringResource(R.string.lab_accessibility_quick_check_summary),
                 onCheckedChange = { quickCheck = it; AccessibilityKeepAliveStore.setQuickCheckEnabled(it) }
+            )
+        }
+        ExpressiveSegmentedSection(stringResource(R.string.comput_local)) {
+            ExpressiveSegmentedToggle(
+                0, 1, null, stringResource(R.string.lab_embedded_rish), embeddedRish,
+                summary = stringResource(R.string.lab_embedded_rish_summary),
+                onCheckedChange = { embeddedRish = it; ShizukuSettings.setEmbeddedRishEnabled(it) }
             )
         }
         ExpressiveSegmentedSection(stringResource(R.string.home_diagnostics_title)) {
