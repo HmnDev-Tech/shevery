@@ -7,6 +7,7 @@ package moe.shizuku.manager.module.update
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.SharedPreferences
 import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,7 +36,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +60,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.SettingsGroup
@@ -79,40 +82,12 @@ fun AppUpdateSettingsGroup() {
     }
     var useDeviceInstaller by remember { mutableStateOf(ModuleSettings.useDeviceUpdateInstaller()) }
 
-    val pendingVersion = remember { mutableStateOf<String?>(null) }
-    val pendingUrl = remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        val storedVersion = ModuleSettings.getPendingUpdateVersion()
-        val storedUrl = ModuleSettings.getPendingUpdateUrl()
-        if (!storedVersion.isNullOrEmpty() && !storedUrl.isNullOrEmpty()
-            && !SheveryUpdateChecker.isTagNewerThanInstalled(storedVersion)
-        ) {
-            // Stale pending (e.g. r35 stored before r36 was installed, with no
-            // check run since): drop it instead of advertising an old version.
-            ModuleSettings.clearPendingUpdate()
-        } else {
-            pendingVersion.value = storedVersion
-            pendingUrl.value = storedUrl
-        }
-    }
-    val version = pendingVersion.value
-    val url = pendingUrl.value
+    val pendingUpdate by rememberPendingAppUpdate()
     val showPendingInstall = rememberSaveable { mutableStateOf(false) }
-    if (!version.isNullOrEmpty() && !url.isNullOrEmpty()) {
+    pendingUpdate?.let { pending ->
         if (showPendingInstall.value) {
             SheveryAppUpdateDialog(
-                result = SheveryAppUpdateResult(
-                    hasUpdate = true,
-                    currentVersion = BuildConfig.VERSION_NAME,
-                    latestVersion = version,
-                    releaseTitle = null,
-                    releaseNotes = null,
-                    downloadUrl = url,
-                    htmlUrl = null,
-                    isPreRelease = false,
-                    publishedAt = null,
-                    error = null
-                ),
+                result = pending.toDialogResult(),
                 onDismiss = { showPendingInstall.value = false },
             )
         }
@@ -134,7 +109,7 @@ fun AppUpdateSettingsGroup() {
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.home_update_available_title, version),
+                        text = stringResource(R.string.home_update_available_title, pending.version),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -157,7 +132,13 @@ fun AppUpdateSettingsGroup() {
                 scope.launch {
                     isCheckingAppUpdate = true
                     try {
-                        appUpdateResult = SheveryUpdateChecker.getInstance().checkAppUpdate(context)
+                        val channel = ModuleSettings.getAppUpdateChannel()
+                        val result = SheveryUpdateChecker.getInstance().checkAppUpdate(context, channel)
+                        if (ModuleSettings.recordAppUpdateCheck(channel, result)) {
+                            appUpdateResult = result
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         appUpdateResult = SheveryAppUpdateResult(
                             hasUpdate = false,
@@ -181,8 +162,12 @@ fun AppUpdateSettingsGroup() {
         AppUpdateChannelDropdown(
             selected = appUpdateChannel,
             onSelect = {
-                appUpdateChannel = it
-                ModuleSettings.setAppUpdateChannel(it)
+                if (appUpdateChannel != it) {
+                    appUpdateChannel = it
+                    appUpdateResult = null
+                    showPendingInstall.value = false
+                    ModuleSettings.setAppUpdateChannel(it)
+                }
             }
         )
         GroupDivider()
@@ -205,6 +190,7 @@ fun AppUpdateSettingsGroup() {
             onCheckedChange = {
                 appAutoCheck = it
                 ModuleSettings.setAppUpdateAutoCheckEnabled(it)
+                SheveryAutoUpdateWorker.maybeSchedule(context)
             }
         )
         if (appAutoCheck) {
@@ -214,6 +200,7 @@ fun AppUpdateSettingsGroup() {
                 onSelect = {
                     appUpdateFrequency = it
                     ModuleSettings.setAppUpdateFrequency(it)
+                    SheveryAutoUpdateWorker.maybeSchedule(context)
                 }
             )
         }
@@ -246,6 +233,36 @@ text = {
         )
     }
 }
+
+@Composable
+internal fun rememberPendingAppUpdate(): State<ModuleSettings.PendingAppUpdate?> {
+    fun pending() = ModuleSettings.getPendingUpdate()?.takeIf {
+        SheveryUpdateChecker.isTagNewerThanInstalled(it.version)
+    }
+    val state = remember { mutableStateOf(pending()) }
+    val prefs = ShizukuSettings.getPreferences()
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (ModuleSettings.isPendingUpdatePreference(key)) state.value = pending()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        state.value = pending()
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return state
+}
+
+internal fun ModuleSettings.PendingAppUpdate.toDialogResult() = SheveryAppUpdateResult(
+    hasUpdate = true,
+    currentVersion = BuildConfig.VERSION_NAME,
+    latestVersion = version,
+    releaseTitle = null,
+    releaseNotes = null,
+    downloadUrl = url,
+    htmlUrl = pageUrl,
+    isPreRelease = isPreRelease,
+    publishedAt = null
+)
 
 @Composable
 private fun AppUpdateChannelDropdown(

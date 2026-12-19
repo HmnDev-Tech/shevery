@@ -80,13 +80,16 @@ jobs:
       - name: Build release APK
         run: ./gradlew :manager:assembleRelease
 
-      - name: Run security and Comput regression tests
+      - name: Run Android regression tests
         run: >-
           ./gradlew :manager:testDebugUnitTest
           --tests moe.shizuku.manager.ShizukuManagerProviderRobolectricTest
           --tests moe.shizuku.manager.legacy.ShellRequestHandlerActivityTest
           --tests moe.shizuku.manager.logs.LogReportTest
           --tests moe.shizuku.manager.BackupAndCredentialsRobolectricTest
+          --tests moe.shizuku.manager.compat.StubApkStagingTest
+          --tests moe.shizuku.manager.module.update.AppUpdatePolicyRobolectricTest
+          --tests moe.shizuku.manager.starter.StarterLaunchTest
           --tests moe.shizuku.manager.comput.ComputCommandTest
           --tests moe.shizuku.manager.comput.ComputBackendTest
           --tests moe.shizuku.manager.comput.LocalTerminalTest

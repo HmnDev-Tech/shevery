@@ -1,11 +1,15 @@
 package moe.shizuku.manager
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import kotlinx.coroutines.runBlocking
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.receiver.BootCompleteReceiver
 import moe.shizuku.manager.utils.BackupRestoreUtil
+import moe.shizuku.manager.utils.isAtOrBelow
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -17,9 +21,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.io.RandomAccessFile
 import java.lang.reflect.Proxy
+import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -33,6 +40,7 @@ class BackupAndCredentialsRobolectricTest {
 
     @Before
     fun setUp() {
+        shadowOf(context.packageManager).addReceiverIfNotPresent(ComponentName(context, BootCompleteReceiver::class.java))
         prefs = context.getSharedPreferences("test-settings", 0)
         ShizukuSettings.setPreferencesForTesting(prefs)
     }
@@ -102,6 +110,103 @@ class BackupAndCredentialsRobolectricTest {
             val settings = JSONObject(zip.readBytes().decodeToString())
             assertEquals(setOf("sample_setting"), settings.keys().asSequence().toSet())
             assertFalse(generateSequence { zip.nextEntry }.any { it.name == "allowed_apps.json" })
+        }
+    }
+
+    @Test
+    fun backupRoundTripsAtEntryLimitButRejectsOneMoreEntryBeforePublishing() = runBlocking {
+        val dir = AdbModuleManager.modulesRoot(context).resolve("sample").apply { mkdirs() }
+        dir.resolve("module.prop").writeText("id=sample")
+        val emptyDir = dir.resolve("empty").apply { mkdir() }
+        // settings.json + module directory + module.prop + empty directory + 4092 files.
+        repeat(4092) { dir.resolve("file-$it").createNewFile() }
+        prefs.edit().putString("sample_setting", "original").commit()
+
+        val output = ByteArrayOutputStream()
+        BackupRestoreUtil.backup(context, output)
+        assertTrue(dir.deleteRecursively())
+        prefs.edit().putString("sample_setting", "changed").commit()
+        BackupRestoreUtil.restore(context, output.toByteArray().inputStream())
+
+        assertEquals("original", prefs.getString("sample_setting", null))
+        assertTrue(emptyDir.isDirectory)
+        assertEquals("id=sample", dir.resolve("module.prop").readText())
+        assertTrue(dir.resolve("file-4091").isFile)
+
+        dir.resolve("one-more").createNewFile()
+        assertBackupRejectedWithoutPublishing()
+    }
+
+    @Test
+    fun backupRejectsOversizedSettingsBeforePublishing() = runBlocking {
+        prefs.edit().putString("huge_setting", "a".repeat(2 * 1024 * 1024)).commit()
+        assertBackupRejectedWithoutPublishing()
+    }
+
+    @Test
+    fun backupRejectsModulesOverAggregateLimitBeforePublishing() = runBlocking {
+        val root = AdbModuleManager.modulesRoot(context)
+        repeat(5) { index ->
+            val id = "sample-$index"
+            val dir = root.resolve(id).apply { mkdirs() }
+            dir.resolve("module.prop").writeText("id=$id")
+            RandomAccessFile(dir.resolve("large"), "rw").use { it.setLength(27L * 1024 * 1024) }
+        }
+        assertBackupRejectedWithoutPublishing()
+    }
+
+    @Test
+    fun restoreReconcilesBootReceiverWithEitherAutostartModeAndWithBothOff() = runBlocking {
+        val receiver = ComponentName(context, BootCompleteReceiver::class.java)
+        val packageManager = context.packageManager
+        val enabled = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val disabled = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        packageManager.setComponentEnabledSetting(receiver, disabled, PackageManager.DONT_KILL_APP)
+
+        suspend fun restoreBootFlags(root: Boolean, adb: Boolean) {
+            val json = """
+                {
+                    "${ShizukuSettings.KEEP_START_ON_BOOT}":{"type":"Boolean","value":$root},
+                    "${ShizukuSettings.START_ON_BOOT_ADB}":{"type":"Boolean","value":$adb}
+                }
+            """.trimIndent()
+            BackupRestoreUtil.restore(context, archive("settings.json" to json).inputStream())
+        }
+
+        restoreBootFlags(root = false, adb = true)
+        assertEquals(enabled, packageManager.getComponentEnabledSetting(receiver))
+        restoreBootFlags(root = true, adb = false)
+        assertEquals(enabled, packageManager.getComponentEnabledSetting(receiver))
+        restoreBootFlags(root = false, adb = false)
+        assertEquals(disabled, packageManager.getComponentEnabledSetting(receiver))
+    }
+
+    @Test
+    fun fileContainmentUsesCanonicalComponentsWithoutConfusingSiblingPrefixes() {
+        val root = Files.createTempDirectory(context.cacheDir.toPath(), "containment-").toFile()
+        try {
+            val inside = root.resolve("module").apply { mkdir() }
+            val sibling = root.resolve("module-other").apply { mkdir() }
+            val link = inside.resolve("nested")
+            Files.createSymbolicLink(link.toPath(), sibling.toPath())
+
+            assertTrue(inside.isAtOrBelow(inside))
+            assertTrue(inside.resolve("new/index.html").isAtOrBelow(inside))
+            assertFalse(sibling.resolve("index.html").isAtOrBelow(inside))
+            assertFalse(inside.resolve("../module-other/index.html").isAtOrBelow(inside))
+            assertFalse(link.resolve("index.html").isAtOrBelow(inside))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private suspend fun assertBackupRejectedWithoutPublishing() {
+        val output = ByteArrayOutputStream()
+        try {
+            BackupRestoreUtil.backup(context, output)
+            fail("Expected backup export to reject an archive that would fail restore")
+        } catch (_: IllegalArgumentException) {
+            assertEquals(0, output.size())
         }
     }
 

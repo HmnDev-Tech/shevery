@@ -43,10 +43,9 @@ class SheveryUpdateChecker private constructor() {
 
     suspend fun checkAppUpdate(
         context: Context,
-        forceChannel: ModuleSettings.AppUpdateChannel? = null
+        channel: ModuleSettings.AppUpdateChannel
     ): SheveryAppUpdateResult = withContext(Dispatchers.IO) {
         val currentVersion = BuildConfig.VERSION_NAME
-        val channel = forceChannel ?: ModuleSettings.getAppUpdateChannel()
         try {
             val githubToken = TokenStore.getToken(context)
             val url = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases"
@@ -92,12 +91,7 @@ class SheveryUpdateChecker private constructor() {
                 // release drafted early but published late (e.g. r37: drafted
                 // Aug 21, published Sep 13) lands below older stables and is
                 // skipped by firstOrNull. Pick the newest by published_at instead.
-                val targetRelease = when (channel) {
-                    ModuleSettings.AppUpdateChannel.STABLE -> releases.filter { !it.prerelease && !it.draft }
-                        .maxByOrNull { it.publishedAt ?: "" }
-                    ModuleSettings.AppUpdateChannel.BETA_PRE_RELEASE -> releases.filter { !it.draft }
-                        .maxByOrNull { it.publishedAt ?: "" }
-                } ?: releases.filter { !it.draft }.maxByOrNull { it.publishedAt ?: "" }
+                val targetRelease = latestReleaseForChannel(releases, channel)
 
                 if (targetRelease == null) {
                     return@withContext SheveryAppUpdateResult(
@@ -116,8 +110,6 @@ class SheveryUpdateChecker private constructor() {
                 val hasUpdate = isReleaseNewer(targetRelease.tagName, currentVersion, BuildConfig.VERSION_CODE)
                 val apkAsset = targetRelease.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
                 val downloadUrl = apkAsset?.browserDownloadUrl ?: targetRelease.htmlUrl
-
-                ModuleSettings.setAppLastCheckTime(System.currentTimeMillis())
 
                 SheveryAppUpdateResult(
                     hasUpdate = hasUpdate,
@@ -213,4 +205,15 @@ class SheveryUpdateChecker private constructor() {
             )
         }
     }
+}
+
+/** Stable must never fall back to a beta, even when the response contains no stable releases. */
+internal fun latestReleaseForChannel(
+    releases: List<GitHubRelease>,
+    channel: ModuleSettings.AppUpdateChannel
+): GitHubRelease? {
+    return releases.asSequence()
+        .filterNot { it.draft }
+        .filter { channel != ModuleSettings.AppUpdateChannel.STABLE || !it.prerelease }
+        .maxByOrNull { it.publishedAt.orEmpty() }
 }

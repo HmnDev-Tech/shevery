@@ -4,7 +4,6 @@ package moe.shizuku.manager.settings
 
 import android.Manifest
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -90,7 +89,6 @@ import moe.shizuku.manager.ShizukuSettings.LANGUAGE
 import moe.shizuku.manager.ShizukuSettings.NIGHT_MODE
 import moe.shizuku.manager.app.ThemeHelper
 import moe.shizuku.manager.app.ThemeHelper.KEY_USE_SYSTEM_COLOR
-import moe.shizuku.manager.ktx.setComponentEnabled
 import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.accessibility.AccessibilityManagerActivity
 import androidx.compose.material3.TextField
@@ -231,7 +229,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val activity = context as? Activity
     val packageManager = context.packageManager
-    val componentName = ComponentName(context.packageName, BootCompleteReceiver::class.java.name)
 
     val prefs = ShizukuSettings.getPreferences()
 
@@ -251,10 +248,7 @@ fun SettingsScreen(
             withContext(Dispatchers.IO) {
                 ShizukuSettings.setStartOnBoot(false)
                 startOnBoot = false
-                packageManager.setComponentEnabled(
-                    componentName,
-                    ShizukuSettings.getStartOnBoot() || ShizukuSettings.getStartOnBootAdb()
-                )
+                BootCompleteReceiver.syncEnabledState(context)
             }
         }
     }
@@ -639,10 +633,7 @@ fun SettingsScreen(
                             onStartOnBootChange = { enabled ->
                                 ShizukuSettings.setStartOnBoot(enabled)
                                 startOnBoot = ShizukuSettings.getStartOnBoot()
-                                packageManager.setComponentEnabled(
-                                    componentName,
-                                    ShizukuSettings.getStartOnBoot() || ShizukuSettings.getStartOnBootAdb()
-                                )
+                                BootCompleteReceiver.syncEnabledState(context)
                                 if (enabled) {
                                     EnvironmentUtils.requestIgnoreBatteryOptimizations(context)
                                 }
@@ -653,10 +644,7 @@ fun SettingsScreen(
                                     if (hasPermission) {
                                         ShizukuSettings.setStartOnBootAdb(true)
                                         adbStartOnBoot = true
-                                        packageManager.setComponentEnabled(
-                                            componentName,
-                                            ShizukuSettings.getStartOnBoot() || ShizukuSettings.getStartOnBootAdb()
-                                        )
+                                        BootCompleteReceiver.syncEnabledState(context)
                                         if (!tcpMode) {
                                             Toast.makeText(
                                                 context,
@@ -670,10 +658,7 @@ fun SettingsScreen(
                                 } else {
                                     ShizukuSettings.setStartOnBootAdb(false)
                                     adbStartOnBoot = false
-                                    packageManager.setComponentEnabled(
-                                        componentName,
-                                        ShizukuSettings.getStartOnBoot() || ShizukuSettings.getStartOnBootAdb()
-                                    )
+                                    BootCompleteReceiver.syncEnabledState(context)
                                 }
                             },
                             onWatchdogChange = { enabled ->

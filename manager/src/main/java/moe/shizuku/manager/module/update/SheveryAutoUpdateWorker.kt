@@ -7,6 +7,8 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.module.ModuleSettings.UpdateFrequency
 import java.util.concurrent.TimeUnit
 
 object SheveryAutoUpdateWorker {
@@ -22,15 +24,14 @@ object SheveryAutoUpdateWorker {
     }
 
     private fun schedule(context: Context) {
-        if (!moe.shizuku.manager.module.ModuleSettings.isAppUpdateAutoCheckEnabled()) {
-            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        val workManager = WorkManager.getInstance(context)
+        val frequencyDays = appUpdateIntervalDays(
+            ModuleSettings.isAppUpdateAutoCheckEnabled(),
+            ModuleSettings.getAppUpdateFrequency()
+        )
+        if (frequencyDays == null) {
+            workManager.cancelUniqueWork(WORK_NAME)
             return
-        }
-
-        val frequencyDays = when (moe.shizuku.manager.module.ModuleSettings.getAppUpdateFrequency()) {
-            moe.shizuku.manager.module.ModuleSettings.UpdateFrequency.DAILY -> 1L
-            moe.shizuku.manager.module.ModuleSettings.UpdateFrequency.WEEKLY -> 7L
-            moe.shizuku.manager.module.ModuleSettings.UpdateFrequency.MANUAL -> return // no schedule
         }
 
         val constraints = Constraints.Builder()
@@ -43,11 +44,18 @@ object SheveryAutoUpdateWorker {
             .addTag(WORK_NAME)
             .build()
 
-        // KEEP: app-start re-enqueue must not reset the schedule
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        // UPDATE applies a changed frequency without resetting the existing enqueue time.
+        workManager.enqueueUniquePeriodicWork(
             WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             work
         )
     }
 }
+
+internal fun appUpdateIntervalDays(enabled: Boolean, frequency: UpdateFrequency): Long? =
+    if (!enabled) null else when (frequency) {
+        UpdateFrequency.DAILY -> 1L
+        UpdateFrequency.WEEKLY -> 7L
+        UpdateFrequency.MANUAL -> null
+    }

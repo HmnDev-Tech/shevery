@@ -1,6 +1,7 @@
 mod cgroup;
 mod misc;
 mod selinux;
+mod supervisor_log;
 mod user;
 
 use std::io::Write;
@@ -92,8 +93,9 @@ fn supervise_server(
         // Invariant: On success, fork produces parent (pid > 0) and child (pid == 0).
         let pid = unsafe { libc::fork() };
         if pid == -1 {
-            eprintln!("fatal: can't fork shizuku_server");
+            supervisor_log::error("can't fork shizuku_server");
             if pipe_write_fd != -1 {
+                eprintln!("fatal: can't fork shizuku_server");
                 unsafe { libc::close(pipe_write_fd) };
             }
             unsafe { libc::exit(EXIT_FATAL_FORK) };
@@ -127,8 +129,7 @@ fn supervise_server(
             misc::detach_stdio_to_dev_null();
         }
 
-        println!("shizuku_server pid is {}", pid);
-        let _ = std::io::stdout().flush();
+        supervisor_log::info(&format!("shizuku_server pid={pid} started"));
 
         let mut status: libc::c_int = 0;
         loop {
@@ -140,6 +141,12 @@ fn supervise_server(
                 if err == libc::EINTR {
                     continue;
                 }
+                // Keep stopping on an unrecoverable wait error. No child status
+                // was supplied, so the zero-initialized status is not a clean exit.
+                supervisor_log::error(&format!(
+                    "waitpid failed for shizuku_server pid={pid}: errno={err}"
+                ));
+                unsafe { libc::exit(0) };
             }
             break;
         }
@@ -155,36 +162,29 @@ fn supervise_server(
             killed_by_signal = true;
         }
 
-        println!(
-            "shizuku_server exited with code {} after {}s",
-            exit_code, uptime_secs
-        );
-        let _ = std::io::stdout().flush();
+        supervisor_log::info(&supervisor_log::child_exit_message(pid, status, uptime_secs));
 
         if !killed_by_signal && exit_code == 0 {
-            println!("shizuku_server exited cleanly, no restart");
+            supervisor_log::info("shizuku_server exited cleanly, no restart");
             unsafe { libc::exit(0) };
         }
 
         if !killed_by_signal && exit_code == EXIT_MANAGER_APP_NOT_FOUND {
-            println!("manager application not found, stopping supervisor without restart");
+            supervisor_log::info("manager application not found, stopping supervisor without restart");
             unsafe { libc::exit(0) };
         }
 
         if !killed_by_signal && exit_code == EXIT_MANAGER_APP_LOOKUP_UNAVAILABLE {
             if manager_lookup_retry_count >= MAX_MANAGER_LOOKUP_RETRIES {
-                eprintln!(
-                    "fatal: manager package lookup unavailable after {} retries, giving up",
-                    manager_lookup_retry_count
-                );
+                supervisor_log::error(&format!(
+                    "manager package lookup unavailable after {manager_lookup_retry_count} retries, giving up"
+                ));
                 unsafe { libc::exit(EXIT_FATAL_APP_PROCESS) };
             }
             manager_lookup_retry_count += 1;
-            println!(
-                "manager package lookup unavailable, retrying ({}/{})",
-                manager_lookup_retry_count, MAX_MANAGER_LOOKUP_RETRIES
-            );
-            let _ = std::io::stdout().flush();
+            supervisor_log::info(&format!(
+                "manager package lookup unavailable, retrying ({manager_lookup_retry_count}/{MAX_MANAGER_LOOKUP_RETRIES})"
+            ));
             std::thread::sleep(std::time::Duration::from_secs(RESTART_DELAY_SECS));
             continue;
         }
@@ -197,18 +197,15 @@ fn supervise_server(
 
         restart_count += 1;
         if restart_count > MAX_RESTARTS {
-            eprintln!(
-                "fatal: shizuku_server crashed {} times consecutively, giving up",
-                restart_count
-            );
+            supervisor_log::error(&format!(
+                "shizuku_server crashed {restart_count} times consecutively, giving up"
+            ));
             unsafe { libc::exit(EXIT_FATAL_APP_PROCESS) };
         }
 
-        println!(
-            "restarting shizuku_server in {} seconds (attempt {}/{})...",
-            RESTART_DELAY_SECS, restart_count, MAX_RESTARTS
-        );
-        let _ = std::io::stdout().flush();
+        supervisor_log::info(&format!(
+            "restarting shizuku_server in {RESTART_DELAY_SECS}s (attempt {restart_count}/{MAX_RESTARTS})"
+        ));
         std::thread::sleep(std::time::Duration::from_secs(RESTART_DELAY_SECS));
     }
 }

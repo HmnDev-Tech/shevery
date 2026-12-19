@@ -2,6 +2,7 @@ package moe.shizuku.manager.receiver
 
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -13,6 +14,7 @@ import androidx.core.content.ContextCompat
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ShizukuSettings.LaunchMethod
+import moe.shizuku.manager.ktx.setComponentEnabled
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.UserHandleCompat
 import rikka.shizuku.Shizuku
@@ -21,6 +23,14 @@ class BootCompleteReceiver : BroadcastReceiver() {
 
     companion object {
         private const val KEYGUARD_WAIT_TIMEOUT_MS = 120_000L
+
+        internal fun syncEnabledState(context: Context) {
+            val receiver = ComponentName(context, BootCompleteReceiver::class.java)
+            context.packageManager.setComponentEnabled(
+                receiver,
+                ShizukuSettings.getStartOnBoot() || ShizukuSettings.getStartOnBootAdb()
+            )
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {

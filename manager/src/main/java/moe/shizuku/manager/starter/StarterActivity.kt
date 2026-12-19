@@ -5,6 +5,7 @@ package moe.shizuku.manager.starter
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -25,15 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import moe.shizuku.manager.AppConstants.EXTRA
 import moe.shizuku.manager.R
 import moe.shizuku.manager.guide.GuideTopic
@@ -43,29 +42,29 @@ import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.adb.AdbKeyException
 import moe.shizuku.manager.app.AppActivity
+import moe.shizuku.manager.service.WatchdogManager
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.ui.compose.ExpressiveCard
 import moe.shizuku.manager.ui.compose.HtmlText
 import moe.shizuku.manager.ui.compose.MonospaceLog
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
-import rikka.lifecycle.Resource
-import rikka.lifecycle.Status
 import rikka.lifecycle.viewModels
 import rikka.shizuku.Shizuku
+import java.lang.ref.WeakReference
 import java.net.ConnectException
+import java.security.GeneralSecurityException
+import kotlin.coroutines.resume
 import javax.net.ssl.SSLProtocolException
 
 private class NotRootedException : Exception()
 
 class StarterActivity : AppActivity() {
 
-    private var waitingForService = false
-
     private val startedWithRoot by lazy { intent.getBooleanExtra(EXTRA_IS_ROOT, true) }
 
     private val viewModel by viewModels {
-        ViewModel(
+        StarterViewModel(
             this,
             startedWithRoot,
             intent.getStringExtra(EXTRA_HOST),
@@ -75,63 +74,32 @@ class StarterActivity : AppActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        moe.shizuku.manager.service.WatchdogManager.isStarterActive = true
-
-        // Arm adbd before the start flow: WRITE_SECURE_SETTINGS or Device Owner.
-        AdbArm.arm(this)
-
-        viewModel.output.observe(this) {
-            val output = it.data.orEmpty().trim()
-            val finished = output.endsWith("info: shizuku_starter exit with 0")
-            if (!waitingForService && finished) {
-                waitingForService = true
-                viewModel.appendOutput("")
-                viewModel.appendOutput("Waiting for service...")
-
-                lifecycleScope.launch {
-                    runCatching {
-                        contentResolver.getType(Uri.parse("content://$packageName.shizuku"))
-                    }
-                    val running = ShizukuStateMachine.awaitRunning(12_000L)
-
-                    if (running || Shizuku.pingBinder()) {
-                        if (!startedWithRoot) wirelessSession = Shizuku.getBinder()?.let { java.lang.ref.WeakReference(it) }
-
-                        moe.shizuku.manager.service.WatchdogManager.clearUserStopRequest(this@StarterActivity)
-                        viewModel.appendOutput("Service started, this window will be automatically closed in 3 seconds")
-                        delay(3000L)
-                        if (!isFinishing) finish()
-                    } else {
-                        Log.e("Shizuku", "Timed out waiting for service binder. State=${ShizukuStateMachine.get()}, ping=${Shizuku.pingBinder()}")
-                        ShizukuStateMachine.onStartFailed()
-                        viewModel.appendOutput("")
-                        viewModel.appendOutput("✗ Timed out waiting for Shevery service to initialize.")
-                        viewModel.appendOutput("  The starter process completed, but the server binder was not received.")
-                        viewModel.appendOutput("  Please try starting again, or check background battery restrictions.")
-                    }
-                }
-            }
-        }
+        WatchdogManager.isStarterActive = true
 
         setContent {
-            val outputResource by viewModel.output.observeAsState()
-            val output = outputResource?.data.orEmpty()
-            val failed = outputResource?.status == Status.ERROR
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            val failed = state.phase == StarterLaunch.Phase.FAILED
+            val isServiceStarted = state.phase == StarterLaunch.Phase.STARTED
 
             var errorDialogRes by rememberSaveable { mutableStateOf<Int?>(null) }
 
-            LaunchedEffect(outputResource?.status, outputResource?.error) {
-                if (outputResource?.status == Status.ERROR) {
-                    val msg = when (outputResource?.error) {
-                        is AdbKeyException -> R.string.adb_error_key_store
-                        is NotRootedException -> R.string.start_with_root_failed
-                        is ConnectException -> R.string.cannot_connect_port
-                        is SSLProtocolException -> R.string.adb_pair_required
-                        else -> null
-                    }
-                    if (msg != null) {
-                        errorDialogRes = msg
-                    }
+            LaunchedEffect(state.closeAtMillis) {
+                state.closeAtMillis?.let { closeAt ->
+                    delay((closeAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+                    if (!isFinishing) finish()
+                }
+            }
+
+            LaunchedEffect(state.error) {
+                val msg = when (state.error) {
+                    is AdbKeyException -> R.string.adb_error_key_store
+                    is NotRootedException -> R.string.start_with_root_failed
+                    is ConnectException -> R.string.cannot_connect_port
+                    is SSLProtocolException -> R.string.adb_pair_required
+                    else -> null
+                }
+                if (msg != null) {
+                    errorDialogRes = msg
                 }
             }
 
@@ -144,7 +112,6 @@ class StarterActivity : AppActivity() {
                     navigationContentDescription = R.string.accessibility_close
                 ) {
                     item {
-                        val isServiceStarted = output.contains("Service started")
                         ExpressiveCard(
                             icon = when {
                                 startedWithRoot -> R.drawable.ic_root_24dp
@@ -180,7 +147,7 @@ class StarterActivity : AppActivity() {
                     }
                     item {
                         MonospaceLog(
-                            text = output.ifBlank { stringResource(R.string.starting_root_shell) }
+                            text = state.output.ifBlank { stringResource(R.string.starting_root_shell) }
                         )
                     }
                 }
@@ -210,12 +177,17 @@ class StarterActivity : AppActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        moe.shizuku.manager.service.WatchdogManager.isStarterActive = false
+        WatchdogManager.isStarterActive = false
     }
 
     companion object {
 
-        private var wirelessSession: java.lang.ref.WeakReference<android.os.IBinder>? = null
+        @Volatile
+        private var wirelessSession: WeakReference<android.os.IBinder>? = null
+
+        internal fun recordWirelessSession() {
+            wirelessSession = Shizuku.getBinder()?.let { WeakReference(it) }
+        }
 
         internal fun isWirelessSession(binder: android.os.IBinder?): Boolean =
             binder != null && binder === wirelessSession?.get()
@@ -226,25 +198,42 @@ class StarterActivity : AppActivity() {
     }
 }
 
-private class ViewModel(context: Context, root: Boolean, host: String?, port: Int) : androidx.lifecycle.ViewModel() {
+private class StarterViewModel(
+    context: Context,
+    private val root: Boolean,
+    host: String?,
+    port: Int,
+) : androidx.lifecycle.ViewModel() {
 
     private val appContext = context.applicationContext
-
-    private val sb = StringBuilder()
-    private val outputLock = Any()
-    private val _output = MutableLiveData<Resource<String>>()
-
-    val output = _output as LiveData<Resource<String>>
+    private val launch = StarterLaunch(SystemClock::elapsedRealtime)
+    val state = launch.state
 
     init {
+        // Arm adbd once for this launch: WRITE_SECURE_SETTINGS or Device Owner.
+        AdbArm.arm(appContext)
         prewarmManagerProvider()
-        try {
-            when {
-                root -> startRoot()
-                else -> startAdb(host!!, port)
-            }
-        } catch (e: Throwable) {
-            postResult(e)
+        viewModelScope.launch(Dispatchers.IO) {
+            launch.run(
+                operation = {
+                    if (root) {
+                        startRoot()
+                    } else {
+                        startAdb(requireNotNull(host), port)
+                    }
+                },
+                onStarted = {
+                    if (!root) StarterActivity.recordWirelessSession()
+                    WatchdogManager.clearUserStopRequest(appContext)
+                },
+                onFailed = { error ->
+                    ShizukuStateMachine.onStartFailed()
+                    if (error !is NotRootedException && error !is AdbKeyException) {
+                        Log.e("Shizuku", "Interactive starter failed", error)
+                        launch.appendLine(Log.getStackTraceString(error))
+                    }
+                },
+            )
         }
     }
 
@@ -255,94 +244,48 @@ private class ViewModel(context: Context, root: Boolean, host: String?, port: In
         }
     }
 
-    fun appendOutput(line: String) {
-        synchronized(outputLock) {
-            sb.appendLine(line)
-        }
-        postResult()
-    }
-
-    private fun appendLine(value: String) {
-        synchronized(outputLock) {
-            sb.append(value).append('\n')
-        }
-        postResult()
-    }
-
-    private fun postResult(throwable: Throwable? = null) {
-        val snapshot = synchronized(outputLock) {
-            sb.toString()
-        }
-        if (throwable == null) {
-            _output.postValue(Resource.success(snapshot))
-        } else {
-            _output.postValue(Resource.error(throwable, snapshot))
-        }
-    }
-
-    private fun startRoot() {
-        synchronized(outputLock) {
-            sb.append("Starting with root...").append('\n').append('\n')
-        }
-        postResult()
-
-        viewModelScope.launch(Dispatchers.IO) {
+    private suspend fun startRoot() {
+        launch.appendLine("Starting with root...\n")
+        if (!Shell.getShell().isRoot) {
+            Shell.getCachedShell()?.close()
+            launch.appendLine("\nCan't open root shell, try again...")
             if (!Shell.getShell().isRoot) {
-                Shell.getCachedShell()?.close()
-                appendLine("\nCan't open root shell, try again...")
-                if (!Shell.getShell().isRoot) {
-                    appendLine("\nStill not :(")
-                    postResult(NotRootedException())
-                    return@launch
-                }
-            }
-
-            ShizukuSettings.setLastLaunchMode(ShizukuSettings.LaunchMethod.ROOT)
-            ShizukuStateMachine.onStartRequested()
-
-            Shell.cmd(Starter.internalCommand).to(object : CallbackList<String?>() {
-                override fun onAddElement(s: String?) {
-                    appendLine(s.orEmpty())
-                }
-            }).submit {
-                if (it.code != 0) {
-                    ShizukuStateMachine.onStartFailed()
-                    appendLine("\nSend this to developer may help solve the problem.")
-                }
+                launch.appendLine("\nStill not :(")
+                throw NotRootedException()
             }
         }
+
+        ShizukuSettings.setLastLaunchMode(ShizukuSettings.LaunchMethod.ROOT)
+        ShizukuStateMachine.onStartRequested()
+        launch.waitForRootLaunch(
+            runCommand = {
+                suspendCancellableCoroutine { continuation ->
+                    Shell.cmd(Starter.internalCommand).to(object : CallbackList<String?>() {
+                        override fun onAddElement(s: String?) {
+                            launch.appendLine(s.orEmpty())
+                        }
+                    }).submit { continuation.resume(it.code) }
+                }
+            },
+            awaitBinder = {
+                prewarmManagerProvider()
+                ShizukuStateMachine.awaitRunning(12_000L) || Shizuku.pingBinder()
+            },
+        )
     }
 
-    private fun startAdb(host: String, port: Int) {
-        synchronized(outputLock) {
-            sb.append("Starting with wireless adb in port $port...").append('\n').append('\n')
-        }
-        postResult()
-
-        viewModelScope.launch(Dispatchers.IO) {
-            ShizukuStateMachine.onStartRequested()
-            runCatching {
-                AdbStarter.start(host, port, context = appContext, force = true, listener = {
-                    synchronized(outputLock) {
-                        sb.append(String(it))
-                    }
-                    postResult()
-                }, log = {
-                    appendLine(it)
-                })
-            }.onFailure {
-                ShizukuStateMachine.onStartFailed()
-                it.printStackTrace()
-
-                if (it is java.security.GeneralSecurityException) {
-                    postResult(AdbKeyException(it))
-                    return@onFailure
-                }
-
-                appendLine("\n${Log.getStackTraceString(it)}")
-                postResult(it)
-            }
+    private suspend fun startAdb(host: String, port: Int) {
+        launch.appendLine("Starting with wireless adb in port $port...\n")
+        ShizukuStateMachine.onStartRequested()
+        try {
+            // AdbStarter already waits for the new Binder via AdbLaunchCoordinator.
+            AdbStarter.start(
+                host, port, context = appContext, force = true,
+                listener = { launch.appendOutput(String(it)) },
+                log = launch::appendLine,
+            )
+        } catch (error: GeneralSecurityException) {
+            throw AdbKeyException(error)
         }
     }
-
 }

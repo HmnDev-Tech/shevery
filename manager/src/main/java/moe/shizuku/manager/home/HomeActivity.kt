@@ -150,7 +150,8 @@ import moe.shizuku.manager.management.ApplicationManagementActivity
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.InstallZipModuleActivity
 import moe.shizuku.manager.module.update.SheveryAppUpdateDialog
-import moe.shizuku.manager.module.update.SheveryAppUpdateResult
+import moe.shizuku.manager.module.update.rememberPendingAppUpdate
+import moe.shizuku.manager.module.update.toDialogResult
 import moe.shizuku.manager.management.appsViewModel
 import moe.shizuku.manager.model.ServiceStatus
 import moe.shizuku.manager.shell.ShellTutorialActivity
@@ -174,7 +175,6 @@ import rikka.lifecycle.Status
 import rikka.lifecycle.viewModels
 import rikka.shizuku.Shizuku
 import moe.shizuku.manager.module.ModuleSettings
-import moe.shizuku.manager.module.update.SheveryUpdateChecker
 import moe.shizuku.manager.compat.StubManager
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import androidx.lifecycle.lifecycleScope
@@ -1381,20 +1381,7 @@ private fun HomeScreen(
     val scope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
     var showAutomationSheet by remember { mutableStateOf(false) }
-    val pendingUpdate by produceState<Pair<String, String>?>(null, homeActive) {
-        if (homeActive) {
-            val version = ModuleSettings.getPendingUpdateVersion()
-            val url = ModuleSettings.getPendingUpdateUrl()
-            value = when {
-                version.isNullOrEmpty() || url.isNullOrEmpty() -> null
-                SheveryUpdateChecker.isTagNewerThanInstalled(version) -> version to url
-                else -> {
-                    ModuleSettings.clearPendingUpdate()
-                    null
-                }
-            }
-        }
-    }
+    val pendingUpdate by rememberPendingAppUpdate()
     val pullToRefreshState = rememberPullToRefreshState()
 
     Scaffold(
@@ -1455,29 +1442,18 @@ private fun HomeScreen(
                         )
                     }
 
-                    pendingUpdate?.let { (version, url) ->
+                    pendingUpdate?.let { pending ->
                         item(key = "available-update") {
                             var showAppUpdateInstall by rememberSaveable { mutableStateOf(false) }
                             if (showAppUpdateInstall) {
                                 SheveryAppUpdateDialog(
-                                    result = SheveryAppUpdateResult(
-                                        hasUpdate = true,
-                                        currentVersion = BuildConfig.VERSION_NAME,
-                                        latestVersion = version,
-                                        releaseTitle = null,
-                                        releaseNotes = null,
-                                        downloadUrl = url,
-                                        htmlUrl = null,
-                                        isPreRelease = false,
-                                        publishedAt = null,
-                                        error = null
-                                    ),
+                                    result = pending.toDialogResult(),
                                     onDismiss = { showAppUpdateInstall = false },
                                 )
                             }
                             HomeCard(
                                 icon = R.drawable.ic_outline_info_24,
-                                title = stringResource(R.string.home_update_available_title, version),
+                                title = stringResource(R.string.home_update_available_title, pending.version),
                                 body = stringResource(R.string.home_update_available_body),
                                 onClick = { showAppUpdateInstall = true },
                             )
