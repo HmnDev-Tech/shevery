@@ -2,3 +2,6 @@
 	path = api
 	url = https://github.com/HmnDev-Tech/Shevery-API.git
 	branch = main
+[submodule "terminal/upstream"]
+	path = terminal/upstream
+	url = https://github.com/termux/termux-app.git

@@ -63,7 +63,7 @@ import rikka.core.util.ClipboardUtils
 import java.io.File
 
 @Composable
-internal fun LogsScreen() {
+internal fun LogsScreen(onNavigateUp: () -> Unit) {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(true) }
@@ -87,7 +87,7 @@ internal fun LogsScreen() {
     ShakeGuideHost(GuideTopic.FAQ)
     ShizukuLazyScaffold(
         title = stringResource(R.string.logs_title),
-        bottomInset = 112.dp,
+        onNavigateUp = onNavigateUp,
         maxContentWidth = 880.dp,
         isRefreshing = refreshing && report != null,
         onRefresh = refreshLogs,

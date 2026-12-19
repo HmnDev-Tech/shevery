@@ -3,6 +3,8 @@ package moe.shizuku.manager
 import android.app.Application
 import android.content.SharedPreferences
 import kotlinx.coroutines.runBlocking
+import moe.shizuku.manager.module.AdbModuleManager
+import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.utils.BackupRestoreUtil
 import org.json.JSONObject
 import org.junit.After
@@ -17,6 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.lang.reflect.Proxy
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -127,6 +130,52 @@ class BackupAndCredentialsRobolectricTest {
         ShizukuSettings.removeRetiredFeatureData(context)
 
         assertTrue(context.getSharedPreferences("chatgpt_oauth", 0).all.isEmpty())
+    }
+
+    @Test
+    fun failedSettingsCommitRestoresPreviousModulesAndPreferences() = runBlocking {
+        val root = AdbModuleManager.modulesRoot(context)
+        val previous = root.resolve("previous").apply { mkdirs() }
+        previous.resolve("module.prop").writeText("id=previous")
+        prefs.edit().putString("sample_setting", "previous")
+            .putStringSet(ModuleSettings.KEY_TRUSTED_MODULES, setOf("previous")).commit()
+
+        var failNextCommit = true
+        fun failingEditor(real: SharedPreferences.Editor): SharedPreferences.Editor =
+            Proxy.newProxyInstance(
+                SharedPreferences.Editor::class.java.classLoader,
+                arrayOf(SharedPreferences.Editor::class.java)
+            ) { proxy, method, args ->
+                val value = method.invoke(real, *(args ?: emptyArray()))
+                when {
+                    method.name == "commit" && failNextCommit -> {
+                        failNextCommit = false
+                        false // Android can update its in-memory map even when persistence fails.
+                    }
+                    value === real -> proxy
+                    else -> value
+                }
+            } as SharedPreferences.Editor
+        val failingPrefs = object : SharedPreferences by prefs {
+            override fun edit() = failingEditor(prefs.edit())
+        }
+        ShizukuSettings.setPreferencesForTesting(failingPrefs)
+        val incoming = archive(
+            "modules/incoming/module.prop" to "id=incoming",
+            "settings.json" to """{"sample_setting":{"type":"String","value":"incoming"}}"""
+        )
+
+        try {
+            BackupRestoreUtil.restore(context, incoming.inputStream())
+            fail("Expected settings persistence failure")
+        } catch (e: IllegalStateException) {
+            assertEquals("Unable to save restored settings.", e.message)
+        }
+
+        assertTrue(previous.resolve("module.prop").isFile)
+        assertFalse(root.resolve("incoming").exists())
+        assertEquals("previous", prefs.getString("sample_setting", null))
+        assertEquals(setOf("previous"), prefs.getStringSet(ModuleSettings.KEY_TRUSTED_MODULES, null))
     }
 
     private fun archive(vararg entries: Pair<String, String>): ByteArray {

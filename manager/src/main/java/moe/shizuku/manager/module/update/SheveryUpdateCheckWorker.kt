@@ -3,6 +3,7 @@ package moe.shizuku.manager.module.update
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
 import java.util.concurrent.TimeUnit
@@ -40,9 +41,11 @@ class SheveryUpdateCheckWorker(
 
         return try {
             val result = SheveryUpdateChecker.getInstance().checkAppUpdate(applicationContext)
-            if (result.error == null) {
-                moe.shizuku.manager.module.ModuleSettings.setAppLastCheckTime(now)
+            if (result.error != null) {
+                // A failed lookup says nothing about a previously discovered release.
+                return if (result.retryable) Result.retry() else Result.failure()
             }
+            moe.shizuku.manager.module.ModuleSettings.setAppLastCheckTime(now)
 
             if (result.hasUpdate && result.downloadUrl != null) {
                 moe.shizuku.manager.module.ModuleSettings.setPendingUpdate(
@@ -56,6 +59,8 @@ class SheveryUpdateCheckWorker(
                 moe.shizuku.manager.module.ModuleSettings.clearPendingUpdate()
             }
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: IOException) {
             Result.retry() // transient network failure
         } catch (e: Exception) {

@@ -9,6 +9,7 @@ import rikka.shizuku.Shizuku
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -95,23 +96,13 @@ object AdbModuleManager {
     @Synchronized
     fun modulesRoot(context: Context): File {
         val filesDir = context.filesDir
-        // Shell (uid 2000) must be able to traverse to the modules directory, but it
-        // must not be able to list the rest of the app's private storage.
-        filesDir.parentFile?.apply {
-            setExecutable(true, false)
-        }
-        filesDir.apply {
-            mkdirs()
-            setExecutable(true, false)
-        }
+        // The installation stays private. ADB execution uses ModuleShellWorkspace.
         return File(filesDir, MODULES_DIR).apply {
             val backup = File(filesDir, MODULES_RESTORE_BACKUP)
             if (!exists() && backup.exists()) {
                 check(backup.renameTo(this)) { "Unable to recover the previous modules directory." }
             }
             mkdirs()
-            setReadable(true, false)
-            setExecutable(true, false)
         }
     }
 
@@ -259,7 +250,7 @@ object AdbModuleManager {
                             staging.resolve(DISABLE_FILE).writeText("disabled")
                         }
 
-                        onLog("- Setting executable permissions (chmod 0755) on scripts...")
+                        onLog("- Marking module scripts executable...")
                         markScriptsExecutable(staging, props["action"])
                         check(readModule(staging)?.id == id) { "Installed module metadata is invalid." }
                         onLog("- Moving module into ${target.absolutePath}...")
@@ -315,31 +306,17 @@ object AdbModuleManager {
         }
     }
 
-    suspend fun runAction(module: AdbModule): ModuleActionResult = withContext(Dispatchers.IO) {
-        check(ModuleSettings.canRunAction(module)) { "actionScript is blocked by module access policy." }
-        val script = module.actionScript?.takeIf { it.isFile } ?: error("This module has no action script.")
-        runModuleScript(module, script, module.lastActionLog)
-    }
+    suspend fun runAction(module: AdbModule): ModuleActionResult =
+        runModuleScript(module, ConsoleKind.ACTION, live = false)
 
-    suspend fun runActionStreaming(module: AdbModule): ModuleActionResult = withContext(Dispatchers.IO) {
-        check(ModuleSettings.canRunAction(module)) { "actionScript is blocked by module access policy." }
-        val script = module.actionScript?.takeIf { it.isFile } ?: error("This module has no action script.")
-        runModuleScriptStreaming(module, script, module.lastActionLog, live = true, kind = ConsoleKind.ACTION)
-    }
+    suspend fun runActionStreaming(module: AdbModule): ModuleActionResult =
+        runModuleScript(module, ConsoleKind.ACTION, live = true)
 
-    suspend fun runService(module: AdbModule): ModuleActionResult = withContext(Dispatchers.IO) {
-        check(ModuleSettings.canRunService(module)) { "serviceScript is blocked by module access policy." }
-        check(ModuleSettings.canRunBackground(module)) { "Background actions are disabled." }
-        val script = module.serviceScript?.takeIf { it.isFile } ?: error("This module has no service script.")
-        runModuleScriptStreaming(module, script, module.lastServiceLog, kind = ConsoleKind.SERVICE)
-    }
+    suspend fun runService(module: AdbModule): ModuleActionResult =
+        runModuleScript(module, ConsoleKind.SERVICE, live = false)
 
-    suspend fun runServiceStreaming(module: AdbModule): ModuleActionResult = withContext(Dispatchers.IO) {
-        check(ModuleSettings.canRunService(module)) { "serviceScript is blocked by module access policy." }
-        check(ModuleSettings.canRunBackground(module)) { "Background actions are disabled." }
-        val script = module.serviceScript?.takeIf { it.isFile } ?: error("This module has no service script.")
-        runModuleScriptStreaming(module, script, module.lastServiceLog, live = true, kind = ConsoleKind.SERVICE)
-    }
+    suspend fun runServiceStreaming(module: AdbModule): ModuleActionResult =
+        runModuleScript(module, ConsoleKind.SERVICE, live = true)
 
     fun launchInstallFromUri(
         context: Context,
@@ -673,28 +650,55 @@ object AdbModuleManager {
         servicesStartedForBinder = false
     }
 
-    private fun runModuleScript(module: AdbModule, script: File, logFile: File): ModuleActionResult =
-        runModuleScriptStreaming(module, script, logFile, live = false, kind = ConsoleKind.ACTION)
+    private data class ScriptLaunch(val module: AdbModule, val script: File, val content: String)
 
-    private fun runModuleScriptStreaming(
+    private suspend fun runModuleScript(
         module: AdbModule,
-        script: File,
-        logFile: File,
-        live: Boolean = false,
-        kind: ConsoleKind = ConsoleKind.ACTION
-    ): ModuleActionResult {
+        kind: ConsoleKind,
+        live: Boolean
+    ): ModuleActionResult = withContext(Dispatchers.IO) {
         check(module.enabled) { "Module is disabled." }
-        module.logsDir.mkdirs()
-
-        val scriptContent = try {
-            val bytes = script.readBytes()
-            var text = String(bytes, Charsets.UTF_8)
-            if (text.startsWith("\uFEFF")) text = text.substring(1)
-            text.replace("\r\n", "\n").replace("\r", "\n")
-        } catch (e: Exception) {
-            return ModuleActionResult(exitCode = -1, stdout = "", stderr = "Cannot read script: ${e.message}")
+        val binder = SheveryPrivilege.getBinder() ?: Shizuku.getBinder() ?: error("Shevery service is not running.")
+        val service = IShizukuService.Stub.asInterface(binder)
+        var log: RandomAccessFile? = null
+        try {
+            val (workspace, launch) = ModuleShellWorkspace.prepare(module, service) { current ->
+                val isService = kind == ConsoleKind.SERVICE
+                val script = if (isService) {
+                    check(ModuleSettings.canRunService(current) && ModuleSettings.canRunBackground(current)) {
+                        "Module service is blocked by module access policy."
+                    }
+                    current.serviceScript
+                } else {
+                    check(ModuleSettings.canRunAction(current)) { "Module action is blocked by module access policy." }
+                    current.actionScript
+                }
+                check(script != null && script.isFile) { "Module entry script is no longer available." }
+                val content = script.readText().removePrefix("\uFEFF").replace("\r\n", "\n").replace("\r", "\n")
+                // Pin the log to this installation too. A replacement can unlink it while
+                // the service runs, so reopening the path on exit would target the next install.
+                current.logsDir.mkdirs()
+                log = RandomAccessFile(if (isService) current.lastServiceLog else current.lastActionLog, "rw")
+                ScriptLaunch(current, script, content)
+            }
+            workspace.use {
+                ensureAdbShim(service)
+                executeModuleScript(launch, checkNotNull(log), live, kind, service, it.directory)
+            }
+        } finally {
+            log?.close()
         }
+    }
 
+    private fun executeModuleScript(
+        launch: ScriptLaunch,
+        logFile: RandomAccessFile,
+        live: Boolean,
+        kind: ConsoleKind,
+        service: IShizukuService,
+        workingDirectory: File
+    ): ModuleActionResult {
+        val (module, script, scriptContent) = launch
         val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
         val streamingBuffer = StringBuilder()
         if (live) {
@@ -718,12 +722,9 @@ object AdbModuleManager {
             )
         }
 
-        val binder = SheveryPrivilege.getBinder() ?: Shizuku.getBinder() ?: error("Shevery service is not running.")
-        val service = IShizukuService.Stub.asInterface(binder)
-        ensureAdbShim(service)
         val env = arrayOf(
-            "MODDIR=${module.directory.absolutePath}",
-            "MODPATH=${module.directory.absolutePath}",
+            "MODDIR=${workingDirectory.absolutePath}",
+            "MODPATH=${workingDirectory.absolutePath}",
             "ASH_STANDALONE=1",
             "SHIZUKU_MODULE_ID=${module.id}",
             "SHIZUKU_MODULE_MODE=${ModuleSettings.getAccessMode().value}",
@@ -737,10 +738,14 @@ object AdbModuleManager {
         val wrappedScript = buildString {
             appendLine("export PATH=\"/data/local/tmp/shevery/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin:\$PATH\"")
             appendLine("ui_print() { echo \"\$@\"; }")
-            appendLine("cd \"\$MODDIR\" 2>/dev/null || cd /data/local/tmp 2>/dev/null || true")
+            appendLine("cd \"\$MODDIR\" || exit 1")
             appendLine(scriptContent)
         }
-        fun startProcess() = service.newProcess(arrayOf("sh", "-c", wrappedScript), env, "/data/local/tmp")
+        // The argument after sh -c's command becomes $0, including for nested entry scripts.
+        val entry = workingDirectory.resolve(script.relativeTo(module.directory))
+        fun startProcess() = service.newProcess(
+            arrayOf("sh", "-c", wrappedScript, entry.absolutePath), env, "/data/local/tmp"
+        )
         val isService = kind == ConsoleKind.SERVICE
         val remote = if (isService) synchronized(serviceProcesses) {
             check(module.id !in serviceProcesses) { "Module service is already running." }
@@ -1154,24 +1159,24 @@ object AdbModuleManager {
     internal fun markScriptsExecutable(directory: File, customAction: String?) {
         val declared = customAction?.trim()?.trim('/')
         directory.walkTopDown().forEach { file ->
-            file.setReadable(true, false)
             if (file.isDirectory ||
                 file.extension.equals("sh", ignoreCase = true) ||
                 (declared != null && file.isFile && file.toRelativeString(directory) == declared)
             ) {
-                file.setExecutable(true, false)
+                file.setExecutable(true, true)
             }
         }
     }
 
     private fun writeLastLog(
-        logFile: File,
+        logFile: RandomAccessFile,
         module: AdbModule,
         script: File,
         result: ModuleActionResult,
         finished: Boolean
     ) {
-        logFile.writeText(
+        logFile.setLength(0)
+        logFile.write(
             buildString {
                 appendLine("module=${module.id}")
                 appendLine("script=${script.name}")
@@ -1185,7 +1190,7 @@ object AdbModuleManager {
                     appendLine("--- stderr ---")
                     appendLine(result.stderr.trimEnd())
                 }
-            }
+            }.toByteArray()
         )
     }
 

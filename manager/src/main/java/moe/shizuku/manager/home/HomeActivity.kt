@@ -127,6 +127,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
@@ -237,9 +240,6 @@ abstract class HomeActivity : AppActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeZipIntent(intent)
-        lifecycleScope.launch(Dispatchers.IO) {
-            ShizukuSettings.removeRetiredFeatureData(applicationContext)
-        }
         if (intent.getStringExtra(PluginContract.EXTRA_TARGET_SECTION) ==
             PluginContract.TARGET_SECTION_AUTOMATION
         ) {
@@ -250,6 +250,9 @@ abstract class HomeActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         consumeZipIntent(intent)
+        lifecycleScope.launch(Dispatchers.IO) {
+            ShizukuSettings.removeRetiredFeatureData(applicationContext)
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -394,6 +397,8 @@ abstract class HomeActivity : AppActivity() {
             }
             val pagerState = rememberPagerState(initialPage = if (isTargetAutomation) 3 else 0) { 4 }
             val selectedTab = pagerState.currentPage
+            var showLogs by rememberSaveable { mutableStateOf(false) }
+            var computFullscreen by rememberSaveable { mutableStateOf(false) }
             val navigationScope = rememberCoroutineScope()
             var settingsTargetSection by remember {
                 mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
@@ -513,6 +518,8 @@ abstract class HomeActivity : AppActivity() {
             val floatingNavBarVisible = remember { mutableStateOf(true) }
 
             LaunchedEffect(selectedTab) {
+                if (selectedTab != 0) showLogs = false
+                if (selectedTab != 2) computFullscreen = false
                 if (selectedTab != 3) {
                     floatingNavBarVisible.value = true
                 }
@@ -563,11 +570,35 @@ abstract class HomeActivity : AppActivity() {
                                 }
                             }
                         }
-                        BackHandler(enabled = selectedTab != 0) { selectTab(0) }
+                        val fullscreen = selectedTab == 2 && computFullscreen
+                        val logsOpen = selectedTab == 0 && showLogs
+                        val showNavigation = !fullscreen && !logsOpen
+                        if (fullscreen) {
+                            DisposableEffect(window) {
+                                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                                val previousBehavior = controller.systemBarsBehavior
+                                controller.systemBarsBehavior =
+                                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                                controller.hide(WindowInsetsCompat.Type.systemBars())
+                                onDispose {
+                                    controller.show(WindowInsetsCompat.Type.systemBars())
+                                    controller.systemBarsBehavior = previousBehavior
+                                }
+                            }
+                        }
+                        BackHandler(enabled = logsOpen || selectedTab != 0) {
+                            when {
+                                logsOpen -> showLogs = false
+                                fullscreen -> computFullscreen = false
+                                else -> selectTab(0)
+                            }
+                        }
                         Box(Modifier.fillMaxSize()) {
                             val tabContent: @Composable (Int) -> Unit = { targetTab ->
                                 when (targetTab) {
-                                    0 -> HomeScreen(
+                                    0 -> if (logsOpen) {
+                                        moe.shizuku.manager.logs.LogsScreen(onNavigateUp = { showLogs = false })
+                                    } else HomeScreen(
                                         serviceResource = serviceResource,
                                         serverState = serverState,
                                         grantedResource = grantedResource,
@@ -649,7 +680,7 @@ abstract class HomeActivity : AppActivity() {
                                             pagerState.requestScrollToPage(3)
                                         },
                                         onOpenModules = { selectTab(1) },
-                                        onOpenLogs = { selectTab(2) },
+                                        onOpenLogs = { showLogs = true },
                                         onOpenAccessibility = {
                                             startActivity(Intent(this@HomeActivity, AccessibilityManagerActivity::class.java))
                                         },
@@ -689,7 +720,10 @@ abstract class HomeActivity : AppActivity() {
                                             pagerState.requestScrollToPage(3)
                                         }
                                     )
-                                    2 -> moe.shizuku.manager.logs.LogsScreen()
+                                    2 -> moe.shizuku.manager.comput.ComputScreen(
+                                        fullscreen = fullscreen,
+                                        onFullscreenChange = { computFullscreen = it }
+                                    )
                                     3 -> moe.shizuku.manager.settings.SettingsScreen(
                                         listState = settingsListState,
                                         targetSection = settingsTargetSection,
@@ -701,7 +735,7 @@ abstract class HomeActivity : AppActivity() {
                             }
                             HorizontalPager(
                                 state = pagerState,
-                                userScrollEnabled = swipeBetweenTabs,
+                                userScrollEnabled = swipeBetweenTabs && showNavigation,
                                 modifier = Modifier.fillMaxSize()
                                     .scrollMotionBlur(
                                         pagerState = pagerState,
@@ -716,27 +750,29 @@ abstract class HomeActivity : AppActivity() {
                                     tabContent(page)
                                 }
                             }
-                            val navItems = listOf(
-                                NavItem(stringResource(R.string.app_name), R.drawable.ic_symbol_home_24),
-                                NavItem(stringResource(R.string.modules_title), R.drawable.ic_symbol_apps_24),
-                                NavItem(stringResource(R.string.logs_title), R.drawable.ic_logs_24),
-                                NavItem(stringResource(R.string.settings_title), R.drawable.ic_settings_outline_24dp)
-                            )
+                            if (showNavigation) {
+                                val navItems = listOf(
+                                    NavItem(stringResource(R.string.app_name), R.drawable.ic_symbol_home_24),
+                                    NavItem(stringResource(R.string.modules_title), R.drawable.ic_symbol_apps_24),
+                                    NavItem(stringResource(R.string.comput_title), R.drawable.ic_terminal_24),
+                                    NavItem(stringResource(R.string.settings_title), R.drawable.ic_settings_outline_24dp)
+                                )
 
-                            if (useClassicNav) {
-                                RefreshedNavigationBar(
-                                    items = navItems,
-                                    selectedIndex = selectedTab,
-                                    onItemSelected = selectTab,
-                                    modifier = Modifier.align(Alignment.BottomCenter)
-                                )
-                            } else {
-                                ExpressiveFloatingNavigationBar(
-                                    items = navItems,
-                                    selectedIndex = selectedTab,
-                                    onItemSelected = selectTab,
-                                    modifier = Modifier.align(Alignment.BottomCenter)
-                                )
+                                if (useClassicNav) {
+                                    RefreshedNavigationBar(
+                                        items = navItems,
+                                        selectedIndex = selectedTab,
+                                        onItemSelected = selectTab,
+                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                    )
+                                } else {
+                                    ExpressiveFloatingNavigationBar(
+                                        items = navItems,
+                                        selectedIndex = selectedTab,
+                                        onItemSelected = selectTab,
+                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                    )
+                                }
                             }
 
                 if (showTcpPromptDialog && !ShizukuSettings.isTcpMode()) {

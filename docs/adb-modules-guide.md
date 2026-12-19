@@ -98,7 +98,8 @@ action=scripts/action.sh
 Scripts run from the module directory. Use these variables:
 
 ```sh
-MODDIR=/data/user/0/<package>/files/adb_modules/<id>
+MODDIR=<runtime-directory>
+MODPATH=<runtime-directory>
 ASH_STANDALONE=1
 SHIZUKU_MODULE_ID=<id>
 SHIZUKU_MODULE_MODE=safe|custom|full
@@ -106,7 +107,10 @@ SHIZUKU_MODULE_TRUSTED=0|1
 SHIZUKU_MODULE_BACKGROUND=0|1
 ```
 
-Do not hardcode Magisk/KSU paths. Use `$MODDIR`.
+Load bundled helpers with `. "$MODDIR/lib/core.sh"`. In ADB mode, each action,
+service and WebUI command gets its own temporary copy. An update leaves
+running services on their original files. Keep persistent state outside
+that directory. Shell changes to the copy do not update the installed module.
 
 ## Action vs Service
 

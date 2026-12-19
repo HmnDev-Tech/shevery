@@ -35,7 +35,7 @@ object AppUpdateInstaller {
     suspend fun install(context: Context, apkFile: File): Result = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext ?: context
         val pm = appContext.packageManager
-        if (!isSignedBySameKey(pm, appContext.packageName, apkFile)) {
+        if (!isSignedUpdate(appContext, apkFile)) {
             return@withContext Result.Failed(
                 null,
                 "Update APK is not signed by the key that signed the installed app."
@@ -82,12 +82,10 @@ object AppUpdateInstaller {
         }
     }
 
-    private fun isSignedBySameKey(
-        pm: PackageManager,
-        installedPackage: String,
-        apkFile: File
-    ): Boolean {
+    internal fun isSignedUpdate(context: Context, apkFile: File): Boolean {
         if (!apkFile.isFile || apkFile.length() == 0L) return false
+        val pm = context.packageManager
+        val installedPackage = context.packageName
         return try {
             val api28 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
             val flags = if (api28) {

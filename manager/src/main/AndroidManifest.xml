@@ -5,12 +5,15 @@
     <uses-sdk tools:overrideLibrary="com.rosan.dhizuku.api" />
 
     <queries>
+        <package android:name="com.termux" />
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
         tools:targetApi="34" />
@@ -249,7 +252,9 @@
             android:directBootAware="true"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:theme="@style/GrantPermissions">
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="rikka.shizuku.intent.action.REQUEST_BINDER" />
 
@@ -422,6 +427,16 @@
         </receiver>
 
         <provider
+            android:name=".module.update.AppUpdateFileProvider"
+            android:authorities="${applicationId}.update-apk"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_apk_paths" />
+        </provider>
+
+        <provider
             android:name=".ShizukuManagerProvider"
             android:authorities="${applicationId}.shevery;${applicationId}.shizuku"
             android:directBootAware="true"
@@ -449,6 +464,19 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:exported="false"
             android:foregroundServiceType="specialUse" />
+        <service
+            android:name=".comput.LocalTerminalService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps an explicitly opened interactive local terminal session and its subprocesses running when the user leaves the screen." />
+        </service>
+        <activity android:name=".comput.LocalTerminalActivity" android:exported="false"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
+        <receiver android:name=".comput.TermuxResultReceiver" android:exported="false" />
     </application>
 
 </manifest>

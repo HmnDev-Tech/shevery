@@ -468,6 +468,16 @@
     <string name="shevery_update_available_msg">Доступна версия %1$s (текущая: %2$s)</string>
     <string name="shevery_update_download_apk">Скачать APK</string>
     <string name="shevery_update_view_release">Открыть на GitHub</string>
+    <string name="shevery_update_device_installer">Использовать установщик APK устройства</string>
+    <string name="shevery_update_device_installer_summary">Открывать обновления в установщике APK, выбранном на устройстве по умолчанию.</string>
+    <string name="shevery_update_choose_installer">Выбрать установщик</string>
+    <string name="shevery_update_save_apk">Сохранить APK</string>
+    <string name="shevery_update_saving_apk">Сохранение APK обновления…</string>
+    <string name="shevery_update_apk_saved">APK обновления сохранён</string>
+    <string name="shevery_update_action_failed">Не удалось подготовить обновление</string>
+    <string name="shevery_update_invalid_apk">Пакет или подпись APK не совпадают с установленным приложением Shevery.</string>
+    <string name="shevery_update_installer_unavailable">На устройстве нет приложения для открытия APK. Вы можете сохранить файл.</string>
+    <string name="shevery_update_save_failed">Не удалось сохранить APK обновления.</string>
     <string name="shevery_update_download_install">Скачать и установить</string>
     <string name="shevery_update_downloading_title">Загрузка обновления…</string>
     <string name="shevery_update_download_progress">Загружено %1$d%%</string>
@@ -491,6 +501,7 @@
     <string name="modules_catalog">Каталог</string>
     <string name="modules_catalog_title">Каталог модулей</string>
     <string name="modules_catalog_empty">Модули не найдены</string>
+    <string name="modules_catalog_guest_limit">Гостевой лимит GitHub исчерпан. Войдите, чтобы обновить каталог сейчас, или повторите попытку после сброса лимита.</string>
     <string name="modules_catalog_empty_retry">Повторить попытку</string>
     <string name="modules_catalog_sort_newest">Новые</string>
     <string name="modules_catalog_sort_oldest">Старые</string>
@@ -934,4 +945,6 @@
     <string name="lab_version_welcome_summary">Показывать экран «Что нового» при первом запуске другой версии.</string>
     <string name="lab_accessibility_quick_check">Частая проверка служб специальных возможностей</string>
     <string name="lab_accessibility_quick_check_summary">Проверять закреплённые службы раз в 15 секунд вместо одной минуты, если включено удержание.</string>
+    <string name="device_owner_activation_requirements">Для настройки Device Owner используйте устройство без аккаунтов, других пользователей или рабочего профиля. Заморозка приложений не удаляет их аккаунты.</string>
+    <string name="device_owner_copy_error">Копировать ошибку</string>
 </resources>

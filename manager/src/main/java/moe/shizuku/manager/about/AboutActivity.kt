@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,7 @@ import kotlinx.coroutines.launch
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.module.update.SheveryAppUpdateDialog
 import moe.shizuku.manager.module.update.SheveryAppUpdateResult
+import moe.shizuku.manager.module.update.appUpdateResultSaver
 import moe.shizuku.manager.module.update.SheveryUpdateChecker
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
@@ -77,7 +79,9 @@ class AboutActivity : AppActivity() {
             val scope = rememberCoroutineScope()
             var isCheckingUpdate by remember { mutableStateOf(false) }
             var showSupportDialog by remember { mutableStateOf(false) }
-            var appUpdateResult by remember { mutableStateOf<SheveryAppUpdateResult?>(null) }
+            var appUpdateResult by rememberSaveable(stateSaver = appUpdateResultSaver) {
+                mutableStateOf<SheveryAppUpdateResult?>(null)
+            }
 
             ShizukuExpressiveTheme {
                 ShakeGuideHost()

@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -96,6 +97,7 @@ import moe.shizuku.manager.guide.GuideTopic
 import moe.shizuku.manager.guide.ShakeGuideHost
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.module.discovery.CatalogRateLimit
 import moe.shizuku.manager.module.discovery.DiscoveredModule
 import moe.shizuku.manager.module.discovery.ModuleDiscoveryManager
 import moe.shizuku.manager.module.update.ModuleInstaller
@@ -139,31 +141,34 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
     var detailModule by remember { mutableStateOf<DiscoveredModule?>(null) }
     var installing by remember { mutableStateOf<String?>(null) }
     var installSuccess by remember { mutableStateOf(false) }
-    var token by remember { mutableStateOf<String?>(TokenStore.getToken(context)) }
+    var loginGeneration by remember { mutableIntStateOf(0) }
     var pendingDangerModule by remember { mutableStateOf<DiscoveredModule?>(null) }
     var showDangerDialog by remember { mutableStateOf(false) }
     var oversizedBannerBytes by remember { mutableStateOf<Long?>(null) }
     val client = remember { OkHttpClient() }
 
-    LaunchedEffect(token) {
-        if (token.isNullOrBlank()) {
-            showTokenDialog = true
-            isLoading = false
-        } else {
-            isLoading = true
-            error = null
-            try {
-                val loaded = discoveryManager.getModules(forceRefresh = false)
-                modules = loaded
-                if (loaded.isEmpty()) {
-                    error = discoveryManager.error.value
-                }
-            } catch (e: Exception) {
-                error = e.message
-            } finally {
-                isLoading = false
+    val guestLimitHint = stringResource(R.string.modules_catalog_guest_limit)
+    suspend fun loadCatalog(forceRefresh: Boolean) {
+        isLoading = true
+        error = null
+        try {
+            modules = discoveryManager.getModules(forceRefresh)
+            error = discoveryManager.error.value
+            if (discoveryManager.guestLimitReached.value) {
+                error = guestLimitHint
+                showTokenDialog = true
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message
+        } finally {
+            isLoading = false
         }
+    }
+
+    LaunchedEffect(loginGeneration) {
+        loadCatalog(forceRefresh = loginGeneration > 0)
     }
 
     val reloadTick by AdbModuleManager.modulesReloadTick.collectAsState()
@@ -242,16 +247,8 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
                     onSelectFilter = { selectedFilter = it },
                     onRefresh = {
                         scope.launch {
-                            isLoading = true; error = null
-                            try {
-                                val refreshed = discoveryManager.getModules(forceRefresh = true)
-                                modules = refreshed
-                                if (refreshed.isEmpty()) {
-                                    error = discoveryManager.error.value
-                                }
-                                installedIds = AdbModuleManager.listModules(context).map { it.id }.toSet()
-                            } catch (e: Exception) { error = e.message }
-                            finally { isLoading = false }
+                            loadCatalog(forceRefresh = true)
+                            installedIds = AdbModuleManager.listModules(context).map { it.id }.toSet()
                         }
                     },
                     onCardClick = {
@@ -278,8 +275,8 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
 
         if (showTokenDialog) {
             GitHubSignInDialog(
-                onDismiss = { showTokenDialog = false; if (TokenStore.getToken(context).isNullOrBlank()) onNavigateUp() },
-                onConnected = { token = TokenStore.getToken(context); showTokenDialog = false }
+                onDismiss = { showTokenDialog = false },
+                onConnected = { loginGeneration++; showTokenDialog = false }
             )
         }
 
@@ -307,7 +304,13 @@ fun CatalogScreen(tabs: @Composable () -> Unit, onNavigateUp: () -> Unit) {
                                 Toast.makeText(context, context.getString(R.string.modules_install_success, module.moduleName), Toast.LENGTH_SHORT).show()
                             },
                             onFailure = {
-                                Toast.makeText(context, context.getString(R.string.modules_catalog_install_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                                if (it is CatalogRateLimit && it.signInUseful) {
+                                    error = guestLimitHint
+                                    showTokenDialog = true
+                                }
+                                val reason = if (it is CatalogRateLimit && it.signInUseful) guestLimitHint
+                                    else it.message ?: it.javaClass.simpleName
+                                Toast.makeText(context, context.getString(R.string.modules_catalog_install_failed, reason), Toast.LENGTH_LONG).show()
                             }
                         )
                     }
@@ -477,7 +480,15 @@ private fun CatalogListScreen(
             item {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(error ?: "Error", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = onRefresh) {
+                                Text(stringResource(R.string.modules_catalog_empty_retry))
+                            }
+                            OutlinedButton(onClick = onEditToken) {
+                                Text(stringResource(R.string.github_sign_in))
+                            }
+                        }
                     }
                 }
             }

@@ -1,6 +1,7 @@
 package moe.shizuku.manager.about
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.module.catalog.TokenStore
@@ -80,7 +81,7 @@ internal object ShizukuApps {
      * (5000 req/h), otherwise the unauthenticated quota.
      * Falls back to [fallback] when offline or on error.
      */
-    fun load(context: Context): ShizukuAppsState {
+    suspend fun load(context: Context): ShizukuAppsState {
         return try {
             val live = searchShizukuRepos(context)
             if (live.isEmpty()) {
@@ -88,15 +89,17 @@ internal object ShizukuApps {
             } else {
                 ShizukuAppsState(randomPick(live), true)
             }
-        } catch (_: Throwable) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             ShizukuAppsState(randomPick(fallback), false)
         }
     }
 
     /** Explicit manual refresh entry-point for the Refresh button. */
-    fun refresh(context: Context): ShizukuAppsState = load(context)
+    suspend fun refresh(context: Context): ShizukuAppsState = load(context)
 
-    private fun searchShizukuRepos(context: Context): List<ShizukuApp> {
+    private suspend fun searchShizukuRepos(context: Context): List<ShizukuApp> {
         val url = "https://api.github.com/search/repositories" +
                 "?q=topic:shizuku&sort=stars&order=desc&per_page=30"
         val builder = Request.Builder()
@@ -105,7 +108,9 @@ internal object ShizukuApps {
             .header("X-GitHub-Api-Version", "2022-11-28")
         val token = try {
             TokenStore.getToken(context)
-        } catch (_: Throwable) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             null
         }
         if (!token.isNullOrBlank()) {

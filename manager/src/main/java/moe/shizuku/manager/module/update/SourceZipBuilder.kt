@@ -3,6 +3,7 @@ package moe.shizuku.manager.module.update
 import android.content.Context
 import android.util.Log
 import moe.shizuku.manager.module.discovery.ContentItem
+import moe.shizuku.manager.module.discovery.CatalogGitHubQuota
 import moe.shizuku.manager.module.discovery.RateLimitTracker
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -17,6 +18,7 @@ import java.util.zip.ZipOutputStream
 class SourceZipBuilder private constructor() {
 
     private val client = OkHttpClient.Builder()
+        .addInterceptor(CatalogGitHubQuota.shared)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

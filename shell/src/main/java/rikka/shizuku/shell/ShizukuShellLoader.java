@@ -97,10 +97,11 @@ public class ShizukuShellLoader {
 
         try {
             if (Build.VERSION.SDK_INT >= 36) {
+                // Keep the no-display Binder handoff out of the existing manager task.
                 Intent activityIntent = new Intent("rikka.shizuku.intent.action.REQUEST_BINDER")
                         .setPackage(BuildConfig.MANAGER_APPLICATION_ID)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                                | Intent.FLAG_ACTIVITY_NO_ANIMATION)
                         .putExtra("data", data);
                 am.startActivityAsUser(null, callingPackage, activityIntent, null, null, null, 0, 0, null, null, userId);
             } else if (Build.VERSION.SDK_INT >= 30) {

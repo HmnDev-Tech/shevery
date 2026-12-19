@@ -6,13 +6,15 @@ import android.os.Process
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.service.WatchdogManager
 import rikka.shizuku.Shizuku
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 internal fun collectSheveryLogs(context: Context): LogReport {
-    val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date())
+    val timestampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US)
+    val timestamp = timestampFormat.format(Date())
     val versionName = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: BuildConfig.VERSION_NAME
     }.getOrDefault(BuildConfig.VERSION_NAME)
@@ -38,10 +40,27 @@ internal fun collectSheveryLogs(context: Context): LogReport {
         val serverUid = if (binderAlive) runCatching { Shizuku.getUid() }.getOrNull() else null
         val serverApi = if (binderAlive) runCatching { Shizuku.getVersion() }.getOrNull() else null
         appendLine("Binder: ${if (binderAlive) "alive (uid=$serverUid, api=$serverApi)" else "stopped"}")
+        WatchdogManager.lastBinderLossDiagnostic?.let {
+            appendLine(formatBinderLossDiagnostic(it, timestampFormat))
+        }
     }.trimEnd()
 
     val lines = readLogcatLines()
     return LogReport(diagnostics, parseSheveryLogs(lines.orEmpty(), myPid), logcatAvailable = lines != null)
+}
+
+internal fun formatBinderLossDiagnostic(
+    loss: WatchdogManager.BinderLossDiagnostic,
+    timestampFormat: SimpleDateFormat
+): String {
+    val launchMode = when (loss.lastLaunchMode) {
+        ShizukuSettings.LaunchMethod.ADB -> "ADB"
+        ShizukuSettings.LaunchMethod.ROOT -> "root"
+        else -> "unknown"
+    }
+    return "Last unexpected Binder loss observed by manager: ${timestampFormat.format(Date(loss.timestampMillis))}, " +
+        "interactive=${loss.interactive ?: "unknown"}, keyguardLocked=${loss.keyguardLocked ?: "unknown"}, " +
+        "lastLaunchMode=$launchMode, tcpMode=${loss.tcpMode}"
 }
 
 private fun readLogcatLines(): List<String>? {
