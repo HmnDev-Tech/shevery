@@ -72,6 +72,9 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk
 
+      - name: Test native Comput rish relay
+        run: python3 native/comput/test_rish.py
+
       - name: Build debug APK
         run: |
           chmod +x gradlew 2>/dev/null || true

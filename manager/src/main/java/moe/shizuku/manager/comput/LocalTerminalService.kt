@@ -30,6 +30,7 @@ class LocalTerminalService : Service() {
     private var prepareJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var foreground = false
+    private var rishBridge: EmbeddedRishBridge? = null
 
     internal inner class SessionBinder : Binder() {
         val model: LocalTerminalModel get() = terminal
@@ -82,7 +83,9 @@ class LocalTerminalService : Service() {
             prepareJob = scope.launch {
                 try {
                     runtime.prepare()
-                    terminal.attach(runtime.session(terminal, ShizukuSettings.isEmbeddedRishEnabled()))
+                    rishBridge?.close()
+                    val bridge = EmbeddedRishBridge(scope).also { rishBridge = it }
+                    terminal.attach(runtime.session(terminal, ShizukuSettings.isEmbeddedRishEnabled(), bridge.name))
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (failure: Exception) {
@@ -133,6 +136,8 @@ class LocalTerminalService : Service() {
     }
 
     private fun idle() {
+        rishBridge?.close()
+        rishBridge = null
         releaseWakeLock()
         if (foreground) stopForeground(STOP_FOREGROUND_REMOVE)
         foreground = false
@@ -140,6 +145,8 @@ class LocalTerminalService : Service() {
     }
 
     override fun onDestroy() {
+        rishBridge?.close()
+        rishBridge = null
         scope.cancel()
         terminal.close()
         releaseWakeLock()
