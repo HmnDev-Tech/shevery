@@ -34,7 +34,7 @@
     <string name="comput_empty_history">Commands you run here will appear in this list.</string>
     <string name="comput_empty_macros">Enter a command first, then open Macros to save it.</string>
     <string name="comput_copy_code">Copy snippet</string>
-    <string name="comput_guide_overview">Open Comput → Termux without installing another app. After setup try pkg update, pkg install hello and hello. Packages and home files stay in Shevery. Select External Termux only to connect a separate app.</string>
+    <string name="comput_guide_overview">Open Comput → Termux without installing another app. After setup try pkg update, pkg install hello and hello. Packages and home files stay in Shevery. Select External Termux only to connect a separate app. Start Shevery via ADB and type rish to use UID 2000 in the same terminal, or enable automatic entry in Lab. Type exit to return to Bash and pkg.</string>
     <string name="comput_guide_service">Check the connection</string>
     <string name="comput_guide_connect">Start the service on the Home tab. Select ADB / sh in Comput and run this command to see which user runs the shell.</string>
     <string name="comput_guide_try">Read the battery status</string>
@@ -58,4 +58,6 @@
     <string name="comput_local_background">Terminal session is running. Tap to return.</string>
     <string name="comput_local_stop">Stop session</string>
     <string name="comput_local_keyboard">Keyboard</string>
+    <string name="lab_embedded_rish">Start Termux with UID 2000</string>
+    <string name="lab_embedded_rish_summary">Enter Shevery rish automatically in new built-in Termux sessions. Start Shevery via ADB first. Type exit to return to Bash for pkg; rish is also available manually. Only run trusted commands.</string>
 </resources>

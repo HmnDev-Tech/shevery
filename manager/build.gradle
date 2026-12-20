@@ -39,6 +39,7 @@ android {
     namespace 'moe.shizuku.manager'
     defaultConfig {
         applicationId "com.hamondev.shevery"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "GITHUB_OAUTH_CLIENT_ID", "\"${githubOAuthClientId}\""
         buildConfigField "String", "BUILD_REVISION", "\"${rootProject.ext.buildRevision}\""
         buildConfigField "String", "PREVIOUS_RELEASE", "\"${rootProject.ext.previousRelease}\""
@@ -78,7 +79,7 @@ android {
     packagingOptions {
         jniLibs {
             useLegacyPackaging true
-            keepDebugSymbols += ["**/libproot*.so", "**/libtalloc-2.so", "**/libandroid-shmem.so"]
+            keepDebugSymbols += ["**/libproot*.so", "**/libtalloc-2.so", "**/libandroid-shmem.so", "**/libcomput-rish.so"]
         }
         resources {
             excludes += ['**']
@@ -277,6 +278,8 @@ dependencies {
     implementation 'androidx.biometric:biometric:1.4.0'
     implementation 'io.coil-kt.coil3:coil-compose:3.7.0'
     implementation 'io.coil-kt.coil3:coil-network-okhttp:3.7.0'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0'
     testImplementation 'io.mockk:mockk:1.14.13'
@@ -310,6 +313,7 @@ def buildRustManager = tasks.register("buildRustManager") {
     inputs.dir(rootProject.file("native/adb/src"))
     inputs.file(rootProject.file("native/adb/Cargo.toml"))
     inputs.dir(rootProject.file("native/rish/src"))
+    inputs.file(rootProject.file("native/comput/rish.c"))
     inputs.file(rootProject.file("native/rish/Cargo.toml"))
     inputs.dir(rootProject.file("native/starter/src"))
     inputs.file(rootProject.file("native/starter/Cargo.toml"))
@@ -379,6 +383,17 @@ def buildRustManager = tasks.register("buildRustManager") {
                 "x86": "i686-linux-android",
                 "x86_64": "x86_64-linux-android"
         ]
+        // Build the standalone PIE relay; Android only extracts lib*.so from the APK.
+        // It is executed from nativeLibraryDir, not the app-private writable prefix.
+        def ndk = file(envMap["ANDROID_NDK_HOME"])
+        def osName = System.getProperty("os.name").toLowerCase(Locale.ROOT)
+        def hostTag = osName.contains("windows") ? "windows-x86_64" :
+                (osName.contains("mac") ? "darwin-x86_64" : "linux-x86_64")
+        def clang = file("${ndk}/toolchains/llvm/prebuilt/${hostTag}/bin/clang" +
+                (osName.contains("windows") ? ".exe" : ""))
+        def cTargets = ["arm64-v8a": "aarch64-linux-android24",
+                        "armeabi-v7a": "armv7a-linux-androideabi24",
+                        "x86": "i686-linux-android24", "x86_64": "x86_64-linux-android24"]
         abiMap.each { abi, triple ->
             def srcBinary = rootProject.file("native/target/${triple}/release/libshizuku")
             def dstDir = file("${rustJniLibsDir}/${abi}")
@@ -389,6 +404,17 @@ def buildRustManager = tasks.register("buildRustManager") {
                     dstFile.toPath(),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING
             )
+            def relay = file("${dstDir}/libcomput-rish.so")
+            def relayProcess = new ProcessBuilder(
+                    clang.absolutePath, "--target=${cTargets[abi]}".toString(),
+                    "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fPIE", "-pie",
+                    rootProject.file("native/comput/rish.c").absolutePath,
+                    "-o", relay.absolutePath
+            ).redirectErrorStream(true).start()
+            def relayOutput = relayProcess.inputStream.text
+            if (relayProcess.waitFor() != 0) {
+                throw new GradleException("Comput rish relay build failed for ${abi}:\n${relayOutput}")
+            }
         }
     }
 }

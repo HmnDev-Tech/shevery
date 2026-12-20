@@ -72,6 +72,9 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk
 
+      - name: Test native Comput rish relay
+        run: python3 native/comput/test_rish.py
+
       - name: Build debug APK
         run: |
           chmod +x gradlew 2>/dev/null || true
@@ -80,16 +83,20 @@ jobs:
       - name: Build release APK
         run: ./gradlew :manager:assembleRelease
 
-      - name: Run security and Comput regression tests
+      - name: Run Android regression tests
         run: >-
           ./gradlew :manager:testDebugUnitTest
           --tests moe.shizuku.manager.ShizukuManagerProviderRobolectricTest
           --tests moe.shizuku.manager.legacy.ShellRequestHandlerActivityTest
           --tests moe.shizuku.manager.logs.LogReportTest
           --tests moe.shizuku.manager.BackupAndCredentialsRobolectricTest
+          --tests moe.shizuku.manager.compat.StubApkStagingTest
+          --tests moe.shizuku.manager.module.update.AppUpdatePolicyRobolectricTest
+          --tests moe.shizuku.manager.starter.StarterLaunchTest
           --tests moe.shizuku.manager.comput.ComputCommandTest
           --tests moe.shizuku.manager.comput.ComputBackendTest
           --tests moe.shizuku.manager.comput.LocalTerminalTest
+          --tests moe.shizuku.manager.comput.EmbeddedRishTest
           --tests moe.shizuku.manager.module.ModuleSnapshotTest
           --tests moe.shizuku.manager.module.discovery.CatalogGitHubQuotaTest
 

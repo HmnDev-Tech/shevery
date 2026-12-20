@@ -1,8 +1,10 @@
 package moe.shizuku.manager.module
 
+import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.module.update.SheveryAppUpdateResult
 
 object ModuleSettings {
 
@@ -414,8 +416,14 @@ object ModuleSettings {
         )
     }
 
+    @Synchronized
     fun setAppUpdateChannel(channel: AppUpdateChannel) {
-        ShizukuSettings.getPreferences().edit().putString(KEY_APP_UPDATE_CHANNEL, channel.value).apply()
+        if (channel == getAppUpdateChannel()) return
+        ShizukuSettings.getPreferences().edit()
+            .putString(KEY_APP_UPDATE_CHANNEL, channel.value)
+            .remove(KEY_APP_LAST_CHECK_TIME)
+            .removePendingUpdate()
+            .apply()
     }
 
     fun useDeviceUpdateInstaller(): Boolean =
@@ -447,42 +455,79 @@ object ModuleSettings {
         return ShizukuSettings.getPreferences().getLong(KEY_APP_LAST_CHECK_TIME, 0L)
     }
 
-    fun setAppLastCheckTime(time: Long) {
-        ShizukuSettings.getPreferences().edit().putLong(KEY_APP_LAST_CHECK_TIME, time).apply()
+    /** Persist a successful check only if it still belongs to the selected channel. */
+    @Synchronized
+    internal fun recordAppUpdateCheck(
+        channel: AppUpdateChannel,
+        result: SheveryAppUpdateResult,
+        checkedAt: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (channel != getAppUpdateChannel()) return false
+        if (result.error != null) return true   // An error is not evidence that a release disappeared.
+        val editor = ShizukuSettings.getPreferences().edit().putLong(KEY_APP_LAST_CHECK_TIME, checkedAt)
+        val version = result.latestVersion?.takeIf { it.isNotBlank() }
+        val url = result.downloadUrl?.takeIf { it.isNotBlank() }
+        if (result.hasUpdate && version != null && url != null &&
+            (channel != AppUpdateChannel.STABLE || !result.isPreRelease)
+        ) {
+            editor.putString(KEY_APP_PENDING_UPDATE_VERSION, version)
+                .putString(KEY_APP_PENDING_UPDATE_URL, url)
+                .putString(KEY_APP_PENDING_UPDATE_PAGE, result.htmlUrl)
+                .putString(KEY_APP_PENDING_UPDATE_CHANNEL, channel.value)
+                .putBoolean(KEY_APP_PENDING_UPDATE_PRERELEASE, result.isPreRelease)
+                .remove(KEY_APP_PENDING_UPDATE_DETECTED_AT)
+        } else {
+            editor.removePendingUpdate()
+        }
+        editor.apply()
+        return true
     }
 
-    // Persisted pending update (survives process death)
-    private const val KEY_APP_PENDING_UPDATE_VERSION = "app_pending_update_version"
-    private const val KEY_APP_PENDING_UPDATE_URL = "app_pending_update_url"
-    private const val KEY_APP_PENDING_UPDATE_DETECTED_AT = "app_pending_update_detected_at"
+    private const val PENDING_UPDATE_PREFIX = "app_pending_update_"
+    private const val KEY_APP_PENDING_UPDATE_VERSION = "${PENDING_UPDATE_PREFIX}version"
+    private const val KEY_APP_PENDING_UPDATE_URL = "${PENDING_UPDATE_PREFIX}url"
+    private const val KEY_APP_PENDING_UPDATE_PAGE = "${PENDING_UPDATE_PREFIX}page"
+    private const val KEY_APP_PENDING_UPDATE_CHANNEL = "${PENDING_UPDATE_PREFIX}channel"
+    private const val KEY_APP_PENDING_UPDATE_PRERELEASE = "${PENDING_UPDATE_PREFIX}prerelease"
+    private const val KEY_APP_PENDING_UPDATE_DETECTED_AT = "${PENDING_UPDATE_PREFIX}detected_at" // legacy
 
-    fun setPendingUpdate(version: String, url: String, detectedAt: Long) {
-        ShizukuSettings.getPreferences().edit()
-            .putString(KEY_APP_PENDING_UPDATE_VERSION, version)
-            .putString(KEY_APP_PENDING_UPDATE_URL, url)
-            .putLong(KEY_APP_PENDING_UPDATE_DETECTED_AT, detectedAt)
-            .apply()
+    internal data class PendingAppUpdate(
+        val version: String,
+        val url: String,
+        val pageUrl: String?,
+        val isPreRelease: Boolean
+    )
+
+    @Synchronized
+    internal fun getPendingUpdate(): PendingAppUpdate? {
+        val prefs = ShizukuSettings.getPreferences()
+        val channel = getAppUpdateChannel()
+        if (prefs.getString(KEY_APP_PENDING_UPDATE_CHANNEL, null) != channel.value) return null
+        // Legacy records omitted their channel and release type. Do not assume they are stable.
+        if (!prefs.contains(KEY_APP_PENDING_UPDATE_PRERELEASE)) return null
+        val isPreRelease = prefs.getBoolean(KEY_APP_PENDING_UPDATE_PRERELEASE, false)
+        if (channel == AppUpdateChannel.STABLE && isPreRelease) return null
+        return PendingAppUpdate(
+            version = prefs.getString(KEY_APP_PENDING_UPDATE_VERSION, null)?.takeIf { it.isNotBlank() } ?: return null,
+            url = prefs.getString(KEY_APP_PENDING_UPDATE_URL, null)?.takeIf { it.isNotBlank() } ?: return null,
+            pageUrl = prefs.getString(KEY_APP_PENDING_UPDATE_PAGE, null),
+            isPreRelease = isPreRelease
+        )
     }
 
-    fun getPendingUpdateVersion(): String? {
-        return ShizukuSettings.getPreferences().getString(KEY_APP_PENDING_UPDATE_VERSION, null)
-            ?.takeIf { it.isNotBlank() }
-    }
+    internal fun isPendingUpdatePreference(key: String?) =
+        key == null || key == KEY_APP_UPDATE_CHANNEL || key.startsWith(PENDING_UPDATE_PREFIX)
 
-    fun getPendingUpdateUrl(): String? {
-        return ShizukuSettings.getPreferences().getString(KEY_APP_PENDING_UPDATE_URL, null)
-            ?.takeIf { it.isNotBlank() }
-    }
-
-    fun getPendingUpdateDetectedAt(): Long {
-        return ShizukuSettings.getPreferences().getLong(KEY_APP_PENDING_UPDATE_DETECTED_AT, 0L)
-    }
-
+    @Synchronized
     fun clearPendingUpdate() {
-        ShizukuSettings.getPreferences().edit()
-            .remove(KEY_APP_PENDING_UPDATE_VERSION)
-            .remove(KEY_APP_PENDING_UPDATE_URL)
-            .remove(KEY_APP_PENDING_UPDATE_DETECTED_AT)
-            .apply()
+        ShizukuSettings.getPreferences().edit().removePendingUpdate().apply()
     }
+
+    private fun SharedPreferences.Editor.removePendingUpdate() =
+        remove(KEY_APP_PENDING_UPDATE_VERSION)
+            .remove(KEY_APP_PENDING_UPDATE_URL)
+            .remove(KEY_APP_PENDING_UPDATE_PAGE)
+            .remove(KEY_APP_PENDING_UPDATE_CHANNEL)
+            .remove(KEY_APP_PENDING_UPDATE_PRERELEASE)
+            .remove(KEY_APP_PENDING_UPDATE_DETECTED_AT)
 }

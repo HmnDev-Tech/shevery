@@ -1,0 +1,9 @@
+#!/system/bin/sh
+# Use the native PTY relay to the already-authorized Shevery Binder.
+# There is no app_process or secondary application inside PRoot.
+if [ -z "$SHEVERY_RISH_BINARY" ] || [ ! -x "$SHEVERY_RISH_BINARY" ]; then
+    echo "rish: bundled client unavailable. Restart the built-in Termux session." >&2
+    exit 1
+fi
+unset LD_LIBRARY_PATH LD_PRELOAD
+exec "$SHEVERY_RISH_BINARY" "$@"

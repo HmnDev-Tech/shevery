@@ -23,6 +23,7 @@ import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuScaffold
+import moe.shizuku.manager.utils.isAtOrBelow
 import java.io.File
 import kotlin.coroutines.resume
 import kotlinx.coroutines.runBlocking
@@ -132,7 +133,7 @@ class ModuleWebViewActivity : AppActivity() {
 
         val modulesRoot = AdbModuleManager.modulesRoot(this).canonicalFile
         val targetDir = modulesRoot.resolve(moduleId).canonicalFile
-        if (!targetDir.toPath().startsWith(modulesRoot.toPath()) || targetDir == modulesRoot) {
+        if (!targetDir.isAtOrBelow(modulesRoot) || targetDir == modulesRoot) {
             Toast.makeText(this, R.string.modules_webui_not_found, Toast.LENGTH_SHORT).show()
             finish()
             return
@@ -140,7 +141,7 @@ class ModuleWebViewActivity : AppActivity() {
 
         val module = AdbModuleManager.readModule(targetDir)
         val index = module?.webRoot?.resolve("index.html")?.canonicalFile
-        if (module == null || index?.isFile != true || !index.toPath().startsWith(targetDir.toPath())) {
+        if (module == null || index?.isFile != true || !index.isAtOrBelow(targetDir)) {
             Toast.makeText(this, R.string.modules_webui_not_found, Toast.LENGTH_SHORT).show()
             finish()
             return

@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -30,6 +32,7 @@ import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.server.IShizukuService
 import rikka.shizuku.Shizuku
 import java.io.File
+import java.io.IOException
 
 object StubManager {
 
@@ -83,6 +86,9 @@ object StubManager {
         _stubStateTick.value++
     }
 
+    // The private APK and server staging path are shared by attempts of the same stub.
+    private val installMutex = Mutex()
+
     private const val CHANNEL_DEVICE_OWNER = "Device Owner"
     private const val CHANNEL_SERVER = "Shevery"
     private const val CHANNEL_ROOT = "root"
@@ -110,62 +116,52 @@ object StubManager {
         }
     }
 
-    suspend fun install(context: Context, type: StubType = StubType.SHIZUKU): Result {
-        return withContext(Dispatchers.IO) {
-            val privateApk = extractTo(context.filesDir, context, type.assetName)
-            if (privateApk == null) {
-                return@withContext Result(false, "none", "failed to extract ${type.assetName}")
+    suspend fun install(context: Context, type: StubType = StubType.SHIZUKU): Result =
+        withContext(Dispatchers.IO) {
+            installMutex.withLock { installSerially(context, type) }
+        }
+
+    private suspend fun installSerially(context: Context, type: StubType): Result {
+        val privateApk = extractTo(context.filesDir, context, type.assetName)
+            ?: return Result(false, "none", "failed to extract ${type.assetName}")
+        val apkBytes = privateApk.readBytes()
+
+        var lastFailure: Result? = null
+
+        if (DeviceOwnerManager.isOwner(context)) {
+            val doResult = runViaDeviceOwner(context, privateApk)
+            if (doResult.ok && pollInstalled(context, type, wantInstalled = true)) {
+                notifyStubStateChanged()
+                return doResult
             }
-            val apkBytes = privateApk.readBytes()
+            lastFailure = doResult
+        }
 
-            var lastFailure: Result? = null
-
-            if (DeviceOwnerManager.isOwner(context)) {
-                val doResult = runViaDeviceOwner(context, privateApk)
-                if (doResult.ok && pollInstalled(context, type, wantInstalled = true)) {
-                    notifyStubStateChanged()
-                    return@withContext doResult
-                }
-                lastFailure = doResult
-            }
-
-            val bypassFlag = if (Build.VERSION.SDK_INT >= 34) " --bypass-low-target-sdk-block" else ""
-            val installFlags = "-r -d -t -g$bypassFlag"
-
-            val scripts = arrayOf(
-                ShellScript(
+        val bypassFlag = if (Build.VERSION.SDK_INT >= 34) " --bypass-low-target-sdk-block" else ""
+        val installFlags = "-r -d -t -g$bypassFlag"
+        val attempts = listOf(
+            {
+                runViaServer(ShellScript(
                     CHANNEL_SERVER,
                     "cat > ${type.remoteTmpPath} && pm install $installFlags ${type.remoteTmpPath} && rm -f ${type.remoteTmpPath}"
-                ) { output -> output.write(apkBytes) },
-                ShellScript(
-                    CHANNEL_ROOT,
-                    "pm install $installFlags '${privateApk.absolutePath}'"
-                ),
-                ShellScript(
-                    CHANNEL_ADB,
-                    "cp -f '${externalApkPath(context, type.assetName)}' ${type.remoteTmpPath} && pm install $installFlags ${type.remoteTmpPath} && rm -f ${type.remoteTmpPath}"
-                )
-            )
+                ) { output -> output.write(apkBytes) })
+            },
+            { runViaRoot(ShellScript(CHANNEL_ROOT, "pm install $installFlags '${privateApk.absolutePath}'")) },
+            // Do not access external storage until all higher-priority channels have failed.
+            { installViaAdb(context, apkBytes, installFlags) }
+        )
 
-            for (script in scripts) {
-                val result = when (script.channel) {
-                    CHANNEL_SERVER -> runViaServer(script)
-                    CHANNEL_ROOT -> runViaRoot(script)
-                    CHANNEL_ADB -> runViaAdb(script)
-                    else -> Result(false, script.channel, "unknown channel")
-                }
-                if (result.ok && pollInstalled(context, type, wantInstalled = true)) {
-                    notifyStubStateChanged()
-                    return@withContext Result(true, result.channel)
-                }
-                if (!result.ok) {
-                    lastFailure = result
-                }
+        for (attempt in attempts) {
+            val result = attempt()
+            if (result.ok && pollInstalled(context, type, wantInstalled = true)) {
+                notifyStubStateChanged()
+                return result
             }
-            val finalFailure = lastFailure ?: Result(false, "none", "no channel available")
-            logd("Install ${type.id} (${type.packageName}) failed via ${finalFailure.channel}: ${finalFailure.error}")
-            finalFailure
+            if (!result.ok) lastFailure = result
         }
+        val finalFailure = lastFailure ?: Result(false, "none", "no channel available")
+        logd("Install ${type.id} (${type.packageName}) failed via ${finalFailure.channel}: ${finalFailure.error}")
+        return finalFailure
     }
 
     suspend fun uninstall(context: Context, type: StubType = StubType.SHIZUKU): Result {
@@ -376,17 +372,17 @@ object StubManager {
         }
     }
 
-    private fun externalApkPath(context: Context, assetName: String): String {
-        val externalDir = context.getExternalFilesDir(null)
-            ?: throw IllegalStateException("external storage unavailable")
-        val file = File(externalDir, assetName)
-        if (!file.exists()) {
-            context.assets.open(assetName).use { input ->
-                file.outputStream().use { output -> input.copyTo(output) }
+    private fun installViaAdb(context: Context, apkBytes: ByteArray, installFlags: String): Result =
+        try {
+            withStagedStubApk(context.getExternalFilesDir(null), apkBytes) { staged ->
+                val command = stubAdbInstallCommand(staged, File("/data/local/tmp"), installFlags)
+                runViaAdb(ShellScript(CHANNEL_ADB, command))
             }
+        } catch (e: IOException) {
+            Result(false, CHANNEL_ADB, "failed to stage current stub APK: ${e.message}")
+        } catch (e: SecurityException) {
+            Result(false, CHANNEL_ADB, "cannot access external storage: ${e.message}")
         }
-        return file.absolutePath
-    }
 
     private fun runViaServer(script: ShellScript): Result {
         return try {

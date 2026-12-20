@@ -4,8 +4,9 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
+import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.module.ModuleSettings.UpdateFrequency
 import java.io.IOException
-
 import java.util.concurrent.TimeUnit
 
 class SheveryUpdateCheckWorker(
@@ -19,46 +20,38 @@ class SheveryUpdateCheckWorker(
     }
 
     override suspend fun doWork(): Result {
-        // Gate 1: run-attempt cap
-        if (runAttemptCount >= MAX_ATTEMPTS) {
-            return Result.failure()
+        val frequency = ModuleSettings.getAppUpdateFrequency()
+        if (appUpdateIntervalDays(ModuleSettings.isAppUpdateAutoCheckEnabled(), frequency) == null) {
+            return Result.success()
         }
+        if (runAttemptCount >= MAX_ATTEMPTS) return Result.failure()
 
-        // Gate 2: minimum-interval throttle (settings-respectful)
-        // DAILY → 20h+10m, WEEKLY → 6d+10m, MANUAL → unthrottled (prefix-work-launches only happen if enabled)
-        val frequency = moe.shizuku.manager.module.ModuleSettings.getAppUpdateFrequency()
         val minIntervalMs = when (frequency) {
-            moe.shizuku.manager.module.ModuleSettings.UpdateFrequency.DAILY -> TimeUnit.HOURS.toMillis(20) + JITTER_MS
-            moe.shizuku.manager.module.ModuleSettings.UpdateFrequency.WEEKLY -> TimeUnit.DAYS.toMillis(6) + JITTER_MS
-            moe.shizuku.manager.module.ModuleSettings.UpdateFrequency.MANUAL -> 0L
+            UpdateFrequency.DAILY -> TimeUnit.HOURS.toMillis(20) + JITTER_MS
+            UpdateFrequency.WEEKLY -> TimeUnit.DAYS.toMillis(6) + JITTER_MS
+            UpdateFrequency.MANUAL -> return Result.success()
+        }
+        val lastWall = ModuleSettings.getAppLastCheckTime()
+        if (lastWall > 0 && (System.currentTimeMillis() - lastWall) in 0L until minIntervalMs) {
+            return Result.success()
         }
 
-        val lastWall = moe.shizuku.manager.module.ModuleSettings.getAppLastCheckTime()
-        val now = System.currentTimeMillis()
-        if (minIntervalMs > 0 && lastWall > 0 && (now - lastWall) < minIntervalMs) {
-            return Result.success() // too soon
-        }
-
+        val channel = ModuleSettings.getAppUpdateChannel()
         return try {
-            val result = SheveryUpdateChecker.getInstance().checkAppUpdate(applicationContext)
-            if (result.error != null) {
-                // A failed lookup says nothing about a previously discovered release.
-                return if (result.retryable) Result.retry() else Result.failure()
+            val result = SheveryUpdateChecker.getInstance().checkAppUpdate(applicationContext, channel)
+            // A periodic request might have been turned off while its HTTP call was active.
+            if (appUpdateIntervalDays(
+                    ModuleSettings.isAppUpdateAutoCheckEnabled(),
+                    ModuleSettings.getAppUpdateFrequency()
+                ) == null || !ModuleSettings.recordAppUpdateCheck(channel, result)
+            ) {
+                return Result.success()
             }
-            moe.shizuku.manager.module.ModuleSettings.setAppLastCheckTime(now)
-
-            if (result.hasUpdate && result.downloadUrl != null) {
-                moe.shizuku.manager.module.ModuleSettings.setPendingUpdate(
-                    version = result.latestVersion ?: "",
-                    url = result.downloadUrl ?: "",
-                    detectedAt = now
-                )
-            } else {
-                // On latest (or no release): drop any stale pending update so the home card
-                // does not keep advertising an old version after a newer one landed or was installed.
-                moe.shizuku.manager.module.ModuleSettings.clearPendingUpdate()
+            when {
+                result.error == null -> Result.success()
+                result.retryable -> Result.retry()
+                else -> Result.failure()
             }
-            Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {

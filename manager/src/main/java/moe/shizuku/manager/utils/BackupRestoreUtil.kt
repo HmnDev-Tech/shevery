@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.withLock
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.receiver.BootCompleteReceiver
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -23,74 +24,100 @@ object BackupRestoreUtil {
     private const val MAX_JSON_BYTES = 2L * 1024L * 1024L
     private const val MAX_ARCHIVE_BYTES = 144L * 1024L * 1024L
 
-    suspend fun backup(context: Context, outputStream: OutputStream) = AdbModuleManager.storageMutex.withLock {
-        val zipOutputStream = ZipOutputStream(outputStream)
+    suspend fun backup(context: Context, outputStream: OutputStream) {
+        // Do not write an archive the restore path would reject to the chosen destination.
+        val archive = File.createTempFile("shevery-backup-", ".zip", context.cacheDir)
         try {
-            // 1. Backup Settings (the connector token has its own file and is never exported)
-            val settingsJson = JSONObject()
-            val allPrefs = ShizukuSettings.getPreferences().all
-            for ((key, value) in allPrefs) {
-                if (value == null) continue
-                if (isLocalOnlySetting(key) || ShizukuSettings.isRetiredSetting(key)) continue
-                val entryObj = JSONObject()
-                when (value) {
-                    is Boolean -> {
-                        entryObj.put("type", "Boolean")
-                        entryObj.put("value", value)
-                    }
-                    is Int -> {
-                        entryObj.put("type", "Int")
-                        entryObj.put("value", value)
-                    }
-                    is Long -> {
-                        entryObj.put("type", "Long")
-                        entryObj.put("value", value)
-                    }
-                    is Float -> {
-                        entryObj.put("type", "Float")
-                        entryObj.put("value", value.toDouble())
-                    }
-                    is String -> {
-                        entryObj.put("type", "String")
-                        entryObj.put("value", value)
-                    }
-                    is Set<*> -> {
-                        entryObj.put("type", "StringSet")
-                        val array = JSONArray()
-                        for (item in value) {
-                            if (item is String) {
-                                array.put(item)
-                            }
-                        }
-                        entryObj.put("value", array)
-                    }
-                }
-                settingsJson.put(key, entryObj)
+            AdbModuleManager.storageMutex.withLock {
+                ZipOutputStream(archive.outputStream().buffered()).use { writeArchive(context, it) }
             }
-            zipOutputStream.putNextEntry(ZipEntry("settings.json"))
-            zipOutputStream.write(settingsJson.toString(2).toByteArray(Charsets.UTF_8))
-            zipOutputStream.closeEntry()
-
-            // 2. Backup modules
-            val modulesRoot = AdbModuleManager.modulesRoot(context)
-            if (modulesRoot.exists() && modulesRoot.isDirectory) {
-                modulesRoot.walkTopDown()
-                    .onEnter { it.parentFile != modulesRoot || !it.name.startsWith(".") }
-                    .forEach { file ->
-                        if (file == modulesRoot) return@forEach
-                        val relativePath = file.relativeTo(modulesRoot).path.replace('\\', '/')
-                        val entryName = "modules/$relativePath" + if (file.isDirectory) "/" else ""
-                        zipOutputStream.putNextEntry(ZipEntry(entryName))
-                        if (file.isFile) {
-                            file.inputStream().use { input ->
-                                input.copyTo(zipOutputStream)
-                            }
-                        }
-                        zipOutputStream.closeEntry()
-                    }
-            }
+            require(archive.length() <= MAX_ARCHIVE_BYTES) { "ZIP exceeds the size limit." }
+            archive.inputStream().use { it.copyTo(outputStream) }
         } finally {
-            zipOutputStream.finish()
+            archive.delete()
+        }
+    }
+
+    private fun writeArchive(context: Context, zipOutputStream: ZipOutputStream) {
+        val writtenPaths = mutableSetOf<String>()
+        fun beginEntry(name: String) {
+            checkEntryName(name, writtenPaths)
+            require(writtenPaths.size <= MAX_ENTRIES) { "Backup has an invalid number of entries." }
+            zipOutputStream.putNextEntry(ZipEntry(name))
+        }
+
+        // 1. Backup Settings (the connector token has its own file and is never exported)
+        val settingsJson = JSONObject()
+        val allPrefs = ShizukuSettings.getPreferences().all
+        for ((key, value) in allPrefs) {
+            if (value == null) continue
+            if (isLocalOnlySetting(key) || ShizukuSettings.isRetiredSetting(key)) continue
+            val entryObj = JSONObject()
+            when (value) {
+                is Boolean -> {
+                    entryObj.put("type", "Boolean")
+                    entryObj.put("value", value)
+                }
+                is Int -> {
+                    entryObj.put("type", "Int")
+                    entryObj.put("value", value)
+                }
+                is Long -> {
+                    entryObj.put("type", "Long")
+                    entryObj.put("value", value)
+                }
+                is Float -> {
+                    entryObj.put("type", "Float")
+                    entryObj.put("value", value.toDouble())
+                }
+                is String -> {
+                    entryObj.put("type", "String")
+                    entryObj.put("value", value)
+                }
+                is Set<*> -> {
+                    entryObj.put("type", "StringSet")
+                    val array = JSONArray()
+                    for (item in value) {
+                        if (item is String) {
+                            array.put(item)
+                        }
+                    }
+                    entryObj.put("value", array)
+                }
+            }
+            settingsJson.put(key, entryObj)
+        }
+        val settingsBytes = settingsJson.toString(2).toByteArray(Charsets.UTF_8)
+        require(settingsBytes.size.toLong() <= MAX_JSON_BYTES) { "Settings exceed the backup size limit." }
+        beginEntry("settings.json")
+        zipOutputStream.write(settingsBytes)
+        zipOutputStream.closeEntry()
+
+        // 2. Backup modules
+        var moduleBytes = 0L
+        val modulesRoot = AdbModuleManager.modulesRoot(context).canonicalFile
+        if (modulesRoot.exists() && modulesRoot.isDirectory) {
+            modulesRoot.walkTopDown()
+                .onEnter { directory ->
+                    require(directory.canonicalFile == directory) { "Unexpected link in modules directory." }
+                    directory.parentFile != modulesRoot || !directory.name.startsWith(".")
+                }
+                .forEach { file ->
+                    if (file == modulesRoot || (file.parentFile == modulesRoot && file.name.startsWith("."))) {
+                        return@forEach
+                    }
+                    require(file.canonicalFile == file) { "Unexpected link in modules directory." }
+                    val relativePath = file.relativeTo(modulesRoot).invariantSeparatorsPath
+                    require('\\' !in relativePath) { "Unexpected separator in module path." }
+                    val entryName = "modules/$relativePath" + if (file.isDirectory) "/" else ""
+                    beginEntry(entryName)
+                    if (file.isFile) {
+                        moduleBytes += file.inputStream().use { input ->
+                            input.copyZipBytesTo(zipOutputStream, MAX_TOTAL_BYTES - moduleBytes)
+                        }
+                    }
+                    zipOutputStream.closeEntry()
+                }
         }
     }
 
@@ -119,11 +146,7 @@ object BackupRestoreUtil {
             ZipFile(archive).use { zip ->
                 require(zip.size() in 1..MAX_ENTRIES) { "Backup has an invalid number of entries." }
                 for (entry in zip.entries().asSequence()) {
-                    val cleanName = entry.name.replace('\\', '/').trimEnd('/')
-                    require(cleanName.split('/').none { it.isBlank() || it == "." || it == ".." }) {
-                        "Unsafe path in backup: ${entry.name}"
-                    }
-                    require(extractedPaths.add(cleanName)) { "Duplicate backup entry: ${entry.name}" }
+                    val cleanName = checkEntryName(entry.name, extractedPaths)
                     when {
                         cleanName == "settings.json" -> {
                             settings = prepareSettings(JSONObject(readEntryText(zip, entry)))
@@ -192,6 +215,7 @@ object BackupRestoreUtil {
             } else {
                 settings?.let { commitSettings(ShizukuSettings.getPreferences(), it) }
             }
+            if (settings != null) BootCompleteReceiver.syncEnabledState(context)
         } finally {
             staging.deleteRecursively()
         }
@@ -244,9 +268,16 @@ object BackupRestoreUtil {
             key == ShizukuSettings.RETIRED_FEATURE_DATA_REMOVED
 
     private fun ensureInside(root: File, file: File) {
-        val rootPath = root.canonicalFile.toPath()
-        val filePath = file.canonicalFile.toPath()
-        require(filePath.startsWith(rootPath)) { "Path escapes the restore directory." }
+        require(file.isAtOrBelow(root)) { "Path escapes the restore directory." }
+    }
+
+    private fun checkEntryName(name: String, seen: MutableSet<String>): String {
+        val cleanName = name.replace('\\', '/').trimEnd('/')
+        require(cleanName.split('/').none { it.isBlank() || it == "." || it == ".." }) {
+            "Unsafe path in backup: $name"
+        }
+        require(seen.add(cleanName)) { "Duplicate backup entry: $name" }
+        return cleanName
     }
 
     private fun prepareSettings(json: JSONObject): SharedPreferences.Editor {

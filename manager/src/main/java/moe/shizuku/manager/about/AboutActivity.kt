@@ -104,22 +104,12 @@ class AboutActivity : AppActivity() {
                                     scope.launch {
                                         isCheckingUpdate = true
                                         try {
-                                            val result = SheveryUpdateChecker.getInstance().checkAppUpdate(this@AboutActivity)
-                                            // Keep the home card in sync: refresh pending update on a live check,
-                                            // and clear it once no newer release exists (so it never advertises an old version.
-
-                                            if (result.error == null) {
-                                                if (result.hasUpdate && result.downloadUrl != null) {
-                                                    ModuleSettings.setPendingUpdate(
-                                                        version = result.latestVersion ?: "",
-                                                        url = result.downloadUrl ?: "",
-                                                        detectedAt = System.currentTimeMillis()
-                                                    )
-                                                } else {
-                                                    ModuleSettings.clearPendingUpdate()
-                                                }
+                                            val channel = ModuleSettings.getAppUpdateChannel()
+                                            val result = SheveryUpdateChecker.getInstance()
+                                                .checkAppUpdate(this@AboutActivity, channel)
+                                            if (ModuleSettings.recordAppUpdateCheck(channel, result)) {
+                                                appUpdateResult = result
                                             }
-                                            appUpdateResult = result
                                         } finally {
                                             isCheckingUpdate = false
                                         }

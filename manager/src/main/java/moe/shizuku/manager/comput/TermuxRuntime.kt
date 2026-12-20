@@ -36,11 +36,12 @@ private fun bootstrap(binary: File): Pair<String, String> {
     }
 }
 
-internal class TermuxRuntime(context: Context) {
+internal class TermuxRuntime(private val context: Context) {
     private val root = File(context.noBackupFilesDir, "comput-termux")
     private val native = File(context.applicationInfo.nativeLibraryDir)
     private val proot = File(native, "libproot.so")
     private val temp = File(context.cacheDir, "comput-proot")
+    private val rishDir = File(context.noBackupFilesDir, "comput-rish")
 
     suspend fun prepare() = withContext(Dispatchers.IO) {
         installLock.withLock {
@@ -49,6 +50,7 @@ internal class TermuxRuntime(context: Context) {
             for (dir in listOf(temp, File(root, "files/home"), File(root, "cache/apt/archives/partial"))) {
                 check(dir.mkdirs() || dir.isDirectory) { "mkdir: $dir" }
             }
+            installRish()
             if (usr.isDirectory) {
                 check(File(root, "arch").readText() == arch) { "Termux ABI changed: $arch" }
                 return@withLock
@@ -86,6 +88,23 @@ internal class TermuxRuntime(context: Context) {
             } finally {
                 archive.delete()
             }
+        }
+    }
+
+    // Keep the client outside the apt-managed prefix. Refresh on every new session.
+    private fun installRish() {
+        check(rishDir.mkdirs() || rishDir.isDirectory)
+        val temporary = File.createTempFile("rish-", ".tmp", rishDir)
+        try {
+            temporary.outputStream().use { output ->
+                Os.chmod(temporary.path, 320) // 0500
+                context.assets.open("comput_rish").use { it.copyTo(output) }
+            }
+            Os.rename(temporary.path, File(rishDir, "rish").path)
+            // Obsolete loader from the previous PRoot/app_process implementation.
+            File(rishDir, "rish_shizuku.dex").delete()
+        } finally {
+            temporary.delete()
         }
     }
 
@@ -130,18 +149,20 @@ internal class TermuxRuntime(context: Context) {
         check(child("bin/bash").isFile && child("bin/pkg").isFile)
     }
 
-    fun session(client: TerminalSessionClient): TerminalSession {
+    fun session(client: TerminalSessionClient, autoRish: Boolean, rishSocket: String): TerminalSession {
         val shell = "$PREFIX/bin/bash"
         // Map the complete app tree, including apt's cache outside PREFIX.
         val args = arrayOf(
             proot.path, "--kill-on-exit", "-b", "$root:$GUEST",
             "-b", "$root/files/usr/bin:/bin!", "-b", "$root/files/usr/bin:/usr/bin",
-            "-w", HOME, shell, "--login", "-i"
-        )
+            "-w", HOME, shell
+        ) + EmbeddedRish.shellArguments(autoRish, shell, File(rishDir, "rish").path)
         val env = arrayOf(
             "PROOT_LOADER=$native/libproot-loader.so", "PROOT_TMP_DIR=$temp",
             "LD_LIBRARY_PATH=$native:$PREFIX/lib", "HOME=$HOME", "PREFIX=$PREFIX",
-            "SHELL=$shell", "TMPDIR=$PREFIX/tmp", "PATH=$PREFIX/bin:/system/bin",
+            "SHELL=$shell", "TMPDIR=$PREFIX/tmp", "PATH=$rishDir:$PREFIX/bin:/system/bin",
+            "SHEVERY_RISH_SOCKET=$rishSocket",
+            "SHEVERY_RISH_BINARY=$native/libcomput-rish.so",
             "TERM=xterm-256color", "LANG=C.UTF-8", "ANDROID_DATA=/data", "ANDROID_ROOT=/system",
             "ANDROID__BUILD_VERSION_SDK=${Build.VERSION.SDK_INT}", "TERMUX__UID=${Process.myUid()}",
             "TERMUX_APP_PACKAGE_MANAGER=apt", "TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable",

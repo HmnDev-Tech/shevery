@@ -11,6 +11,7 @@ import com.hamondev.shevery.api.SheveryPrivilege
 import moe.shizuku.server.IShizukuService
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
+import moe.shizuku.manager.utils.isAtOrBelow
 import java.io.BufferedInputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -399,9 +400,7 @@ class ModuleJsBridge(
     }
 
     private fun ensureInside(root: File, file: File) {
-        val rootPath = root.canonicalFile.toPath()
-        val filePath = file.canonicalFile.toPath()
-        require(filePath.startsWith(rootPath)) { "Path escapes module directory." }
+        require(file.isAtOrBelow(root)) { "Path escapes module directory." }
     }
 
     private fun downloadHttpsToFile(rawUrl: String, outFile: File): Long {
