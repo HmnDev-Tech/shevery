@@ -1,0 +1,48 @@
+name: Sync main into dev
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Reconcile pushes that do not emit workflow events, such as GITHUB_TOKEN pushes.
+  schedule:
+    - cron: "17,47 * * * *"
+
+permissions: {}
+
+concurrency:
+  group: sync-main-into-dev
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'HmnDev-Tech/shevery' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Merge main into dev without rewriting history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          ahead=$(gh api "repos/$GITHUB_REPOSITORY/compare/dev...${main_sha}" --jq '.ahead_by')
+          if [[ ! "$ahead" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not compare main against dev."
+            exit 1
+          fi
+          if [[ "$ahead" == 0 ]]; then
+            echo "Dev already contains main."
+            exit 0
+          fi
+
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/merges" \
+            -f base=dev -f "head=$main_sha" -f "commit_message=Merge main into dev" --silent; then
+            echo "::error::Sync failed. Resolve conflicts or branch restrictions without rewriting dev."
+            exit 1
+          fi
+          echo "Main synchronized into dev."
