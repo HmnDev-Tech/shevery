@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rish_other_terminals">Другие терминалы</string>
+    <string name="rish_external_title">Установка rish в Termux</string>
+    <string name="rish_external_intro">Подключите отдельное приложение Termux к запущенной службе Shevery. Этот гайд предназначен для обычной оболочки Termux, а не встроенного терминала Comput или окружения proot. Нажмите на команду, чтобы скопировать её.</string>
+    <string name="rish_step_prepare">Подготовьте Shevery и Termux</string>
+    <string name="rish_step_prepare_body">Запустите Shevery через ADB (беспроводную или USB-отладку) либо root и убедитесь, что служба работает. Установите официальный Termux (пакет com.termux), откройте его и дождитесь завершения первоначальной настройки.</string>
+    <string name="rish_step_export">Экспортируйте оба файла</string>
+    <string name="rish_step_export_body">В окне выбора папки откройте внутреннюю память → Download, создайте папку Shevery-rish, откройте её и нажмите «Использовать эту папку». Экспортируйте rish и rish_shizuku.dex вместе из текущей версии Shevery.</string>
+    <string name="rish_export_replace">Существующие файлы rish и rish_shizuku.dex в выбранной папке будут перезаписаны. Используйте отдельную папку.</string>
+    <string name="rish_exporting">Экспорт…</string>
+    <string name="rish_export_success">Оба файла rish экспортированы.</string>
+    <string name="rish_export_failed">Экспорт не завершён. Выберите папку с доступом на запись и экспортируйте оба файла повторно.</string>
+    <string name="rish_step_storage">Разрешите доступ к файлам</string>
+    <string name="rish_step_storage_body">Перейдите в отдельное приложение Termux, выполните команду ниже и разрешите доступ к файлам, когда Android запросит его. Дождитесь завершения команды.</string>
+    <string name="rish_check_files">Убедитесь, что в списке есть оба экспортированных файла. Если нет, проверьте имя папки и разрешение на доступ к файлам.</string>
+    <string name="rish_step_install">Установите rish в Termux</string>
+    <string name="rish_step_install_body">Вставьте этот блок целиком в Termux. Он установит оба файла в приватный каталог bin, укажет имя пакета Termux и запретит запись в DEX для Android 14 и новее. Существующая установка rish в этом каталоге будет заменена.</string>
+    <string name="rish_step_authorize">Разрешите доступ и проверьте</string>
+    <string name="rish_step_authorize_body">Выполните команду. Если Shevery запросит разрешение для Termux, предоставьте его и выполните команду повторно. Проверьте UID, а не только наличие диалога разрешения.</string>
+    <string name="rish_expected_output">Ожидаемый результат при ADB</string>
+    <string name="rish_root_output">При запуске службы через root может отображаться uid=0(root).</string>
+    <string name="rish_step_use">Вход и выход из оболочки</string>
+    <string name="rish_step_use_body">Выполните rish для входа в оболочку Shevery. Команда exit вернёт вас в обычный Termux, где работают pkg и пакеты Termux.</string>
+    <string name="rish_troubleshoot_title">Если rish не работает</string>
+    <string name="rish_troubleshoot_body">Server not running: запустите Shevery снова. Permission denied или request timeout: проверьте разрешение Termux в Shevery, убедитесь, что оба приложения в одном профиле Android, и проверьте фоновые ограничения. Cannot find DEX или writable DEX: повторите экспорт и установку; не запускайте rish из общей памяти или внутри proot. Command not found: вернитесь в обычный Termux и повторите шаг 4. После обновления Shevery повторно экспортируйте оба файла, если подключение перестало работать. Предоставляйте доступ только доверенному терминалу и выполняйте понятные вам команды.</string>
+</resources>
