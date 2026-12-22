@@ -1,0 +1,80 @@
+name: Dependabot merge into dev
+
+on:
+  workflow_run:
+    workflows: ["Build Android APK"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      github.repository == 'HmnDev-Tech/shevery' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # This privileged job must not check out PR code or consume its artifacts.
+      - name: Merge only the tested Dependabot PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if ! jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .workflow_run | .path == ".github/workflows/apk-build.yml" and
+            .head_repository.full_name == $repo and
+            (.head_branch | startswith("dependabot/gradle/")) and
+            (.head_sha | test("^[0-9a-f]{40}$"))
+          ' "$GITHUB_EVENT_PATH" >/dev/null; then
+            exit 0
+          fi
+
+          sha=$(jq -r '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")
+          branch=$(jq -r '.workflow_run.head_branch' "$GITHUB_EVENT_PATH")
+          tested_base=$(jq -r --arg sha "$sha" '
+            [.workflow_run.pull_requests[]? |
+              select(.head.sha == $sha and .base.ref == "dev")] |
+            if length == 1 then .[0].base.sha else empty end
+          ' "$GITHUB_EVENT_PATH")
+
+          prs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f base=dev -f "head=${GITHUB_REPOSITORY_OWNER}:$branch")
+          pr=$(jq -c --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" '
+            [ .[] | select(.user.login == "dependabot[bot]" and
+              .draft == false and .base.ref == "dev" and
+              .base.repo.full_name == $repo and .head.repo.full_name == $repo and
+              .head.sha == $sha) ] |
+            if length == 1 then .[0] else empty end
+          ' <<< "$prs")
+          if [[ -z "$pr" ]]; then
+            exit 0
+          fi
+
+          number=$(jq -r '.number' <<< "$pr")
+          current_base=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq '.object.sha')
+          if [[ -z "$tested_base" || "$tested_base" != "$current_base" ]]; then
+            echo "::notice::Cannot confirm CI tested the current dev base; merge skipped."
+            exit 0
+          fi
+
+          # Gradle version updates only. Never merge edits to workflows here.
+          if ! gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$number/files?per_page=100" |
+            jq -es 'add | length > 0 and all(.[];
+              .status == "modified" and
+              (.filename | test("(^|/)(build|settings)\\.gradle(\\.kts)?$|(^|/)gradle\\.properties$|^gradle/[^/]+\\.versions\\.toml$"))
+            )' >/dev/null; then
+            echo "::notice::PR contains changes outside the Gradle dependency manifests; merge skipped."
+            exit 0
+          fi
+
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$number/merge" \
+            -f "sha=$sha" -f merge_method=squash |
+            jq -e '.merged == true' >/dev/null
