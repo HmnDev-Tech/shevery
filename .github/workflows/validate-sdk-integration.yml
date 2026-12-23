@@ -1,0 +1,39 @@
+name: Validate SDK integration
+
+on:
+  push:
+    branches: ['sdk/integration-validation']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Android SDK
+        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865"
+      - name: Rust Android targets
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          cargo install cargo-ndk --locked
+      - name: Test Comput rish relay
+        run: python3 native/comput/test_rish.py
+      - name: Build and run integration regressions
+        run: |
+          ./gradlew :manager:assembleDebug
+          ./gradlew :manager:testDebugUnitTest :server:testDebugUnitTest

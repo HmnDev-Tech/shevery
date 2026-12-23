@@ -444,18 +444,20 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         clientRecord = clientManager.findClient(callingUid, callingPid);
         if (clientRecord == null) {
-            synchronized (this) {
-                clientRecord = clientManager.addClient(callingUid, callingPid, application, requestPackageName, apiVersion);
-            }
+            clientRecord = clientManager.addClient(callingUid, callingPid, application, requestPackageName, apiVersion);
             if (clientRecord == null) {
-                LOGGER.w("Add client failed");
-                return;
+                clientRecord = clientManager.findClient(callingUid, callingPid);
             }
-        } else {
-            // A second attach from the same process may use a different
-            // IShizukuApplication token (Shizuku and Shevery facades). Keep the newest one
-            // so permission callbacks reach the token the client is actually listening on.
-            clientRecord.client = application;
+        }
+        if (clientRecord != null) {
+            if (!clientRecord.packageName.equals(requestPackageName)) {
+                throw new SecurityException("Client package changed during attach");
+            }
+            clientManager.replaceCallback(clientRecord, application);
+        }
+        if (clientRecord == null) {
+            LOGGER.w("Add client failed");
+            return;
         }
 
         LOGGER.d("attachApplication: %s %d %d", requestPackageName, callingUid, callingPid);
@@ -470,7 +472,10 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         reply.putInt(BIND_APPLICATION_SERVER_VERSION, replyServerVersion);
         reply.putString(BIND_APPLICATION_SERVER_SECONTEXT, OsUtils.getSELinuxContext());
         reply.putInt(BIND_APPLICATION_SERVER_PATCH_VERSION, ShizukuApiConstants.SERVER_PATCH_VERSION);
-        reply.putInt(SheveryApiConstants.BIND_APPLICATION_CAPABILITIES, Objects.requireNonNull(clientRecord).capabilities);
+        reply.putInt(SheveryApiConstants.BIND_APPLICATION_FEATURES, SheveryApiConstants.FEATURE_BATCH_PROPERTIES);
+        reply.putInt(SheveryApiConstants.BIND_APPLICATION_SUPPORTED_CAPABILITIES, SheveryApiConstants.MASK_CAPABILITIES);
+        reply.putInt(SheveryApiConstants.BIND_APPLICATION_CAPABILITIES,
+                isManager ? SheveryApiConstants.MASK_CAPABILITIES : clientRecord.capabilities);
         if (!isManager) {
             reply.putBoolean(BIND_APPLICATION_PERMISSION_GRANTED, Objects.requireNonNull(clientRecord).allowed);
             reply.putBoolean(BIND_APPLICATION_SHOULD_SHOW_REQUEST_PERMISSION_RATIONALE, false);
@@ -603,9 +608,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             for (ClientRecord record : records) {
                 record.allowed = allowed;
                 record.capabilities = capabilities;
-                if (record.pid == requestPid) {
-                    record.dispatchRequestPermissionResult(requestCode, allowed, capabilities);
-                }
+                record.dispatchRequestPermissionResult(record.pid == requestPid ? requestCode : -1, allowed, capabilities);
             }
         }
 

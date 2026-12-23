@@ -143,7 +143,6 @@ class ShizukuManagerProvider : ShizukuProvider() {
                             Log.i("Shizuku", "ManagerProvider: received new/replacement server binder")
                             LOGGER.i("Received new/replacement Shizuku server binder in manager provider")
                             val pkg = context?.packageName ?: BuildConfig.APPLICATION_ID
-                            Shizuku.onBinderReceived(newBinder, pkg)
                             SheveryPrivilege.onBinderReceived(newBinder, pkg)
                         } else {
                             LOGGER.d("sendBinder ignored: identical living binder already registered")
