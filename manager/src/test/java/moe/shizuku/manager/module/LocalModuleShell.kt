@@ -1,6 +1,8 @@
 package moe.shizuku.manager.module
 
 import android.os.Binder
+import android.os.Bundle
+import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -9,22 +11,42 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.server.IRemoteProcess
+import moe.shizuku.server.IShizukuApplication
 import moe.shizuku.server.IShizukuService
 import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeTrue
 import org.junit.rules.TemporaryFolder
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.util.ReflectionHelpers
+import rikka.shizuku.ShizukuApiConstants
 import rikka.shizuku.Shizuku
 
 internal fun withModuleShell(temp: TemporaryFolder, test: suspend CoroutineScope.(File) -> Unit) {
     assumeTrue("Requires a Unix shell", File("/bin/sh").canExecute())
     assumeTrue("Requires cpio", ProcessBuilder("sh", "-c", "command -v cpio").start().waitFor() == 0)
     val shell = temp.newFolder("shell").canonicalFile
-    val binder = Binder().apply { attachInterface(LocalModuleShell(temp, shell), IShizukuService.DESCRIPTOR) }
+    val binder = object : Binder() {
+        init { attachInterface(LocalModuleShell(temp, shell), IShizukuService.DESCRIPTOR) }
+
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            // attachApplication: AIDL id 17 + FIRST_CALL_TRANSACTION
+            if (code != 18)
+                return super.onTransact(code, data, reply, flags)
+            data.enforceInterface(IShizukuService.DESCRIPTOR)
+            val callback = IShizukuApplication.Stub.asInterface(data.readStrongBinder())
+            check(data.readInt() == 1)
+            Bundle.CREATOR.createFromParcel(data)
+            callback.bindApplication(Bundle().apply {
+                putInt(ShizukuApiConstants.BIND_APPLICATION_SERVER_UID, 2000)
+                putInt(ShizukuApiConstants.BIND_APPLICATION_SERVER_VERSION, 14)
+                putBoolean(ShizukuApiConstants.BIND_APPLICATION_PERMISSION_GRANTED, true)
+            })
+            reply!!.writeNoException()
+            return true
+        }
+    }
     val before = Shizuku.getBinder()
     try {
-        ReflectionHelpers.setStaticField(Shizuku::class.java, "binder", binder)
+        Shizuku.onBinderReceived(binder, RuntimeEnvironment.getApplication().packageName)
         val context = RuntimeEnvironment.getApplication()
         ShizukuSettings.setPreferencesForTesting(context.getSharedPreferences("workspace", 0))
         ModuleSettings.setAllowBackgroundActions(true)
@@ -32,7 +54,7 @@ internal fun withModuleShell(temp: TemporaryFolder, test: suspend CoroutineScope
         assertFalse(shell.walk().any { it.isDirectory && it.name.startsWith("run-") })
     } finally {
         ShizukuSettings.setPreferencesForTesting(null)
-        ReflectionHelpers.setStaticField(Shizuku::class.java, "binder", before)
+        Shizuku.onBinderReceived(before, RuntimeEnvironment.getApplication().packageName)
     }
 }
 
@@ -43,6 +65,7 @@ private class LocalModuleShell(
     private val shell: File
 ) : IShizukuService.Default() {
     override fun getUid() = 2000
+    override fun checkSelfPermission() = true
 
     override fun newProcess(cmd: Array<String>, env: Array<String>?, cwd: String?): IRemoteProcess {
         check(cmd.take(2) == listOf("sh", "-c") && cwd == "/data/local/tmp")

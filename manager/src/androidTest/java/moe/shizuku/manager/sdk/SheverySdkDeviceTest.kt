@@ -24,10 +24,27 @@ class SheverySdkDeviceTest {
 
     private fun startServer() {
         val info = context.applicationInfo
-        val command = "timeout 30 '${info.nativeLibraryDir}/libshizuku.so' --apk='${info.sourceDir}'"
-        ParcelFileDescriptor.AutoCloseInputStream(
-            instrumentation.uiAutomation.executeShellCommand(command)
-        ).use { Log.i("SheverySdk", it.bufferedReader().readText()) }
+        // UiAutomation accepts a command string, not a shell script. The Android
+        // installation paths have no whitespace; shell-style quotes become literal argv.
+        val command = "timeout 30 ${info.nativeLibraryDir}/libshizuku.so --apk=${info.sourceDir}"
+        val descriptors = instrumentation.uiAutomation.executeShellCommandRwe(command)
+        descriptors[1].close()
+        val readers = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val stdout = readers.submit<String> {
+                ParcelFileDescriptor.AutoCloseInputStream(descriptors[0]).bufferedReader().use { it.readText() }
+            }
+            val stderr = readers.submit<String> {
+                ParcelFileDescriptor.AutoCloseInputStream(descriptors[2]).bufferedReader().use { it.readText() }
+            }
+            val output = stdout.get(40, java.util.concurrent.TimeUnit.SECONDS)
+            val errors = stderr.get(40, java.util.concurrent.TimeUnit.SECONDS)
+            Log.i("SheverySdk", "Starter stdout: $output; stderr: $errors")
+            assertTrue("Starter failed: $output $errors", output.contains("info: starter begin"))
+        } finally {
+            descriptors.forEach { runCatching { it.close() } }
+            readers.shutdownNow()
+        }
     }
 
     private fun awaitReady() {
