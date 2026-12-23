@@ -47,8 +47,15 @@ jobs:
           api-level: 34
           target: default
           arch: x86_64
-          script: ./gradlew :manager:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=moe.shizuku.manager.sdk.SheverySdkDeviceTest
+          script: >-
+            bash -c 'set +e;
+            ./gradlew :manager:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=moe.shizuku.manager.sdk.SheverySdkDeviceTest;
+            result=$?;
+            find manager/build/outputs/androidTest-results -name "*.xml" -exec cat {} +;
+            adb logcat -d -s SheverySdk SheveryPrivilege Shizuku ShizukuService ShizukuManagerProvider AndroidRuntime;
+            exit "$result"'
       - name: Run integration regressions
+        if: always() && !cancelled()
         shell: bash
         run: |
           set -o pipefail
