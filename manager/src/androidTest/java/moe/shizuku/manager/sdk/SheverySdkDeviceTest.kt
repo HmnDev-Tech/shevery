@@ -4,6 +4,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hamondev.shevery.api.SheveryApiConstants
 import com.hamondev.shevery.api.SheveryPrivilege
@@ -18,6 +19,7 @@ import rikka.shizuku.Shizuku
  * Timing results compare equivalent operations on this daemon.
  */
 @RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = 34)
 class SheverySdkDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -77,8 +79,10 @@ class SheverySdkDeviceTest {
     }
 
     @Test fun actualBinderSessionBatchAndRecovery() {
+        val coldStart = SystemClock.elapsedRealtimeNanos()
         startServer()
         awaitReady()
+        Log.i("SheverySdk", "daemon launch + ready=${SystemClock.elapsedRealtimeNanos() - coldStart} ns")
         val initial = SheveryPrivilege.snapshot()
         try {
             assertEquals(2000, initial.uid)
@@ -93,6 +97,7 @@ class SheverySdkDeviceTest {
             samples("warm connect") { assertTrue(SheveryPrivilege.connectFast(context)) }
             samples("32 individual reads") { keys.forEach { SheverySystemProperties.get(it) } }
             samples("32 batched reads") { SheverySystemProperties.getAll(keys, null) }
+            samples("execFast true") { assertEquals(0, SheveryPrivilege.execFast(arrayOf("true")).exitCode) }
 
             val result = SheveryPrivilege.execFast(arrayOf("sh", "-c",
                 "head -c 1048576 /dev/zero; head -c 1048576 /dev/zero >&2; exit 23"))
@@ -101,6 +106,7 @@ class SheverySdkDeviceTest {
             assertEquals(SheveryApiConstants.EXEC_FAST_MAX_OUTPUT_BYTES, result.stdout.size)
             assertEquals(SheveryApiConstants.EXEC_FAST_MAX_OUTPUT_BYTES, result.stderr.size)
 
+            val restartStart = SystemClock.elapsedRealtimeNanos()
             stopServer()
             val deadline = SystemClock.elapsedRealtime() + 15_000
             while (SheveryPrivilege.snapshot().generation == initial.generation &&
@@ -108,6 +114,7 @@ class SheverySdkDeviceTest {
             assertTrue(SheveryPrivilege.snapshot().generation > initial.generation)
             startServer()
             awaitReady()
+            Log.i("SheverySdk", "daemon stop + restart + ready=${SystemClock.elapsedRealtimeNanos() - restartStart} ns")
             assertNotSame(initial, SheveryPrivilege.snapshot())
             assertEquals(2000, SheveryPrivilege.snapshot().uid)
             assertTrue(SheveryPrivilege.isGranted())
