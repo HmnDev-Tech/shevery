@@ -26,7 +26,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Android SDK
-        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865"
+        run: '"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865"'
       - name: Rust Android targets
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
