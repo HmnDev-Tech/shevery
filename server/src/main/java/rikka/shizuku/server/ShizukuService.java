@@ -602,18 +602,8 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             }
         }
 
-        if (records.isEmpty()) {
-            LOGGER.w("dispatchPermissionConfirmationResult: no client for uid %d was found", requestUid);
-        } else {
-            for (ClientRecord record : records) {
-                record.allowed = allowed;
-                record.capabilities = capabilities;
-                record.dispatchRequestPermissionResult(record.pid == requestPid ? requestCode : -1, allowed, capabilities);
-            }
-        }
-
-        if (!onetime) {
-            configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
+        for (ClientRecord record : clientManager.updatePermissionPolicy(requestUid, packages, allowed, capabilities, !onetime)) {
+            record.notifyPermissionResult(record.pid == requestPid ? requestCode : -1);
         }
 
         if (!onetime) {
@@ -696,18 +686,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 grantedCapabilities = SheveryApiConstants.DEFAULT_CAPABILITIES;
             }
 
-            List<ClientRecord> records = clientManager.findClients(uid);
-            for (ClientRecord record : records) {
-                if (allowed) {
-                    record.allowed = true;
-                    record.capabilities = grantedCapabilities;
-                    record.dispatchRequestPermissionResult(-1, true, grantedCapabilities);
-                } else {
-                    record.allowed = false;
-                    record.capabilities = 0;
-                    record.dispatchRequestPermissionResult(-1, false, 0);
+            List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
+            for (ClientRecord record : clientManager.updatePermissionPolicy(uid, packages, allowed, grantedCapabilities, true)) {
+                record.notifyPermissionResult(-1);
+                if (!record.allowed) {
                     ActivityManagerApis.forceStopPackageNoThrow(record.packageName, UserHandleCompat.getUserId(record.uid));
-                    onPermissionRevoked(record.packageName);
+                    onPermissionRevoked(record.packageName, userId);
                 }
             }
 
@@ -732,11 +716,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             }
         }
 
-        configManager.update(uid, PackageManagerApis.getPackagesForUidNoThrow(uid), mask, value);
+        int otherMask = mask & ~ConfigManager.MASK_PERMISSION;
+        if (otherMask != 0) configManager.update(uid, PackageManagerApis.getPackagesForUidNoThrow(uid), otherMask, value);
     }
 
-    private void onPermissionRevoked(String packageName) {
-        getUserServiceManager().removeUserServicesForPackage(packageName);
+    private void onPermissionRevoked(String packageName, int userId) {
+        getUserServiceManager().removeUserServicesForPackage(packageName, userId);
     }
 
     private ParcelableListSlice<PackageInfo> getApplications(int userId) {
