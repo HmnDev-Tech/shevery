@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: sdk-integration-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   integration:
@@ -52,7 +52,7 @@ jobs:
             ./gradlew :manager:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=moe.shizuku.manager.sdk.SheverySdkDeviceTest;
             result=$?;
             find manager/build/outputs/androidTest-results -name "*.xml" -exec cat {} +;
-            adb logcat -d -s SheverySdk SheveryPrivilege Shizuku ShizukuService ShizukuManagerProvider AndroidRuntime;
+            adb logcat -d -s SheverySdk SheveryPrivilege Shizuku ShizukuService ShizukuManagerProvider Service ClientManager ShizukuStarter UiAutomationConnection AndroidRuntime;
             exit "$result"'
       - name: Run integration regressions
         if: always() && !cancelled()

@@ -40,10 +40,19 @@ class SheverySdkDeviceTest {
             val output = stdout.get(40, java.util.concurrent.TimeUnit.SECONDS)
             val errors = stderr.get(40, java.util.concurrent.TimeUnit.SECONDS)
             Log.i("SheverySdk", "Starter stdout: $output; stderr: $errors")
-            assertTrue("Starter failed: $output $errors", output.contains("info: starter begin"))
+            assertTrue("Starter failed: $output $errors", output.contains("info: shizuku_starter exit with 0"))
         } finally {
             descriptors.forEach { runCatching { it.close() } }
             readers.shutdownNow()
+        }
+    }
+
+    private fun stopServer() {
+        try {
+            SheveryPrivilege.exit()
+        } catch (e: RuntimeException) {
+            // The daemon may exit before returning the synchronous AIDL reply.
+            if (e.cause !is android.os.DeadObjectException) throw e
         }
     }
 
@@ -92,7 +101,7 @@ class SheverySdkDeviceTest {
             assertEquals(SheveryApiConstants.EXEC_FAST_MAX_OUTPUT_BYTES, result.stdout.size)
             assertEquals(SheveryApiConstants.EXEC_FAST_MAX_OUTPUT_BYTES, result.stderr.size)
 
-            SheveryPrivilege.exit()
+            stopServer()
             val deadline = SystemClock.elapsedRealtime() + 15_000
             while (SheveryPrivilege.snapshot().generation == initial.generation &&
                 SystemClock.elapsedRealtime() < deadline) Thread.sleep(100)
@@ -103,7 +112,7 @@ class SheverySdkDeviceTest {
             assertEquals(2000, SheveryPrivilege.snapshot().uid)
             assertTrue(SheveryPrivilege.isGranted())
         } finally {
-            if (SheveryPrivilege.pingBinder()) SheveryPrivilege.exit()
+            if (SheveryPrivilege.pingBinder()) stopServer()
         }
     }
 }

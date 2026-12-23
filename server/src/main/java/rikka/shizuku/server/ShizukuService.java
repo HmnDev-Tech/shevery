@@ -605,6 +605,10 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         for (ClientRecord record : clientManager.updatePermissionPolicy(requestUid, packages, allowed, capabilities, !onetime)) {
             record.notifyPermissionResult(record.pid == requestPid ? requestCode : -1);
         }
+        if (!allowed) {
+            int userId = UserHandleCompat.getUserId(requestUid);
+            for (String packageName : packages) onPermissionRevoked(packageName, userId);
+        }
 
         if (!onetime) {
             int userId = UserHandleCompat.getUserId(requestUid);
@@ -687,16 +691,17 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             }
 
             List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
-            for (ClientRecord record : clientManager.updatePermissionPolicy(uid, packages, allowed, grantedCapabilities, true)) {
+            for (ClientRecord record : clientManager.updatePermissionPolicy(uid, packages, allowed, grantedCapabilities,
+                    mask & ConfigManager.MASK_PERMISSION, value)) {
                 record.notifyPermissionResult(-1);
                 if (!record.allowed) {
                     ActivityManagerApis.forceStopPackageNoThrow(record.packageName, UserHandleCompat.getUserId(record.uid));
-                    onPermissionRevoked(record.packageName, userId);
                 }
             }
 
             BinderSender.invalidateUid(uid);
-            for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(uid)) {
+            for (String packageName : packages) {
+                if (!allowed) onPermissionRevoked(packageName, userId);
                 PackageInfo pi = Android17Compat.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS, userId);
                 if (pi == null) continue;
                 String targetPermission = ServerConstants.resolveClientPermission(pi.requestedPermissions);
