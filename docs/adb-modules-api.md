@@ -1,6 +1,6 @@
 # Shizuku ADB Modules API
 
-ADB Modules are ZIP packages installed into Shizuku private app storage and executed through the currently active Shizuku server. If Shizuku is running from ADB, module scripts run with ADB shell privileges. If Shizuku is running from root, scripts run with root privileges.
+ADB Modules are ZIP packages installed into Shevery private app storage. Each module has an explicit execution identity: ADB shell (UID 2000), root (UID 0), or the Shevery app UID. The requested shell or root identity must match the active service. See [AxManager plugin compatibility](axmanager-plugin-compatibility.md) for the persistent plugin runtime.
 
 This is not a root overlay system. It is a Shizuku-backed module runner for actions, WebUI, service hooks, and controlled ADB/root shell access.
 

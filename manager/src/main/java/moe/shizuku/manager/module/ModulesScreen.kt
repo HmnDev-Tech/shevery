@@ -135,6 +135,7 @@ fun ModulesScreen(
     var checkingUpdates by remember { mutableStateOf(false) }
     var updatingModuleId by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<AdbModule?>(null) }
+    var privilegeTarget by remember { mutableStateOf<AdbModule?>(null) }
     var pendingCommand by remember { mutableStateOf<ModuleCommandRequest?>(null) }
     var runningModuleId by remember { mutableStateOf<String?>(null) }
     val liveOutput by AdbModuleManager.liveOutput.collectAsState()
@@ -388,7 +389,9 @@ fun ModulesScreen(
                     modifier = Modifier.animateItem(),
                     onToggle = {
                         scope.launch {
-                            AdbModuleManager.setEnabled(module, !module.enabled)
+                            runCatching { AdbModuleManager.setEnabled(module, !module.enabled) }.onFailure {
+                                Toast.makeText(context, it.message ?: "Unable to change module status.", Toast.LENGTH_LONG).show()
+                            }
                             reload()
                         }
                     },
@@ -413,6 +416,7 @@ fun ModulesScreen(
                         onCreateShortcut?.invoke(module) ?: ModuleShortcutHelper.addModuleShortcut(context, module)
                     },
                     onDelete = { deleteTarget = module },
+                    onPrivilege = { privilegeTarget = module },
                     onTrustChange = { trusted ->
                         scope.launch {
                             ModuleSettings.setModuleTrusted(module.id, trusted)
@@ -493,6 +497,42 @@ fun ModulesScreen(
         )
     }
 
+    privilegeTarget?.let { module ->
+        var requested by remember(module.id) { mutableStateOf(module.privilege) }
+        AlertDialog(
+            onDismissRequest = { privilegeTarget = null },
+            title = { Text(stringResource(R.string.modules_privilege_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.modules_privilege_warning))
+                    ModulePrivilege.entries.forEach { privilege ->
+                        FilledTonalButton(onClick = { requested = privilege }, modifier = Modifier.fillMaxWidth()) {
+                            if (requested == privilege) Text("✓ ")
+                            Text(stringResource(privilege.labelRes))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    privilegeTarget = null
+                    scope.launch {
+                        val result = runCatching {
+                            AdbModuleManager.changePrivilege(module, requested)
+                        }
+                        result.onFailure {
+                            Toast.makeText(context, it.message ?: "Unable to set privilege.", Toast.LENGTH_LONG).show()
+                        }
+                        reload()
+                    }
+                }) { Text(androidx.compose.ui.res.stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { privilegeTarget = null }) { Text(stringResource(android.R.string.cancel)) }
+            }
+        )
+    }
+
     deleteTarget?.let { module ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
@@ -502,7 +542,9 @@ fun ModulesScreen(
                 TextButton(
                     onClick = {
                         scope.launch {
-                            AdbModuleManager.delete(module)
+                            runCatching { AdbModuleManager.delete(module) }.onFailure {
+                                Toast.makeText(context, it.message ?: "Unable to delete module.", Toast.LENGTH_LONG).show()
+                            }
                             deleteTarget = null
                             reload()
                         }
@@ -599,6 +641,7 @@ private fun ModuleCard(
     onOpenWebUi: () -> Unit,
     onCreateShortcut: () -> Unit,
     onDelete: () -> Unit,
+    onPrivilege: () -> Unit,
     onTrustChange: (Boolean) -> Unit,
     onUpdateModule: () -> Unit,
     serviceRunning: Boolean,
@@ -688,6 +731,9 @@ private fun ModuleCard(
                     exit = fadeOut(motion.fastEffectsSpec()) + shrinkVertically(motion.fastSpatialSpec())
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        FilledTonalButton(onClick = onPrivilege, enabled = !busy && !updating && !serviceRunning) {
+                            Text(stringResource(R.string.modules_privilege_title))
+                        }
                         ModuleActions(
                             module = module,
                             serviceRunning = serviceRunning,
@@ -726,6 +772,8 @@ private fun ModuleChips(module: AdbModule, trusted: Boolean, serviceRunning: Boo
         val labels = mutableListOf<String>()
         with(labels) {
             add(module.formattedSize)
+            add(stringResource(module.privilege.labelRes))
+            if (module.axeronPluginVersion != null) add(stringResource(R.string.modules_axmanager_plugin))
             add(stringResource(if (trusted) R.string.modules_full_trust else R.string.modules_standard_trust))
             if (!module.enabled) add(stringResource(R.string.modules_status_disabled))
             if (module.hasWebUi) add(stringResource(R.string.modules_open_webui))

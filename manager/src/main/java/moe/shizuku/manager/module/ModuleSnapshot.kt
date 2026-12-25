@@ -5,11 +5,11 @@ import java.io.OutputStream
 
 // Stream a newc archive for Android's cpio. Only module payload files go to the
 // shell; no shell-writable data is copied back to the installation.
-internal class ModuleSnapshot(directory: File) {
+internal class ModuleSnapshot(directory: File, private val ownerUid: Int = 2000) {
     private val root = directory.canonicalFile.also {
         require(it == directory.parentFile?.canonicalFile?.resolve(directory.name) && it.isDirectory)
     }
-    private val excluded = setOf("logs/action-last.log", "logs/service-last.log", ".source.prop", "disable")
+    private val excluded = setOf("logs/action-last.log", "logs/service-last.log", ".source.prop", "disable", AxPluginRuntime.TOKEN_FILE, AxPluginRuntime.ACTIVE_FILE)
     private val entries = root.walkTopDown()
         .onEnter {
             require(it.canonicalFile == it) { "Unexpected link in module." }
@@ -40,7 +40,7 @@ internal class ModuleSnapshot(directory: File) {
         fun record(path: String, mode: Int, size: Long, write: () -> Unit = {}) {
             val name = path.toByteArray()
             require(size in 0..Int.MAX_VALUE.toLong())
-            val fields = listOf(++inode, mode, 2000, 2000, 1, 0, size, 0, 0, 0, 0, name.size + 1, 0)
+            val fields = listOf(++inode, mode, ownerUid, ownerUid, 1, 0, size, 0, 0, 0, 0, name.size + 1, 0)
             val header = fields.joinToString("", prefix = "070701") { it.toLong().toString(16).padStart(8, '0') }
             output.write(header.toByteArray())
             output.write(name)

@@ -3,7 +3,6 @@ package moe.shizuku.manager.module
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import com.hamondev.shevery.api.SheveryPrivilege
 import moe.shizuku.server.IShizukuService
 import rikka.shizuku.Shizuku
 import java.io.BufferedInputStream
@@ -120,6 +119,10 @@ object AdbModuleManager {
             root
                 .listFiles { file -> file.isDirectory && !file.name.startsWith(".") }
                 ?.mapNotNull(::readModule)
+                ?.map { module ->
+                    val token = if (module.axeronPluginVersion != null) AxPluginRuntime.ensureToken(module.directory) else null
+                    module.copy(privilege = ModuleSettings.getModulePrivilege(module.id), installationToken = token)
+                }
                 ?.sortedWith(compareBy<AdbModule> { !it.enabled }.thenBy { it.name.lowercase(Locale.ROOT) })
                 .orEmpty()
         }
@@ -166,6 +169,7 @@ object AdbModuleManager {
                 val propBytes = ByteArrayOutputStream()
                 zip.copyVerifiedEntryTo(propEntry, propBytes, MAX_PROP_BYTES)
                 val props = parseModuleProp(propBytes.toString("UTF-8"))
+                validateAxeronMetadata(props)
                 val id = props["id"]?.trim().orEmpty()
                 require(idRegex.matches(id)) { "Invalid module id: $id" }
                 require(expectedModuleId == null || id == expectedModuleId) {
@@ -223,6 +227,7 @@ object AdbModuleManager {
                             if (relativeName.isBlank()) return@forEachIndexed
 
                             val cleanName = cleanZipName(relativeName)
+                            require(cleanName.substringBefore('/') !in setOf(AxPluginRuntime.TOKEN_FILE, AxPluginRuntime.ACTIVE_FILE, AxPluginRuntime.ARCHIVE_FILE)) { "Reserved internal module entry." }
                             require(extractedPaths.add(cleanName)) { "Duplicate ZIP entry: $cleanName" }
                             val outFile = File(staging, cleanName)
                             ensureInside(staging, outFile)
@@ -252,7 +257,15 @@ object AdbModuleManager {
 
                         onLog("- Marking module scripts executable...")
                         markScriptsExecutable(staging, props["action"])
+                        if (props.containsKey("axeronPlugin")) {
+                            temp.copyTo(staging.resolve(AxPluginRuntime.ARCHIVE_FILE), overwrite = false)
+                            AxPluginRuntime.newToken(staging)
+                            onLog("- Plugin setup will run on first authorized invocation with the selected UID.")
+                        }
                         check(readModule(staging)?.id == id) { "Installed module metadata is invalid." }
+                        readModule(target)?.takeIf { it.axeronPluginVersion != null }?.let { old ->
+                            AxPluginRuntime.retire(old, uninstall = false)
+                        }
                         onLog("- Moving module into ${target.absolutePath}...")
                         // Atomic-ish swap: keep the old tree until the new one is in place.
                         check(backup.deleteRecursively()) { "Unable to clear the old module staging directory." }
@@ -262,6 +275,8 @@ object AdbModuleManager {
                             ModuleSettings.setModuleTrusted(id, false, persistNow = true)
                             onLog("- Module content changed or could not be verified; Full Trust revoked.")
                         }
+                        // Never transfer a privilege grant to replacement ZIP contents.
+                        ModuleSettings.setModulePrivilege(id, ModulePrivilege.ADB)
                         if (target.exists()) {
                             check(target.renameTo(backup)) { "Unable to move the existing module aside." }
                         }
@@ -286,8 +301,30 @@ object AdbModuleManager {
         }
     }
 
+    suspend fun changePrivilege(module: AdbModule, privilege: ModulePrivilege) = withContext(Dispatchers.IO) {
+        storageMutex.withLock {
+            val current = requireNotNull(readModule(module.directory)) { "Module is no longer installed." }
+            require(current.id == module.id && current.versionCode == module.versionCode) {
+                "Module has changed. Refresh the list."
+            }
+            check(module.id !in runningServices.value) { "Stop the running service first." }
+            if (current.axeronPluginVersion != null && ModuleSettings.getModulePrivilege(module.id) != privilege) {
+                require(module.installationToken == current.installationToken) { "Plugin installation changed. Refresh the list." }
+                AxPluginRuntime.retire(current, uninstall = false)
+                AxPluginRuntime.newToken(current.directory)
+            }
+            ModuleSettings.setModulePrivilege(module.id, privilege)
+            notifyModulesChanged()
+        }
+    }
+
     suspend fun setEnabled(module: AdbModule, enabled: Boolean) = withContext(Dispatchers.IO) {
         storageMutex.withLock {
+            val current = requireNotNull(readModule(module.directory)) { "Module is no longer installed." }
+            if (current.axeronPluginVersion != null) {
+                require(module.installationToken == current.installationToken) { "Plugin installation changed. Refresh the list." }
+                if (!enabled) AxPluginRuntime.stop(current)
+            }
             val disableFile = module.directory.resolve(DISABLE_FILE)
             if (enabled) {
                 disableFile.delete()
@@ -300,7 +337,13 @@ object AdbModuleManager {
 
     suspend fun delete(module: AdbModule) = withContext(Dispatchers.IO) {
         storageMutex.withLock {
+            val current = readModule(module.directory)
+            if (current?.axeronPluginVersion != null) {
+                require(module.installationToken == current.installationToken) { "Plugin installation changed. Refresh the list." }
+                AxPluginRuntime.retire(current, uninstall = true)
+            }
             ModuleSettings.setModuleTrusted(module.id, false)
+            ModuleSettings.setModulePrivilege(module.id, ModulePrivilege.ADB)
             module.directory.deleteRecursively()
             notifyModulesChanged()
         }
@@ -639,11 +682,13 @@ object AdbModuleManager {
                 return@withContext emptyList()
             }
             servicesStartedForBinder = true
-            listModules(context)
+            val eligible = listModules(context)
                 .filter { it.enabled && it.hasService && ModuleSettings.canRunService(it) && ModuleSettings.canRunBackground(it) }
-                .mapNotNull { module ->
-                    runCatching { module to runService(module) }.getOrNull()
-                }
+            eligible.filter { it.axeronPluginVersion != null }.forEach { module ->
+                operationScope.launch { runCatching { runService(module) } }
+            }
+            eligible.filter { it.axeronPluginVersion == null }
+                .mapNotNull { module -> runCatching { module to runService(module) }.getOrNull() }
         }
 
     fun resetServiceRunGuard() {
@@ -658,20 +703,22 @@ object AdbModuleManager {
         live: Boolean
     ): ModuleActionResult = withContext(Dispatchers.IO) {
         check(module.enabled) { "Module is disabled." }
-        val binder = SheveryPrivilege.getBinder() ?: Shizuku.getBinder() ?: error("Shevery service is not running.")
-        val service = IShizukuService.Stub.asInterface(binder)
+        val privilege = ModuleSettings.getModulePrivilege(module.id)
+        val service = privilege.service()
         var log: RandomAccessFile? = null
+        if (privilege == ModulePrivilege.ADB) ensureAdbShim(service)
         try {
-            val (workspace, launch) = ModuleShellWorkspace.prepare(module, service) { current ->
+            val (workspace, launch) = ModuleShellWorkspace.prepare(module, service, boot = kind == ConsoleKind.SERVICE) { current ->
+                check(ModuleSettings.getModulePrivilege(current.id) == privilege) { "Module privilege changed. Try again." }
                 val isService = kind == ConsoleKind.SERVICE
                 val script = if (isService) {
                     check(ModuleSettings.canRunService(current) && ModuleSettings.canRunBackground(current)) {
                         "Module service is blocked by module access policy."
                     }
-                    current.serviceScript
+                    current.serviceScript ?: current.directory.resolve("post-fs-data.sh").takeIf { current.axeronPluginVersion != null && it.isFile }
                 } else {
                     check(ModuleSettings.canRunAction(current)) { "Module action is blocked by module access policy." }
-                    current.actionScript
+                    current.actionScript ?: current.directory.resolve("customize.sh").takeIf { current.axeronPluginVersion != null && it.isFile }
                 }
                 check(script != null && script.isFile) { "Module entry script is no longer available." }
                 val content = script.readText().removePrefix("\uFEFF").replace("\r\n", "\n").replace("\r", "\n")
@@ -682,7 +729,6 @@ object AdbModuleManager {
                 ScriptLaunch(current, script, content)
             }
             workspace.use {
-                ensureAdbShim(service)
                 executeModuleScript(launch, checkNotNull(log), live, kind, service, it.directory)
             }
         } finally {
@@ -700,6 +746,7 @@ object AdbModuleManager {
     ): ModuleActionResult {
         val (module, script, scriptContent) = launch
         val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+        val path = moduleExecutionPath(workingDirectory, service.uid == 2000)
         val streamingBuffer = StringBuilder()
         if (live) {
             val header = buildString {
@@ -722,7 +769,7 @@ object AdbModuleManager {
             )
         }
 
-        val env = arrayOf(
+        val legacyEnv = arrayOf(
             "MODDIR=${workingDirectory.absolutePath}",
             "MODPATH=${workingDirectory.absolutePath}",
             "ASH_STANDALONE=1",
@@ -732,14 +779,26 @@ object AdbModuleManager {
             "SHIZUKU_MODULE_BACKGROUND=${if (ModuleSettings.canRunBackground(module)) "1" else "0"}",
             "AXERON=true",
             "AXERONVER=1.0.0",
+            "AXERON_PLUGIN=${module.id}",
+            "BOOTMODE=true",
+            "API=${android.os.Build.VERSION.SDK_INT}",
             "ARCH=$arch",
-            "PATH=/data/local/tmp/shevery/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin"
+            "PATH=$path"
         )
+        val env = if (module.axeronPluginVersion != null) {
+            (legacyEnv + AxPluginRuntime.environment(module, workingDirectory, service.uid))
+                .associateBy { it.substringBefore('=') }.values.toTypedArray()
+        } else legacyEnv
         val wrappedScript = buildString {
-            appendLine("export PATH=\"/data/local/tmp/shevery/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin:\$PATH\"")
-            appendLine("ui_print() { echo \"\$@\"; }")
             appendLine("cd \"\$MODDIR\" || exit 1")
-            appendLine(scriptContent)
+            if (module.axeronPluginVersion != null) {
+                appendLine(AxPluginRuntime.helpers)
+                // Setup and boot hooks were already invoked by prepare, never source them twice.
+                appendLine(if (script.name in setOf("customize.sh", "post-fs-data.sh")) ":" else ". \"\$0\"")
+            } else {
+                appendLine("ui_print() { echo \"\$@\"; }")
+                appendLine(scriptContent)
+            }
         }
         // The argument after sh -c's command becomes $0, including for nested entry scripts.
         val entry = workingDirectory.resolve(script.relativeTo(module.directory))
@@ -836,9 +895,15 @@ object AdbModuleManager {
                     } catch (ignore: Exception) { }
                 }
             }
+            stdoutThread.isDaemon = true
+            stderrThread.isDaemon = true
             stdoutThread.start()
             stderrThread.start()
-            val finished = remote.waitForTimeout(SCRIPT_TIMEOUT_SECONDS, TimeUnit.SECONDS.name)
+            val finished = if (module.axeronPluginVersion != null && isService) {
+                // AxManager services may remain foreground processes until explicitly stopped.
+                while (!remote.waitForTimeout(SCRIPT_TIMEOUT_SECONDS, TimeUnit.SECONDS.name)) { /* poll Binder */ }
+                true
+            } else remote.waitForTimeout(SCRIPT_TIMEOUT_SECONDS, TimeUnit.SECONDS.name)
             val exitCode = if (finished) {
                 remote.exitValue()
             } else {
@@ -849,6 +914,8 @@ object AdbModuleManager {
             }
             stdoutThread.join(3000)
             stderrThread.join(3000)
+            if (stdoutThread.isAlive) runCatching { stdoutPfd.close() }
+            if (stderrThread.isAlive) runCatching { stderrPfd.close() }
 
             if (live) {
                 val footer = buildString {
@@ -1046,6 +1113,7 @@ object AdbModuleManager {
         if (!propFile.isFile || propFile.length() > MAX_PROP_BYTES) return null
 
         val props = parseModuleProp(propFile.readText())
+        if (runCatching { validateAxeronMetadata(props) }.isFailure) return null
         val id = props["id"]?.trim().orEmpty()
         if (!idRegex.matches(id)) return null
 
@@ -1101,7 +1169,7 @@ object AdbModuleManager {
             ),
             declaresShellBridge = props["usesShellBridge"]?.toBooleanStrictOrNull()
                 ?: props["shellBridge"]?.toBooleanStrictOrNull()
-                ?: false,
+                ?: (props["axeronPlugin"] != null),
             actionScript = findFirstExistingFile(
                 directory,
                 props["action"],
@@ -1124,8 +1192,20 @@ object AdbModuleManager {
                 .sumOf { it.length() },
             enabled = !directory.resolve(DISABLE_FILE).exists(),
             url = props["url"]?.takeIf { it.isNotBlank() } ?: props["github"]?.takeIf { it.isNotBlank() },
-            updateJson = props["updateJson"]?.takeIf { it.isNotBlank() }
+            updateJson = props["updateJson"]?.takeIf { it.isNotBlank() },
+            axeronPluginVersion = props["axeronPlugin"]?.toIntOrNull(),
+            installationToken = AxPluginRuntime.token(directory)
         )
+    }
+
+    internal fun validateAxeronMetadata(props: Map<String, String>) {
+        val version = props["axeronPlugin"] ?: return
+        require((version.toIntOrNull() ?: -1) in 1..AxPluginRuntime.API_VERSION) {
+            "Unsupported AxManager plugin version: $version."
+        }
+        require(props["versionCode"]?.toLongOrNull() != null) {
+            "AxManager plugin requires a numeric versionCode."
+        }
     }
 
     internal fun parseModuleProp(content: String): Map<String, String> {
@@ -1161,6 +1241,7 @@ object AdbModuleManager {
         directory.walkTopDown().forEach { file ->
             if (file.isDirectory ||
                 file.extension.equals("sh", ignoreCase = true) ||
+                (file.isFile && file.relativeTo(directory).invariantSeparatorsPath.startsWith("system/bin/")) ||
                 (declared != null && file.isFile && file.toRelativeString(directory) == declared)
             ) {
                 file.setExecutable(true, true)
@@ -1244,7 +1325,13 @@ object AdbModuleManager {
         }
     }
 
+    internal fun moduleExecutionPath(directory: File, adb: Boolean): String =
+        "${directory.absolutePath}/system/bin:" +
+            (if (adb) "/data/local/tmp/shevery/bin:" else "") +
+            "/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin"
+
     fun ensureAdbShim(service: IShizukuService) {
+        check(service.uid == 2000) { "ADB shim requires shell UID." }
         runCatching {
             val shimScript = """
                 mkdir -p /data/local/tmp/shevery/bin 2>/dev/null

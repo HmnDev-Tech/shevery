@@ -16,40 +16,54 @@ import java.util.concurrent.TimeUnit
 internal class ModuleShellWorkspace private constructor(
     val directory: File,
     private val service: IShizukuService?,
-    private val generation: String? = null
+    private val generation: String? = null,
+    private val ownerUid: Int = Process.myUid(),
+    private val release: (() -> Unit)? = null
 ) : AutoCloseable {
     override fun close() {
+        if (release != null) { release.invoke(); return }
         val token = generation ?: return
         val shell = service ?: return
         runCatching {
             // Never remove a different invocation's working directory.
-            check(shell.uid == SHELL_UID)
-            shell.newProcess(arrayOf("sh", "-c", cleanupScript, "sh", root, token), null, "/data/local/tmp")
+            check(shell.uid == ownerUid)
+            shell.newProcess(arrayOf("sh", "-c", cleanupScript, "sh", root(ownerUid), token, ownerUid.toString()), null, "/data/local/tmp")
                 .requireSuccess(5)
         }
     }
 
     companion object {
         private const val SHELL_UID = 2000
-        private val root get() = "/data/local/tmp/shevery-modules-${Process.myUid()}"
+        private fun root(uid: Int) = if (uid == 0) "/data/adb/shevery-modules-${Process.myUid()}"
+            else "/data/local/tmp/shevery-modules-${Process.myUid()}"
 
         suspend fun <T> prepare(
             module: AdbModule,
             service: IShizukuService,
+            boot: Boolean = false,
             readLaunchData: (AdbModule) -> T
         ): Pair<ModuleShellWorkspace, T> = AdbModuleManager.storageMutex.withLock {
             val current = requireNotNull(AdbModuleManager.readModule(module.directory)) { "Module is no longer installed." }
             require(current.id == module.id && current.enabled) { "Module is disabled or has changed." }
+            if (current.axeronPluginVersion != null || module.axeronPluginVersion != null) {
+                require(module.installationToken == current.installationToken) { "Plugin installation changed. Reopen or refresh it." }
+            }
             val launchData = readLaunchData(current)
-            if (service.uid != SHELL_UID) {
+            if (current.axeronPluginVersion != null) {
+                val (directory, release) = AxPluginRuntime.prepare(current, service, boot)
+                return@withLock ModuleShellWorkspace(directory, null, release = release) to launchData
+            }
+            val uid = service.uid
+            if (uid != SHELL_UID && uid != 0) {
+                check(uid == Process.myUid()) { "Unsupported module execution UID." }
                 return@withLock ModuleShellWorkspace(current.directory, null) to launchData
             }
             val generation = "run-${UUID.randomUUID()}"
-            val workspace = ModuleShellWorkspace(File(root, "$generation/files"), service, generation)
+            val workspace = ModuleShellWorkspace(File(root(uid), "$generation/files"), service, generation, uid)
             try {
-                val snapshot = ModuleSnapshot(current.directory)
+                val snapshot = ModuleSnapshot(current.directory, uid)
                 val process = service.newProcess(
-                    arrayOf("sh", "-c", stageScript, "sh", root, generation), null, "/data/local/tmp"
+                    arrayOf("sh", "-c", stageScript, "sh", root(uid), generation, uid.toString()), null, "/data/local/tmp"
                 )
                 transfer(process, snapshot)
                 workspace to launchData
@@ -86,7 +100,7 @@ internal class ModuleShellWorkspace private constructor(
             root=$1
             target=$root/$2
             mkdir -p "$root"
-            [ ! -L "$root" ] && [ "$(stat -c '%u:%a' "$root")" = 2000:700 ] || exit 1
+            [ ! -L "$root" ] && [ "$(stat -c '%u:%a' "$root")" = "$3:700" ] || exit 1
             mkdir "$target"
             cd "$target"
             cpio -i
@@ -95,7 +109,7 @@ internal class ModuleShellWorkspace private constructor(
 
         private val cleanupScript = $$"""
             set -eu
-            [ ! -L "$1" ] && [ "$(stat -c '%u:%a' "$1")" = 2000:700 ] || exit 1
+            [ ! -L "$1" ] && [ "$(stat -c '%u:%a' "$1")" = "$3:700" ] || exit 1
             rm -rf "$1/$2"
         """.trimIndent()
     }

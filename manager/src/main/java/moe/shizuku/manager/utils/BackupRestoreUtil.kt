@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.sync.withLock
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.module.AdbModuleManager
+import moe.shizuku.manager.module.AxPluginRuntime
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.receiver.BootCompleteReceiver
 import org.json.JSONArray
@@ -107,6 +108,7 @@ object BackupRestoreUtil {
                         return@forEach
                     }
                     require(file.canonicalFile == file) { "Unexpected link in modules directory." }
+                    if (file.parentFile?.parentFile == modulesRoot && file.name in setOf(AxPluginRuntime.TOKEN_FILE, AxPluginRuntime.ACTIVE_FILE)) return@forEach
                     val relativePath = file.relativeTo(modulesRoot).invariantSeparatorsPath
                     require('\\' !in relativePath) { "Unexpected separator in module path." }
                     val entryName = "modules/$relativePath" + if (file.isDirectory) "/" else ""
@@ -155,7 +157,7 @@ object BackupRestoreUtil {
                         cleanName.startsWith("modules/") -> {
                             val relativePath = cleanName.removePrefix("modules/")
                             // Older backups could include leftover installation directories.
-                            if (relativePath.startsWith(".")) continue
+                            if (relativePath.startsWith(".") || relativePath.split('/').let { it.size == 2 && it[1] in setOf(AxPluginRuntime.TOKEN_FILE, AxPluginRuntime.ACTIVE_FILE) }) continue
                             hasModules = true
                             val outFile = File(staging, relativePath)
                             ensureInside(staging, outFile)
@@ -175,6 +177,9 @@ object BackupRestoreUtil {
             require(settings != null || hasModules) { "No Shevery settings or modules found." }
 
             if (hasModules) {
+                require(modulesRoot.listFiles().orEmpty().none { it.resolve(AxPluginRuntime.ACTIVE_FILE).isFile }) {
+                    "Remove activated AxManager plugins before restoring modules."
+                }
                 staging.listFiles().orEmpty().forEach { directory ->
                     if (directory.resolve("module.prop").exists()) {
                         val module = requireNotNull(AdbModuleManager.readModule(directory)) {
@@ -183,6 +188,7 @@ object BackupRestoreUtil {
                         require(module.id == directory.name) { "Module ID does not match its directory." }
                         val action = module.actionScript?.relativeTo(directory)?.path
                         AdbModuleManager.markScriptsExecutable(directory, action)
+                        if (module.axeronPluginVersion != null) AxPluginRuntime.newToken(directory)
                     }
                 }
                 synchronized(AdbModuleManager) {
@@ -192,6 +198,7 @@ object BackupRestoreUtil {
                     val editor = settings ?: prefs.edit()
                     // Commit removal of Full Trust together with the restored preferences.
                     editor.remove(ModuleSettings.KEY_TRUSTED_MODULES)
+                    editor.remove(ModuleSettings.KEY_MODULE_PRIVILEGES)
                     check(modulesRoot.renameTo(backup)) { "Unable to stage the current modules directory." }
                     var activated = false
                     try {
@@ -228,8 +235,8 @@ object BackupRestoreUtil {
         editor: SharedPreferences.Editor,
         trustOnly: Boolean = false
     ) {
-        fun touched(key: String) = if (trustOnly) key == ModuleSettings.KEY_TRUSTED_MODULES
-            else !isLocalOnlySetting(key) || key == ModuleSettings.KEY_TRUSTED_MODULES
+        fun touched(key: String) = key == ModuleSettings.KEY_TRUSTED_MODULES ||
+            key == ModuleSettings.KEY_MODULE_PRIVILEGES || (!trustOnly && !isLocalOnlySetting(key))
         val previous = preferences.all.filterKeys(::touched)
         val failure = try {
             if (editor.commit()) return
@@ -265,6 +272,7 @@ object BackupRestoreUtil {
 
     private fun isLocalOnlySetting(key: String): Boolean =
         key == ShizukuSettings.AUTH_TOKEN || key == ModuleSettings.KEY_TRUSTED_MODULES ||
+            key == ModuleSettings.KEY_MODULE_PRIVILEGES ||
             key == ShizukuSettings.RETIRED_FEATURE_DATA_REMOVED
 
     private fun ensureInside(root: File, file: File) {

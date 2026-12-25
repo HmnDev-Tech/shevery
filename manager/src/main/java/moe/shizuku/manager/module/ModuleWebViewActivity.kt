@@ -15,6 +15,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import moe.shizuku.manager.R
 import moe.shizuku.manager.guide.GuideTopic
 import moe.shizuku.manager.guide.ShakeGuideHost
@@ -38,6 +40,7 @@ class ModuleWebViewActivity : AppActivity() {
 
     private val pendingCommands = androidx.compose.runtime.mutableStateListOf<PendingCommand>()
     private var isAuthenticating = false
+    private var moduleBridge: ModuleJsBridge? = null
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -151,15 +154,18 @@ class ModuleWebViewActivity : AppActivity() {
         // ES module imports same-origin (issue #120) without enabling universal file
         // access, and keeps the bridge origin check meaningful.
         val moduleHost = moduleWebHost(module.id)
+        val isAxPlugin = module.axeronPluginVersion != null
+        val servedRoot = if (isAxPlugin) checkNotNull(module.webRoot) else module.directory
+        val servedPrefix = if (isAxPlugin) "/" else "/modules/${module.id}/"
         val assetLoader = WebViewAssetLoader.Builder()
             .setDomain(moduleHost)
             .addPathHandler(
-                "/modules/${module.id}/",
-                WebViewAssetLoader.InternalStoragePathHandler(this, module.directory)
+                servedPrefix,
+                WebViewAssetLoader.InternalStoragePathHandler(this, servedRoot)
             )
             .build()
-        val indexRelative = index.relativeTo(module.directory).invariantSeparatorsPath
-        val indexUrl = "https://$moduleHost/modules/${module.id}/" +
+        val indexRelative = index.relativeTo(servedRoot).invariantSeparatorsPath
+        val indexUrl = "https://$moduleHost$servedPrefix" +
             indexRelative.split('/').joinToString("/") { Uri.encode(it) ?: it }
 
         setContent {
@@ -203,13 +209,23 @@ class ModuleWebViewActivity : AppActivity() {
                                             }
                                         }
                                     )
+                                    moduleBridge = bridge
                                     addJavascriptInterface(bridge, "Shizuku")
                                     addJavascriptInterface(bridge, "shizuku")
                                     addJavascriptInterface(bridge, "Shevery")
                                     addJavascriptInterface(bridge, "shevery")
-                                    addJavascriptInterface(bridge, "ksu")
-                                    addJavascriptInterface(bridge, "Axeron")
-                                    addJavascriptInterface(bridge, "axeron")
+                                    if (module.axeronPluginVersion != null) {
+                                        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                                            addJavascriptInterface(bridge, "SheveryAxNative")
+                                            WebViewCompat.addDocumentStartJavaScript(
+                                                this, AxWebUi.script, setOf("https://$moduleHost")
+                                            )
+                                        }
+                                    } else {
+                                        addJavascriptInterface(bridge, "ksu")
+                                        addJavascriptInterface(bridge, "Axeron")
+                                        addJavascriptInterface(bridge, "axeron")
+                                    }
                                 }
                                 loadUrl(indexUrl)
                             }
@@ -248,6 +264,7 @@ class ModuleWebViewActivity : AppActivity() {
     }
 
     override fun onDestroy() {
+        moduleBridge?.close()
         super.onDestroy()
         pendingCommands.forEach { pending ->
             if (pending.continuation.isActive) {
@@ -281,7 +298,8 @@ class ModuleWebViewActivity : AppActivity() {
             request: WebResourceRequest
         ): WebResourceResponse? {
             val url = request.url
-            if (url.host == moduleWebHost(module.id)) {
+            if (url.scheme == "https" && url.host == moduleWebHost(module.id)) {
+                if (url.pathSegments.any { it in setOf(AxPluginRuntime.TOKEN_FILE, AxPluginRuntime.ACTIVE_FILE, AxPluginRuntime.ARCHIVE_FILE) }) return forbidden()
                 val response = assetLoader.shouldInterceptRequest(url) ?: return forbidden()
                 if (bridgeEnabled) {
                     val connect = if (webNetworkAllowed) "'self' https:" else "'self'"

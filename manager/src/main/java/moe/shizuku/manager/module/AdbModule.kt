@@ -31,16 +31,19 @@ data class AdbModule(
     val enabled: Boolean,
     val url: String? = null,
     val updateJson: String? = null,
-    val updateInfo: ModuleUpdateInfo? = null
+    val updateInfo: ModuleUpdateInfo? = null,
+    val axeronPluginVersion: Int? = null,
+    val privilege: ModulePrivilege = ModulePrivilege.ADB,
+    val installationToken: String? = null
 ) {
     val hasWebUi: Boolean
         get() = webRoot?.resolve("index.html")?.isFile == true
 
     val hasAction: Boolean
-        get() = actionScript?.isFile == true
+        get() = actionScript?.isFile == true || (axeronPluginVersion != null && directory.resolve("customize.sh").isFile)
 
     val hasService: Boolean
-        get() = serviceScript?.isFile == true
+        get() = serviceScript?.isFile == true || (axeronPluginVersion != null && directory.resolve("post-fs-data.sh").isFile)
 
     val formattedSize: String
         get() {

@@ -20,6 +20,7 @@ object ModuleSettings {
     private const val KEY_CUSTOM_WEB_DOWNLOAD = "adb_modules_custom_web_download"
     private const val KEY_RECOMMAND_WEBUI = "adb_modules_recommand_webui"
     private const val KEY_RECOMMAND_ACTION = "adb_modules_recommand_action"
+    internal const val KEY_MODULE_PRIVILEGES = "adb_modules_execution_privileges"
     internal const val KEY_TRUSTED_MODULES = "adb_modules_trusted_modules"
     private const val KEY_CONNECTOR_ENABLED = "shizuku_connector_enabled"
     private const val KEY_VERBOSE_LOGGING = "shizuku_verbose_logging"
@@ -176,6 +177,26 @@ object ModuleSettings {
 
     fun canRunBackground(module: AdbModule): Boolean {
         return isModuleTrusted(module.id) || allowBackgroundActions()
+    }
+
+    fun getModulePrivilege(moduleId: String): ModulePrivilege {
+        val entry = ShizukuSettings.getPreferences().getStringSet(KEY_MODULE_PRIVILEGES, emptySet())
+            .orEmpty().firstOrNull { it.startsWith("$moduleId:") }
+        return ModulePrivilege.entries.firstOrNull { it.name == entry?.substringAfter(':') }
+            ?: ModulePrivilege.ADB
+    }
+
+    @Synchronized
+    internal fun setModulePrivilege(moduleId: String, privilege: ModulePrivilege) {
+        require(AdbModuleManager.isValidModuleId(moduleId))
+        if (getModulePrivilege(moduleId) == privilege) return
+        val prefs = ShizukuSettings.getPreferences()
+        val entries = prefs.getStringSet(KEY_MODULE_PRIVILEGES, emptySet()).orEmpty()
+            .filterNot { it.startsWith("$moduleId:") }.toMutableSet()
+        if (privilege != ModulePrivilege.ADB) entries.add("$moduleId:${privilege.name}")
+        check(prefs.edit().putStringSet(KEY_MODULE_PRIVILEGES, entries).commit()) {
+            "Unable to save module execution privileges."
+        }
     }
 
     fun isModuleTrusted(moduleId: String): Boolean {

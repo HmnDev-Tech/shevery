@@ -70,7 +70,7 @@ private class LocalModuleShell(
     override fun newProcess(cmd: Array<String>, env: Array<String>?, cwd: String?): IRemoteProcess {
         check(cmd.take(2) == listOf("sh", "-c") && cwd == "/data/local/tmp")
         if (cmd[2].contains("/data/local/tmp/shevery/bin/adb")) return IRemoteProcess.Default()
-        val stage = cmd[2] == ModuleShellWorkspace.stageScript
+        val stage = cmd[2] == ModuleShellWorkspace.stageScript || cmd[2] == AxPluginRuntime.stageScript
         fun local(path: String) = path.replace("/data/local/tmp", shell.path)
         val args = cmd.map(::local).toMutableList()
         args[2] = "stat() { echo 2000:700; }\n" + args[2]

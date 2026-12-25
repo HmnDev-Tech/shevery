@@ -34,7 +34,7 @@ class ModuleSnapshotTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val manager = AdbModuleManager
 
-    private suspend fun install(vararg entries: Pair<String, String>): AdbModule {
+    private suspend fun install(vararg entries: Pair<String, String>, ax: Boolean = false): AdbModule {
         val zip = temp.newFile()
         ZipOutputStream(zip.outputStream()).use { out ->
             fun add(path: String, text: String) {
@@ -42,7 +42,7 @@ class ModuleSnapshotTest {
                 out.write(text.toByteArray())
                 out.closeEntry()
             }
-            add("module.prop", "id=fixture\nversionCode=1\nusesShellBridge=true\n")
+            add("module.prop", "id=fixture\nversionCode=1\nusesShellBridge=true\n" + if (ax) "axeronPlugin=30000\n" else "")
             for ((path, text) in entries) add(path, text)
         }
         return manager.install(context, Uri.fromFile(zip))
@@ -127,9 +127,47 @@ class ModuleSnapshotTest {
         run("[ ! -x ../tool ]", "empty")
     }
 
-    @Test fun rootUsesTheInstallationDirectly() = runBlocking {
+    @Test fun pluginKeepsPersistentStateAndRevokesStaleGeneration() = withModuleShell(temp) { shell ->
+        val first = install(
+            "customize.sh" to "test -f \$ZIPFILE && echo installed > count",
+            "action.sh" to "cat count; echo changed > count",
+            "uninstall.sh" to "touch \$GATE/uninstalled",
+            "webroot/index.html" to "<html></html>",
+            ax = true
+        )
+        val initial = manager.runAction(first)
+        assertEquals(initial.stderr, 0, initial.exitCode)
+        assertEquals("installed", initial.stdout.trim())
+        val second = manager.runAction(first)
+        assertEquals(second.stderr, 0, second.exitCode)
+        assertEquals("changed", second.stdout.trim())
+        val web = object : WebView(context) {
+            override fun post(action: Runnable): Boolean {
+                action.run()
+                return true
+            }
+            override fun getUrl() = "https://${moduleWebHost(first.id)}/index.html"
+        }
+        val bridge = ModuleJsBridge(first, web) { true }
+        val reply = JSONObject(bridge.exec("cat count"))
+        assertTrue(reply.toString(), reply.getBoolean("ok"))
+        assertEquals("changed", reply.getString("stdout").trim())
+        val updated = install("action.sh" to "echo new", "uninstall.sh" to "touch \$GATE/uninstalled", ax = true)
+        assertTrue(first.installationToken != updated.installationToken)
+        assertTrue(runCatching { manager.runAction(first) }.isFailure)
+        assertFalse(JSONObject(bridge.exec("cat count")).getBoolean("ok"))
+        assertEquals("new", manager.runAction(updated).stdout.trim())
+        manager.delete(updated)
+        assertTrue(shell.resolve("uninstalled").isFile)
+        assertFalse(shell.walk().any { it.isDirectory && it.name.startsWith("plugin-") })
+    }
+
+    @Test fun userUsesTheInstallationDirectly() = runBlocking {
         val module = install("action.sh" to "echo ok")
-        val (workspace, id) = ModuleShellWorkspace.prepare(module, IShizukuService.Default()) { it.id }
+        val service = object : IShizukuService.Default() {
+            override fun getUid() = android.os.Process.myUid()
+        }
+        val (workspace, id) = ModuleShellWorkspace.prepare(module, service) { it.id }
         workspace.use { assertEquals(module.directory, it.directory) }
         assertEquals(module.id, id)
     }

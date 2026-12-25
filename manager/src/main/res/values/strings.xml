@@ -1055,4 +1055,10 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="lab_accessibility_quick_check_summary">Check pinned services every 15 seconds instead of every minute when keep-alive is enabled.</string>
     <string name="device_owner_activation_requirements">For Device Owner setup, use a device with no accounts, other users, or work profile. Freezing apps does not remove their accounts.</string>
     <string name="device_owner_copy_error">Copy error</string>
+    <string name="modules_privilege_title">Execution privilege</string>
+    <string name="modules_privilege_user">User (Shevery app UID)</string>
+    <string name="modules_privilege_adb">ADB (shell UID 2000)</string>
+    <string name="modules_privilege_root">Root (UID 0)</string>
+    <string name="modules_privilege_warning">Only grant privileges to code you trust. User mode can access Shevery app data. Root requires an active root service and grants full device access. ADB requires an active shell service. No automatic fallback occurs. Changing a plugin execution identity recreates its runtime and removes its working data.</string>
+    <string name="modules_axmanager_plugin">AxManager plugin</string>
 </resources>

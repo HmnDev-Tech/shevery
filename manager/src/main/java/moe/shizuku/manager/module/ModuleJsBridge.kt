@@ -7,10 +7,7 @@ import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import android.webkit.JavascriptInterface
-import com.hamondev.shevery.api.SheveryPrivilege
-import moe.shizuku.server.IShizukuService
 import org.json.JSONObject
-import rikka.shizuku.Shizuku
 import moe.shizuku.manager.utils.isAtOrBelow
 import java.io.BufferedInputStream
 import java.io.File
@@ -25,7 +22,18 @@ class ModuleJsBridge(
     private val commandReviewer: ModuleCommandReviewer? = null
 ) {
 
+    private val privilege = ModuleSettings.getModulePrivilege(module.id)
+    @Volatile private var closed = false
+    internal fun close() { closed = true }
+
+    private fun validUrl(currentUrl: String?): Boolean {
+        val uri = android.net.Uri.parse(currentUrl ?: return false)
+        return uri.scheme == "https" && uri.host == moduleWebHost(module.id) &&
+            (module.axeronPluginVersion != null || uri.pathSegments.take(2) == listOf("modules", module.id))
+    }
+
     private fun isOriginValid(): Boolean {
+        if (closed) return false
         val latch = java.util.concurrent.CountDownLatch(1)
         var url: String? = null
         webView.post {
@@ -37,23 +45,12 @@ class ModuleJsBridge(
         } catch (e: Exception) {
             return false
         }
-        val currentUrl = url ?: return false
-        val uri = android.net.Uri.parse(currentUrl)
-        if (!uri.scheme.equals("https", ignoreCase = true)) {
-            return false
-        }
-        if (uri.host != moduleWebHost(module.id)) {
-            return false
-        }
-        val segments = uri.pathSegments
-        if (segments.size < 2 || segments[0] != "modules" || segments[1] != module.id) {
-            return false
-        }
-        return true
+        return !closed && validUrl(url)
     }
 
     @JavascriptInterface
     fun toast(message: String) {
+        if (!isOriginValid()) return
         webView.post {
             android.widget.Toast.makeText(webView.context, message, android.widget.Toast.LENGTH_SHORT).show()
         }
@@ -71,7 +68,12 @@ class ModuleJsBridge(
             put("author", module.author ?: "")
             put("enabled", module.enabled)
             put("webRoot", module.webRoot?.absolutePath ?: "")
-            put("moduleDir", module.directory.absolutePath)
+            val runtime = if (module.axeronPluginVersion != null) module.installationToken?.let {
+                AxPluginRuntime.directory(module, privilege.requiredUid(android.os.Process.myUid()), it)
+            } else null
+            put("moduleDir", (runtime ?: module.directory).absolutePath)
+            put("axeronPlugin", module.axeronPluginVersion ?: JSONObject.NULL)
+            put("privilege", privilege.name)
             put("accessMode", ModuleSettings.getAccessMode().value)
             put("trusted", ModuleSettings.isModuleTrusted(module.id))
             put("background", ModuleSettings.canRunBackground(module))
@@ -115,6 +117,67 @@ class ModuleJsBridge(
         }
     }
 
+    /** Async callbacks are delivered only to the original local WebUI origin. */
+    @JavascriptInterface
+    fun axExecAsync(command: String, options: String, callback: String, spawn: Boolean): Boolean {
+        if (module.axeronPluginVersion == null || !isOriginValid() ||
+            callback.length !in 1..128 || !callback.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*"))) return false
+        return try {
+            axExecutor.execute {
+                if (closed || !isOriginValid()) return@execute
+                val result = runCatching {
+                    execInternal(command, parseExecOptions(options), if (spawn) { stream, chunk ->
+                        deliverAx(callback, "data", stream, chunk)
+                    } else null)
+                }.getOrElse { shellError(it.message ?: "Command failed.") }
+                val json = JSONObject(result)
+                val code = json.optInt("exitCode", EXIT_ERROR)
+                if (spawn) {
+                    if (code != 0) deliverAx(callback, "error", "", json.optString("stderr"), code)
+                    deliverAx(callback, "exit", "", "", code)
+                } else {
+                    deliverAx(callback, "result", json.optString("stdout"), json.optString("stderr"), code)
+                }
+            }
+            true
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            false
+        }
+    }
+
+    private fun deliverAx(callback: String, event: String, first: String, second: String, code: Int = 0) {
+        val name = JSONObject.quote(callback)
+        val a = JSONObject.quote(first)
+        val b = JSONObject.quote(second)
+        val body = when (event) {
+            "data" -> "if (c && c[$a] && typeof c[$a].emit === 'function') c[$a].emit('data', $b);"
+            "error" -> "if (c && typeof c.emit === 'function') c.emit('error', {exitCode:$code,message:$b});"
+            "exit" -> "if (c && typeof c.emit === 'function') c.emit('exit', $code);"
+            else -> "if (typeof c === 'function') c($code,$a,$b);"
+        }
+        webView.post {
+            if (!closed && validUrl(webView.url)) {
+                webView.evaluateJavascript("(function(){const c=window[$name];$body})()", null)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun axExit() {
+        if (isOriginValid()) webView.post { (webView.context as? android.app.Activity)?.finish() }
+    }
+
+    @JavascriptInterface
+    fun axFullScreen(enabled: Boolean) {
+        if (!isOriginValid()) return
+        webView.post {
+            val activity = webView.context as? android.app.Activity ?: return@post
+            val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, webView)
+            if (enabled) controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     @JavascriptInterface
     fun download(url: String, relativeWebPath: String): String {
         if (!isOriginValid()) {
@@ -146,7 +209,8 @@ class ModuleJsBridge(
         }
     }
 
-    private fun execInternal(command: String, options: ExecOptions): String {
+    private fun execInternal(command: String, options: ExecOptions, onStream: ((String, String) -> Unit)? = null): String {
+        if (closed) return shellError("WebUI is closed.")
         if (command.isBlank()) {
             return shellError("Command is blank.")
         }
@@ -162,7 +226,7 @@ class ModuleJsBridge(
         if (!ModuleSettings.canExposeWebBridge(module)) {
             return shellError("Permission denied: WebUI shell bridge is blocked by module access policy.")
         }
-        val confirmed = ModuleSettings.canUseWebNetwork(module) || ModuleSettings.recommandForWebUi()
+        val confirmed = (module.axeronPluginVersion != null && !trusted) || privilege != ModulePrivilege.ADB || ModuleSettings.canUseWebNetwork(module) || ModuleSettings.recommandForWebUi()
         if (confirmed) {
             val approved = commandReviewer?.confirmCommand(
                 ModuleCommandRequest(
@@ -176,30 +240,38 @@ class ModuleJsBridge(
             }
         }
 
-        val binder = SheveryPrivilege.getBinder() ?: Shizuku.getBinder() ?: return shellError("Shevery service is not running.")
-
         val result = JSONObject()
         return try {
-            val service = IShizukuService.Stub.asInterface(binder)
-            AdbModuleManager.ensureAdbShim(service)
+            val service = privilege.service()
+            if (privilege == ModulePrivilege.ADB) AdbModuleManager.ensureAdbShim(service)
             val (workspace, relativeCwd) = runBlocking(Dispatchers.IO) {
                 ModuleShellWorkspace.prepare(module, service) { current ->
+                    require(ModuleSettings.getModulePrivilege(current.id) == privilege) { "Module privilege changed. Reopen WebUI." }
                     val currentTrusted = ModuleSettings.isModuleTrusted(current.id)
                     require((current.declaresShellBridge || currentTrusted) && ModuleSettings.canExposeWebBridge(current)) {
                         "Permission denied: module access policy changed."
                     }
                     // A page opened before a module replacement must not suddenly acquire
                     // permission to run on new content with looser confirmation settings.
-                    require(confirmed || !(ModuleSettings.canUseWebNetwork(current) || ModuleSettings.recommandForWebUi())) { "Module policy changed. Reopen WebUI and try again." }
-                    resolveModuleDirectory(current.directory, options.cwd).relativeTo(current.directory)
+                    require(confirmed || !((current.axeronPluginVersion != null && !currentTrusted) || ModuleSettings.canUseWebNetwork(current) || ModuleSettings.recommandForWebUi())) { "Module policy changed. Reopen WebUI and try again." }
+                    if (current.axeronPluginVersion != null) {
+                        val runtime = AxPluginRuntime.directory(current, service.uid, checkNotNull(current.installationToken))
+                        val raw = options.cwd
+                        val relative = when {
+                            raw.isBlank() || raw == "." || raw == runtime.absolutePath -> ""
+                            raw.startsWith(runtime.absolutePath + "/") -> raw.removePrefix(runtime.absolutePath + "/")
+                            raw.startsWith("/") -> raw
+                            else -> raw
+                        }
+                        if (relative.startsWith("/")) File(relative) else File(if (relative.isBlank()) "." else cleanRelativePath(relative))
+                    } else resolveModuleDirectory(current.directory, options.cwd).relativeTo(current.directory)
                 }
             }
             workspace.use {
-                val cwd = workspace.directory.resolve(relativeCwd)
+                val cwd = if (relativeCwd.isAbsolute) relativeCwd else workspace.directory.resolve(relativeCwd)
                 val env = buildEnvironment(ModuleSettings.getAccessMode(), workspace.directory, cwd, options.extraEnv)
                 val wrappedCommand = buildString {
-                    appendLine("export PATH=\"/data/local/tmp/shevery/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin:\$PATH\"")
-                    appendLine("ui_print() { echo \"\$@\"; }")
+                    if (module.axeronPluginVersion != null) appendLine(AxPluginRuntime.helpers) else appendLine("ui_print() { echo \"\$@\"; }")
                     appendLine("cd \"\$SHIZUKU_EXEC_CWD\" || exit 1")
                     appendLine(command)
                 }
@@ -211,10 +283,10 @@ class ModuleJsBridge(
                     val stdout = AtomicReference("")
                     val stderr = AtomicReference("")
                     val stdoutThread = thread(isDaemon = true, name = "webui-stdout") {
-                        runCatching { stdout.set(readStreamTail(stdoutPfd)) }
+                        runCatching { stdout.set(readStreamTail(stdoutPfd, onStream?.let { callback -> { chunk -> callback("stdout", chunk) } })) }
                     }
                     val stderrThread = thread(isDaemon = true, name = "webui-stderr") {
-                        runCatching { stderr.set(readStreamTail(stderrPfd)) }
+                        runCatching { stderr.set(readStreamTail(stderrPfd, onStream?.let { callback -> { chunk -> callback("stderr", chunk) } })) }
                     }
                     val stdinPfd = remote.outputStream
                     val stdinError = AtomicReference<Exception?>(null)
@@ -276,6 +348,9 @@ class ModuleJsBridge(
             "SHIZUKU_MODULE_BACKGROUND",
             "AXERON",
             "AXERONVER",
+            "AXERON_PLUGIN",
+            "API",
+            "BOOTMODE",
             "ARCH",
             "PATH",
             "IFS",
@@ -299,8 +374,16 @@ class ModuleJsBridge(
         env["SHIZUKU_MODULE_BACKGROUND"] = if (ModuleSettings.canRunBackground(module)) "1" else "0"
         env["AXERON"] = "true"
         env["AXERONVER"] = "1.0.0"
+        env["AXERON_PLUGIN"] = module.id
+        env["BOOTMODE"] = "true"
+        env["API"] = android.os.Build.VERSION.SDK_INT.toString()
         env["ARCH"] = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
-        env["PATH"] = "/data/local/tmp/shevery/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin"
+        env["PATH"] = AdbModuleManager.moduleExecutionPath(moduleDir, privilege == ModulePrivilege.ADB)
+        if (module.axeronPluginVersion != null) {
+            AxPluginRuntime.environment(module, moduleDir, privilege.requiredUid(android.os.Process.myUid())).forEach {
+                env[it.substringBefore('=')] = it.substringAfter('=')
+            }
+        }
         return env.map { (key, value) -> "$key=$value" }.toTypedArray()
     }
 
@@ -336,14 +419,15 @@ class ModuleJsBridge(
         )
     }
 
-    private fun readStreamTail(fd: ParcelFileDescriptor): String {
-        ModuleNative.readPfdTail(fd, MAX_OUTPUT_CHARS)?.let { return it }
+    private fun readStreamTail(fd: ParcelFileDescriptor, onChunk: ((String) -> Unit)?): String {
+        if (onChunk == null) ModuleNative.readPfdTail(fd, MAX_OUTPUT_CHARS)?.let { return it }
         return ParcelFileDescriptor.AutoCloseInputStream(fd).reader(Charsets.UTF_8).use { reader ->
             val buffer = CharArray(DEFAULT_BUFFER_SIZE)
             val tail = StringBuilder()
             while (true) {
                 val read = reader.read(buffer)
                 if (read <= 0) break
+                onChunk?.invoke(String(buffer, 0, read))
                 tail.append(buffer, 0, read)
                 if (tail.length > MAX_OUTPUT_CHARS * 2) {
                     tail.delete(0, tail.length - MAX_OUTPUT_CHARS)
@@ -482,6 +566,10 @@ class ModuleJsBridge(
     )
 
     companion object {
+        private val axExecutor = java.util.concurrent.ThreadPoolExecutor(
+            0, 4, 30, TimeUnit.SECONDS, java.util.concurrent.SynchronousQueue(),
+            { task -> Thread(task, "ax-webui").apply { isDaemon = true } }
+        )
         private const val EXIT_ERROR = -1
         private const val EXIT_TIMEOUT = 124
         private const val DEFAULT_SCRIPT_SECONDS = 120L

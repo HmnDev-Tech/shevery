@@ -6,10 +6,11 @@ This guide is for module authors and testers. For the exact API contract, see
 ## What This System Is
 
 ADB Modules are ZIP packages installed into Shizuku private storage and executed through
-the active Shizuku server.
+the selected execution identity. See [AxManager plugin compatibility](axmanager-plugin-compatibility.md) for plugin packages.
 
-- ADB-started Shizuku: scripts run with ADB shell privileges.
-- Root-started Shizuku: scripts run with root privileges.
+- ADB mode: requires an active shell service (UID 2000).
+- Root mode: requires an active root service (UID 0).
+- User mode: scripts run as the Shevery app UID and can access private app data.
 - Safe mode: manual actions only.
 - Full access: allows stronger module behavior.
 - Background actions: required before `service.sh` can run.
