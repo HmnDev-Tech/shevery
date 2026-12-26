@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from xml.dom import minidom
 
-from fill import apply, content, mask, nodes, plan, restore
+from fill import TranslationUnavailable, apply, content, mask, nodes, plan, restore
 
 
 class TranslationTest(unittest.TestCase):
@@ -64,6 +64,25 @@ class TranslationTest(unittest.TestCase):
                 (folder / 'strings.xml').write_text('<resources>' + value + '</resources>')
             self.assertEqual(0, apply(root, lambda _, entries: {k: 'Broken' for k in entries}, 100))
             self.assertFalse((res / 'values-fr/auto_translations.xml').exists())
+
+    def test_quota_failure_keeps_completed_resources(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            res = root / 'app/src/main/res'
+            for lang in ['values', 'values-fr']:
+                (res / lang).mkdir(parents=True)
+            (res / 'values/strings.xml').write_text('<resources>' + ''.join(
+                f'<string name="label_{i}">Label {i}</string>' for i in range(40)) + '</resources>')
+            (res / 'values-fr/strings.xml').write_text('<resources><string name="old">Ancien</string></resources>')
+            calls = 0
+            def fake(locale, entries):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise TranslationUnavailable("Quota")
+                return {k: 'Texte ' + v['text'] for k, v in entries.items()}
+            self.assertEqual(25, apply(root, fake, 100))
+            self.assertEqual(15, len(list(plan(root))))
 
 
 if __name__ == '__main__':

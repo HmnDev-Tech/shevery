@@ -21,6 +21,10 @@ PROTECTED = re.compile(
 MARKER = re.compile(r"__SHEVERY_TOKEN_\d+__")
 
 
+class TranslationUnavailable(RuntimeError):
+    pass
+
+
 def nodes(folder):
     result = {}
     for path in sorted(folder.glob("*.xml")):
@@ -127,10 +131,14 @@ def request_gemini(locale, entries, keys, model):
     )
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
                        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}}).encode()
-    for attempt in range(min(6, max(3, len(keys)))):
+    attempts = min(6, max(3, len(keys)))
+    for attempt in range(attempts):
+        key = keys[0]
+        keys.rotate(-1)
         req = urllib.request.Request(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            data=body, headers={"Content-Type": "application/json", "x-goog-api-key": keys[attempt % len(keys)]})
+            data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key})
+        delay = min(20, 2 ** attempt)
         try:
             with urllib.request.urlopen(req, timeout=120) as response:
                 result = json.load(response)
@@ -141,13 +149,22 @@ def request_gemini(locale, entries, keys, model):
                                               if not p.get("thought")))
             if not isinstance(translated, dict) or set(translated) != set(entries):
                 raise ValueError("Model returned mismatched resource IDs")
+            # Rate limits can apply at the project level, even with multiple keys.
+            time.sleep(8)
             return translated
+        except urllib.error.HTTPError as error:
+            # Log only status; never print response bodies, request data, or keys.
+            print(f"Translation attempt {attempt+1} failed (HTTP {error.code}).", flush=True)
+            if error.code in (429, 500, 502, 503, 504):
+                delay = min(60, 15 * 2 ** attempt)
+                retry_after = error.headers.get("Retry-After", "")
+                if retry_after.isdigit():
+                    delay = min(90, max(delay, int(retry_after)))
         except (urllib.error.URLError, ValueError, KeyError, IndexError) as error:
-            # Never print exceptions containing the key or request/response content.
-            print(f"Translation attempt {attempt+1} failed ({type(error).__name__}).")
-            if attempt < min(6, max(3, len(keys))) - 1:
-                time.sleep(min(30, 2 ** attempt))
-    raise RuntimeError("Translation service unavailable or returned an invalid response")
+            print(f"Translation attempt {attempt+1} failed ({type(error).__name__}).", flush=True)
+        if attempt < attempts - 1:
+            time.sleep(delay)
+    raise TranslationUnavailable("Translation service unavailable or returned an invalid response")
 
 
 def apply(root, translate, limit):
@@ -166,6 +183,7 @@ def apply(root, translate, limit):
             break
     validated = collections.defaultdict(list)
     rejected = set()
+    interrupted = False
     for folder, tasks in selected.items():
         for start in range(0, len(tasks), 25):
             batch = tasks[start:start+25]
@@ -176,7 +194,12 @@ def apply(root, translate, limit):
             direct = {k: v["text"] for k, v in entries.items()
                       if MARKER.fullmatch(v["text"])}
             remote = {k: v for k, v in entries.items() if k not in direct}
-            answers = {**direct, **(translate(folder.name, remote) if remote else {})}
+            try:
+                answers = {**direct, **(translate(folder.name, remote) if remote else {})}
+            except TranslationUnavailable:
+                print("Translation service paused; submitting completed validated resources only.", flush=True)
+                interrupted = True
+                break
             for i, task in enumerate(batch):
                 pair = (folder, task[1])
                 try:
@@ -190,11 +213,13 @@ def apply(root, translate, limit):
                     validated[pair].append((task, value))
                 except (ValueError, KeyError):
                     rejected.add(pair)
+        if interrupted:
+            break
     documents = {}
     added = {}
     written = 0
     for pair, records in validated.items():
-        if pair in rejected:
+        if pair in rejected or len(records) != len(grouped[pair]):
             continue
         for (folder, key, path, source, index, original_leaf), value in records:
             if path is None:
@@ -246,7 +271,7 @@ def main():
         counts = collections.Counter(str(t[0]) for t in plan(args.root))
         print(f"{sum(counts.values())} missing/empty text entries across {len(counts)} existing locale folders")
         return
-    keys = [k for k in re.split(r"[\s,]+", os.getenv("GEMINI_API_KEYS", "")) if k]
+    keys = collections.deque(k for k in re.split(r"[\s,]+", os.getenv("GEMINI_API_KEYS", "")) if k)
     if not keys:
         raise SystemExit("Configure the existing GEMINI_API_KEYS repository secret first.")
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
