@@ -6,12 +6,8 @@
 package moe.shizuku.manager.comput
 
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.horizontalScroll
@@ -63,15 +59,11 @@ import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuScaffold
 import rikka.core.util.ClipboardUtils
 
-private const val RUN_COMMAND = "com.termux.permission.RUN_COMMAND"
-
 @Composable
 internal fun ComputScreen(fullscreen: Boolean, onFullscreenChange: (Boolean) -> Unit) {
     val activity = LocalActivity.current as ComponentActivity
     val vm = remember(activity) { ViewModelProvider(activity)[ComputViewModel::class.java] }
     val state by vm.state.collectAsStateWithLifecycle()
-    val termux = state.mode == ComputMode.TERMUX
-    val context = LocalContext.current
     val drafts = remember {
         val example = adbCommands.first()
         mutableStateMapOf(ComputMode.ADB to TextFieldValue(example, TextRange(example.length)))
@@ -82,21 +74,10 @@ internal fun ComputScreen(fullscreen: Boolean, onFullscreenChange: (Boolean) -> 
     var picker by remember { mutableStateOf<Picker?>(null) }
     var setup by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var stopWaiting by remember(state.running) { mutableStateOf(false) }
     var filter by remember(state.mode) { mutableStateOf<String?>(null) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        // Never replay a command automatically after leaving the app to grant access.
-        if (granted) Toast.makeText(context, R.string.comput_permission_granted, Toast.LENGTH_LONG).show()
-        else setup = true
-    }
-
     val focus = LocalFocusManager.current
     fun submit() {
         if (state.running || !canSubmit) return
-        if (termux && context.checkSelfPermission(RUN_COMMAND) != PackageManager.PERMISSION_GRANTED) {
-            permission.launch(RUN_COMMAND)
-            return
-        }
         focus.clearFocus()
         filter = null
         vm.run(draft.text)
@@ -115,23 +96,23 @@ internal fun ComputScreen(fullscreen: Boolean, onFullscreenChange: (Boolean) -> 
             terminalList.scrollToItem(if (filter.isNullOrEmpty()) last else 0)
         }
     }
-    val examples = if (termux) termuxCommands else adbCommands
+    val examples = adbCommands
     val editor: @Composable () -> Unit = {
         CommandEditor(
             state, draft, fullscreen, invalidCommand, canSubmit,
             onValueChange = { drafts[state.mode] = it }, onSubmit = ::submit,
-            onStop = { if (termux) stopWaiting = true else vm.cancel() }
+            onStop = vm::cancel
         )
     }
     val output: @Composable (Modifier) -> Unit = { modifier ->
         OutputCard(
             modifier, state, fullscreen, terminalList, filter,
             onFilter = { filter = it }, onClear = { vm.clear(); filter = null },
-            onFullscreenChange = onFullscreenChange, onSetup = { setup = true }
+            onFullscreenChange = onFullscreenChange
         )
     }
     val colors = MaterialTheme.colorScheme
-    ShakeGuideHost(GuideTopic.COMPUT, enabled = !setup && picker == null && !saving && !stopWaiting)
+    ShakeGuideHost(GuideTopic.COMPUT, enabled = !setup && picker == null && !saving)
     if (fullscreen) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
@@ -183,21 +164,16 @@ internal fun ComputScreen(fullscreen: Boolean, onFullscreenChange: (Boolean) -> 
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.comput_local))
                         }
-                        ComputMode.entries.forEach { mode ->
-                            val active = mode == state.mode
-                            Surface(
-                                onClick = { vm.select(mode) }, selected = active, enabled = !state.running,
-                                shape = if (active) CircleShape else MaterialTheme.shapes.medium,
-                                color = if (active) colors.primaryContainer else colors.surfaceContainerHigh
-                            ) {
-                                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(if (mode == ComputMode.ADB) Icons.Rounded.Terminal else Icons.Rounded.Code,
-                                        null, Modifier.size(20.dp))
-                                    Text(stringResource(if (mode == ComputMode.ADB) R.string.comput_shell else R.string.comput_external),
-                                        style = MaterialTheme.typography.labelLarge)
-                                }
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.primaryContainer
+                        ) {
+                            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.Terminal, null, Modifier.size(20.dp))
+                                Text(stringResource(R.string.comput_shell),
+                                    style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -218,7 +194,7 @@ internal fun ComputScreen(fullscreen: Boolean, onFullscreenChange: (Boolean) -> 
             }
         }
     }
-    if (setup) GuideBottomSheet(GuideTopic.COMPUT, showTermux = termux, onDismiss = { setup = false })
+    if (setup) GuideBottomSheet(GuideTopic.COMPUT, onDismiss = { setup = false })
     picker?.let { kind ->
         CommandPicker(
             kind, state, examples, canSubmit, onDismiss = { picker = null },
@@ -231,20 +207,7 @@ internal fun ComputScreen(fullscreen: Boolean, onFullscreenChange: (Boolean) -> 
             saving = false
         }
     }
-    if (stopWaiting) {
-        AlertDialog(
-            onDismissRequest = { stopWaiting = false },
-            text = { Text(stringResource(R.string.comput_stop_warning)) },
-            confirmButton = {
-                TextButton(onClick = { stopWaiting = false; vm.cancel() }) {
-                    Text(stringResource(R.string.comput_stop_waiting))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { stopWaiting = false }) { Text(stringResource(android.R.string.cancel)) }
-            }
-        )
-    }
+
 }
 
 
@@ -260,8 +223,7 @@ private fun CommandEditor(
     onStop: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val termux = state.mode == ComputMode.TERMUX
-    val examples = if (termux) termuxCommands else adbCommands
+    val examples = adbCommands
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
             value = draft,
@@ -303,7 +265,7 @@ private fun CommandEditor(
         ) {
             if (state.running) {
                 ShizukuIcon(R.drawable.ic_symbol_stop_24,
-                    stringResource(if (termux) R.string.comput_stop_waiting else R.string.comput_stop))
+                    stringResource(R.string.comput_stop))
             } else Icon(Icons.AutoMirrored.Rounded.Send, stringResource(R.string.comput_run))
         }
     }
@@ -318,11 +280,9 @@ private fun OutputCard(
     filter: String?,
     onFilter: (String?) -> Unit,
     onClear: () -> Unit,
-    onFullscreenChange: (Boolean) -> Unit,
-    onSetup: () -> Unit
+    onFullscreenChange: (Boolean) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val termux = state.mode == ComputMode.TERMUX
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surfaceContainerLow) {
@@ -334,7 +294,7 @@ private fun OutputCard(
                 ) {
                     Text(
                         stringResource(if (fullscreen) {
-                            if (termux) R.string.comput_external else R.string.comput_adb
+                            R.string.comput_adb
                         } else R.string.comput_output),
                         modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium
                     )
@@ -371,7 +331,7 @@ private fun OutputCard(
                     }
                 )
             }
-            Transcript(state.output, filter.orEmpty(), termux, terminalList, onSetup)
+            Transcript(state.output, filter.orEmpty(), terminalList)
         }
     }
 }
@@ -396,15 +356,14 @@ private fun Tool(icon: ImageVector, label: Int, active: Boolean = false, enabled
 }
 
 @Composable
-private fun Transcript(output: String, query: String, termux: Boolean, list: LazyListState, onSetup: () -> Unit) {
+private fun Transcript(output: String, query: String, list: LazyListState) {
     if (output.isEmpty()) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text(
-                stringResource(if (termux) R.string.comput_termux_hint else R.string.comput_adb_hint),
+                stringResource(R.string.comput_adb_hint),
                 style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (termux) TextButton(onClick = onSetup) { Text(stringResource(R.string.comput_setup)) }
         }
         return
     }
@@ -463,11 +422,6 @@ private val adbCommands = listOf(
     "wm density", "pm list packages -s", "pm list packages -d", "getprop ro.product.model",
     "getprop ro.build.version.release", "df -h", "ls -la /sdcard", "du -sh /sdcard/Download", "ip addr"
 )
-private val termuxCommands = listOf(
-    "pkg update", "pkg upgrade -y", "pkg install -y ", "pkg search ", "pkg list-installed",
-    "pkg show ", "apt list --upgradable", "pwd", "ls -la", "uname -a"
-)
-
 @Composable
 private fun CommandPicker(
     kind: Picker, state: ComputState, examples: List<String>, canSave: Boolean,

@@ -79,7 +79,7 @@ android {
     packagingOptions {
         jniLibs {
             useLegacyPackaging true
-            keepDebugSymbols += ["**/libproot*.so", "**/libtalloc-2.so", "**/libandroid-shmem.so", "**/libcomput-rish.so"]
+            keepDebugSymbols += ["**/libproot*.so", "**/libtalloc-2.so", "**/libandroid-shmem.so", "**/libcomput-rish.so", "**/libcomput-distro.so"]
         }
         resources {
             excludes += ['**']
@@ -314,6 +314,7 @@ def buildRustManager = tasks.register("buildRustManager") {
     inputs.file(rootProject.file("native/adb/Cargo.toml"))
     inputs.dir(rootProject.file("native/rish/src"))
     inputs.file(rootProject.file("native/comput/rish.c"))
+    inputs.file(rootProject.file("native/comput/distro.c"))
     inputs.file(rootProject.file("native/rish/Cargo.toml"))
     inputs.dir(rootProject.file("native/starter/src"))
     inputs.file(rootProject.file("native/starter/Cargo.toml"))
@@ -404,16 +405,18 @@ def buildRustManager = tasks.register("buildRustManager") {
                     dstFile.toPath(),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING
             )
-            def relay = file("${dstDir}/libcomput-rish.so")
-            def relayProcess = new ProcessBuilder(
-                    clang.absolutePath, "--target=${cTargets[abi]}".toString(),
-                    "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fPIE", "-pie",
-                    rootProject.file("native/comput/rish.c").absolutePath,
-                    "-o", relay.absolutePath
-            ).redirectErrorStream(true).start()
-            def relayOutput = relayProcess.inputStream.text
-            if (relayProcess.waitFor() != 0) {
-                throw new GradleException("Comput rish relay build failed for ${abi}:\n${relayOutput}")
+            ["rish", "distro"].each { component ->
+                def relay = file("${dstDir}/libcomput-${component}.so")
+                def relayProcess = new ProcessBuilder(
+                        clang.absolutePath, "--target=${cTargets[abi]}".toString(),
+                        "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fPIE", "-pie",
+                        rootProject.file("native/comput/${component}.c").absolutePath,
+                        "-o", relay.absolutePath
+                ).redirectErrorStream(true).start()
+                def relayOutput = relayProcess.inputStream.text
+                if (relayProcess.waitFor() != 0) {
+                    throw new GradleException("Comput ${component} relay build failed for ${abi}:\n${relayOutput}")
+                }
             }
         }
     }

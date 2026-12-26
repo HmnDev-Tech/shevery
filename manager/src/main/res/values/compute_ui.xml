@@ -17,13 +17,11 @@
     <string name="comput_command">Command</string>
     <string name="comput_run">Run command</string>
     <string name="comput_stop">Stop command</string>
-    <string name="comput_stop_waiting">Stop waiting</string>
-    <string name="comput_stop_warning">The command may keep running in Termux. Stop waiting for its output?</string>
+
     <string name="comput_adb_hint">Ready for a command. Choose a suggestion or type your own.</string>
-    <string name="comput_termux_hint">Run commands in the installed Termux app. Output appears when each command finishes. Use non-interactive commands.</string>
-    <string name="comput_setup">Set up Termux</string>
+
     <string name="comput_install">Get Termux</string>
-    <string name="comput_permission_granted">Permission granted. Tap Run to start the command.</string>
+
     <string name="comput_duplicate">A macro with this name already exists.</string>
     <string name="comput_command_limit">Use at most 16,384 characters without NUL.</string>
     <string name="comput_output">Output</string>
@@ -34,7 +32,7 @@
     <string name="comput_empty_history">Commands you run here will appear in this list.</string>
     <string name="comput_empty_macros">Enter a command first, then open Macros to save it.</string>
     <string name="comput_copy_code">Copy snippet</string>
-    <string name="comput_guide_overview">Open Comput → Termux without installing another app. After setup try pkg update, pkg install hello and hello. Packages and home files stay in Shevery. Select External Termux only to connect a separate app. Start Shevery via ADB and type rish to use UID 2000 in the same terminal, or enable automatic entry in Lab. Type exit to return to Bash and pkg.</string>
+    <string name="comput_guide_overview">Open Comput → Termux without installing another app. Packages and home files stay in Shevery. Start Shevery via ADB and type rish to use UID 2000 in the same terminal, or enable automatic entry in Lab. Type exit to return to Bash and pkg.</string>
     <string name="comput_guide_service">Check the connection</string>
     <string name="comput_guide_connect">Start the service on the Home tab. Select ADB / sh in Comput and run this command to see which user runs the shell.</string>
     <string name="comput_guide_try">Read the battery status</string>
@@ -42,14 +40,14 @@
     <string name="comput_guide_read">Explore the output</string>
     <string name="comput_guide_output">Use the expand icon above the output to fill the screen. Search filters the lines and highlights matches. Press Back to return. An exit code of 0 usually means success.</string>
     <string name="comput_guide_limits">Each command starts a new shell. Run related steps together with &amp;&amp;. Review commands before running them with elevated privileges.</string>
-    <string name="comput_guide_install">Prepare Termux</string>
-    <string name="comput_guide_open">Install Termux and open it once. Wait for the initial setup to finish.</string>
-    <string name="comput_guide_access">Allow commands from Shevery</string>
-    <string name="comput_guide_properties">Copy and run this command in Termux. It allows apps with RUN_COMMAND permission to execute commands in Termux.</string>
-    <string name="comput_guide_reload">Then run this second command in Termux to apply the settings.</string>
+    <string name="comput_guide_install">Open built-in Termux</string>
+    <string name="comput_guide_open">Tap Termux in Comput and wait for the initial setup. Update the package lists.</string>
+    <string name="comput_guide_access">Use Shevery shell privileges</string>
+    <string name="comput_guide_properties">Start Shevery via ADB, then enter rish. Check the UID and exit to return to Termux.</string>
+
     <string name="comput_guide_packages">Install a test package</string>
-    <string name="comput_guide_permission">In Comput, select External Termux. Run each line separately. Grant Shevery access when prompted, then press Run again. The last command prints a greeting.</string>
-    <string name="comput_guide_caution">Only grant access to trusted apps. They can read your Termux files. Use non-interactive commands. Stopping the wait in Comput may leave a command running in Termux.</string>
+    <string name="comput_guide_permission">Run these commands in the built-in terminal. The last command prints a greeting.</string>
+    <string name="comput_guide_caution">Packages run with the Shevery app UID and can access its private files. Only run trusted commands.</string>
     <string name="comput_local">Termux</string>
     <string name="comput_local_warning">Commands can access Shevery data. Run only commands you trust.</string>
     <string name="comput_local_restart">New session</string>

@@ -15,13 +15,11 @@
     <string name="comput_command">Команда</string>
     <string name="comput_run">Выполнить команду</string>
     <string name="comput_stop">Остановить команду</string>
-    <string name="comput_stop_waiting">Перестать ждать</string>
-    <string name="comput_stop_warning">Команда может продолжить работу в Termux. Перестать ждать результат?</string>
+
     <string name="comput_adb_hint">Введите команду или выберите подсказку под полем ввода.</string>
-    <string name="comput_termux_hint">Команды выполняются в установленном приложении Termux. Вывод появится после завершения команды. Используйте команды без интерактивного ввода.</string>
-    <string name="comput_setup">Настройка Termux</string>
+
     <string name="comput_install">Скачать Termux</string>
-    <string name="comput_permission_granted">Разрешение получено. Нажмите кнопку запуска для выполнения команды.</string>
+
     <string name="comput_duplicate">Макрос с таким названием уже есть.</string>
     <string name="comput_command_limit">Не более 16 384 символов без нулевого байта.</string>
     <string name="comput_output">Вывод</string>
@@ -32,7 +30,7 @@
     <string name="comput_empty_history">Здесь появятся выполненные команды.</string>
     <string name="comput_empty_macros">Введите команду и откройте «Макросы», чтобы её сохранить.</string>
     <string name="comput_copy_code">Скопировать фрагмент</string>
-    <string name="comput_guide_overview">Встроенный Termux работает без отдельного приложения. Откройте Comput → Termux, дождитесь установки и попробуйте pkg update, pkg install hello и hello. Пакеты и домашний каталог сохраняются в Shevery. Для подключения отдельного приложения выберите «Внешний Termux». Запустите Shevery через ADB и введите rish для UID 2000 в том же терминале или включите автовход в Lab. Команда exit вернёт в Bash и pkg.</string>
+    <string name="comput_guide_overview">Откройте Comput → Termux без установки другого приложения. Пакеты и домашние файлы хранятся в Shevery. Запустите Shevery через ADB и введите rish для доступа с UID 2000 в том же терминале или включите автоматический вход в Лаборатории. Введите exit для возврата к Bash и pkg.</string>
     <string name="comput_guide_service">Проверьте подключение</string>
     <string name="comput_guide_connect">Запустите службу на главном экране. В Comput выберите ADB / sh и выполните команду, чтобы узнать, от чьего имени работает оболочка.</string>
     <string name="comput_guide_try">Узнайте заряд аккумулятора</string>
@@ -40,14 +38,14 @@
     <string name="comput_guide_read">Изучите вывод</string>
     <string name="comput_guide_output">Нажмите значок разворачивания над выводом. Поиск оставит только подходящие строки и подсветит совпадения. Кнопка «Назад» вернёт обычный вид. Код выхода 0 обычно означает успех.</string>
     <string name="comput_guide_limits">Каждый запуск открывает новую оболочку. Связанные команды можно объединить через &amp;&amp;. Проверяйте команды перед запуском с повышенными правами.</string>
-    <string name="comput_guide_install">Подготовьте Termux</string>
-    <string name="comput_guide_open">Установите и откройте Termux. Дождитесь завершения первой настройки.</string>
-    <string name="comput_guide_access">Разрешите команды из Shevery</string>
-    <string name="comput_guide_properties">Скопируйте и выполните эту команду в Termux. Она разрешит приложениям с правом RUN_COMMAND запускать команды в Termux.</string>
-    <string name="comput_guide_reload">Затем выполните в Termux вторую команду, чтобы применить настройки.</string>
+    <string name="comput_guide_install">Откройте встроенный Termux</string>
+    <string name="comput_guide_open">Нажмите Termux в Comput и дождитесь первоначальной настройки. Обновите списки пакетов.</string>
+    <string name="comput_guide_access">Используйте привилегии Shevery</string>
+    <string name="comput_guide_properties">Запустите Shevery через ADB, затем введите rish. Проверьте UID и введите exit для возврата в Termux.</string>
+
     <string name="comput_guide_packages">Установите тестовый пакет</string>
-    <string name="comput_guide_permission">В Comput выберите «Внешний Termux». Запускайте строки по одной. При запросе дайте Shevery разрешение и повторите запуск. Последняя команда выведет приветствие.</string>
-    <string name="comput_guide_caution">Давайте разрешение только доверенным приложениям. Они получат доступ к файлам Termux. Используйте команды без интерактивного ввода. Если прекратить ожидание в Comput, команда может продолжить работу в Termux.</string>
+    <string name="comput_guide_permission">Выполните команды во встроенном терминале. Последняя команда выведет приветствие.</string>
+    <string name="comput_guide_caution">Пакеты работают с UID приложения Shevery и могут читать его приватные файлы. Выполняйте только доверенные команды.</string>
     <string name="comput_local">Termux</string>
     <string name="comput_local_warning">Команды имеют доступ к данным Shevery. Запускайте только проверенные команды.</string>
     <string name="comput_local_restart">Новый сеанс</string>

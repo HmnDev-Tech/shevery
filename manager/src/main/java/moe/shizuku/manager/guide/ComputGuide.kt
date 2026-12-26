@@ -27,15 +27,11 @@ import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ui.compose.LocalReducedMotion
 import moe.shizuku.manager.ui.compose.ShizukuIcon
-import moe.shizuku.manager.utils.CustomTabsHelper
 import rikka.core.util.ClipboardUtils
-
-internal const val TERMUX_SETUP = """(mkdir -p ~/.termux && cd ~/.termux && touch termux.properties && sed --follow-symlinks -i -E 's/^[[:space:]]*allow-external-apps([[:space:]:=].*)?$/allow-external-apps=true/' termux.properties && (grep -qx 'allow-external-apps=true' termux.properties || printf '\nallow-external-apps=true\n' >> termux.properties))"""
 
 @Composable
 internal fun ComputGuide(showTermux: Boolean) {
     var termux by rememberSaveable { mutableStateOf(showTermux) }
-    val context = LocalContext.current
     val motion = MaterialTheme.motionScheme
     val reduced = LocalReducedMotion.current
     val colors = MaterialTheme.colorScheme
@@ -49,7 +45,7 @@ internal fun ComputGuide(showTermux: Boolean) {
             )
             FilterChip(
                 selected = termux, onClick = { termux = true }, shape = CircleShape,
-                label = { Text(stringResource(R.string.comput_external)) },
+                label = { Text(stringResource(R.string.comput_local)) },
                 leadingIcon = { ShizukuIcon(R.drawable.ic_code_24dp, modifier = Modifier.size(18.dp)) }
             )
         }
@@ -64,19 +60,16 @@ internal fun ComputGuide(showTermux: Boolean) {
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 if (packages) {
                     Step(1, R.string.comput_guide_install, R.string.comput_guide_open) {
-                        FilledTonalButton(onClick = {
-                            CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/termux/termux-app#installation")
-                        }) { Text(stringResource(R.string.comput_install)) }
-                    }
-                    Step(2, R.string.comput_guide_access, R.string.comput_guide_properties) {
-                        Snippet(TERMUX_SETUP)
-                        Text(stringResource(R.string.comput_guide_reload), style = MaterialTheme.typography.bodyMedium)
-                        Snippet("termux-reload-settings")
-                    }
-                    Step(3, R.string.comput_guide_packages, R.string.comput_guide_permission) {
                         Snippet("pkg update")
-                        Snippet("pkg install -y hello")
+                    }
+                    Step(2, R.string.comput_guide_packages, R.string.comput_guide_permission) {
+                        Snippet("pkg install hello")
                         Snippet("hello")
+                    }
+                    Step(3, R.string.comput_guide_access, R.string.comput_guide_properties) {
+                        Snippet("rish")
+                        Snippet("id")
+                        Snippet("exit")
                     }
                 } else {
                     Step(1, R.string.comput_guide_service, R.string.comput_guide_connect) {

@@ -19,7 +19,7 @@
 
 - Jetpack Compose manager UI with Material 3 Expressive components, motion, switches, and rounded icon treatment.
 - **Comput → Termux** opens a private Bash session with the Termux package manager. The first launch downloads a verified bootstrap (~33 MB). Try `pkg update`, `pkg install hello` and `hello`. Packages and home files persist in Shevery. Commands can access Shevery data. [Runtime sources and build notes](terminal/README.md).
-- **Comput** runs device shell commands through Shevery and non-interactive commands through [Termux](https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent). Open Comput → External Termux for setup, then try `pkg update` and `pkg install -y hello`. Packages live in Termux. Each command starts a new shell. Use the expand button for full screen and Back to exit.
+- **Comput** runs device shell commands through Shevery and provides a built-in interactive Termux. Open Comput → Termux, then try `pkg update` and `pkg install -y hello`. Packages and home files stay in Shevery. Use `proot-distro install ubuntu` and `proot-distro login ubuntu` for a Linux shell. Use the expand button for full screen and Back to exit.
 - **Logs** with app diagnostics, search, warning and error filters, and report export.
 - **Device Owner Management & Integration**: Full Device Owner management (app delegation scopes, ownership transfer, DPM-assisted ADB) inspired by and compatible with Dhizuku.
 - **Biometric Security & Protection**: Master switch to require biometric or device PIN/pattern/password authentication with configurable timeouts and granular action protection.

@@ -9,7 +9,33 @@ and checks its SHA-256 before extracting. Bash runs as the app UID. PRoot maps
 the Termux paths, including home, prefix and APT cache, to noBackupFilesDir/comput-termux.
 This is path translation, **not a sandbox**. Installed programs can access Shevery data.
 Use trusted repositories. Uninstalling Shevery or clearing its data deletes this environment.
-The external Termux service, Android plugins and nested PRoot are separate features.
+Comput does not depend on an external Termux app. The bundled Ubuntu command
+launches Linux as a separate PRoot process, not a nested tracer.
+
+## Ubuntu in the built-in terminal
+
+From the regular Termux Bash (type `exit` first if automatic rish is active):
+
+```sh
+pkg install curl tar coreutils
+proot-distro install ubuntu
+proot-distro login ubuntu
+cat /etc/os-release
+apt update
+apt install -y nano
+exit
+```
+
+This built-in compatibility command supports `install ubuntu`, `login ubuntu`
+and `list`. It installs a SHA-256-pinned official Ubuntu Base 24.04.5 LTS
+rootfs for arm64, armhf or amd64, and keeps it in Termux home under
+`.shevery-distros/ubuntu`. The i686 Ubuntu image is not provided upstream.
+The Linux process runs under Shevery's real app UID (fake root within PRoot);
+no true root, systemd or kernel modules are provided. DNS defaults to
+1.1.1.1 and 8.8.8.8 in the guest; edit `/etc/resolv.conf` to change it.
+Only run trusted packages: PRoot is not a security sandbox.
+Exit Ubuntu to return to the original Termux session. Reopen it to verify
+packages persist. No separate Termux app or second PRoot tracer is required.
 Device restrictions on tracing can prevent startup.
 
 ## Native components

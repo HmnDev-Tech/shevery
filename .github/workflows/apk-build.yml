@@ -73,7 +73,9 @@ jobs:
         run: cargo install cargo-ndk
 
       - name: Test native Comput rish relay
-        run: python3 native/comput/test_rish.py
+        run: |
+          python3 native/comput/test_rish.py
+          python3 native/comput/test_distro.py
 
       - name: Build debug APK
         run: |

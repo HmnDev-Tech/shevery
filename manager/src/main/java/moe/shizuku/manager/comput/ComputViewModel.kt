@@ -15,19 +15,9 @@ import org.json.JSONObject
 
 internal class ComputViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("comput", Context.MODE_PRIVATE)
-    private val sessions = ComputMode.entries.associateWith { mode ->
-        ComputState(mode = mode, macros = loadMacros(mode))
-    }.toMutableMap()
-    private val current = MutableStateFlow(sessions.getValue(ComputMode.ADB))
+    private val current = MutableStateFlow(ComputState(macros = loadMacros(ComputMode.ADB)))
     val state = current.asStateFlow()
     private var active: Job? = null
-
-    fun select(mode: ComputMode) {
-        val previous = current.value
-        if (previous.running || previous.mode == mode) return
-        sessions[previous.mode] = previous
-        current.value = sessions.getValue(mode)
-    }
 
     fun clear() {
         current.value = current.value.copy(output = "")
@@ -44,20 +34,12 @@ internal class ComputViewModel(application: Application) : AndroidViewModel(appl
         }
         current.value = session.start(command)
         active = viewModelScope.launch {
-            val stopped = if (session.mode == ComputMode.TERMUX) {
-                "Stopped waiting. The command may still be running in Termux."
-            } else "Stopped."
             val output = try {
-                withTimeout(30 * 60_000L) {
-                    when (session.mode) {
-                        ComputMode.ADB -> runAdb(script)
-                        ComputMode.TERMUX -> runTermux(getApplication(), script)
-                    }
-                }
+                withTimeout(30 * 60_000L) { runAdb(script) }
             } catch (_: TimeoutCancellationException) {
-                "Timeout. $stopped"
+                "Timeout. Stopped."
             } catch (_: CancellationException) {
-                stopped
+                "Stopped."
             } catch (error: Exception) {
                 error.message ?: error.javaClass.simpleName
             }

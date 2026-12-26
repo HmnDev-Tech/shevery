@@ -1,0 +1,68 @@
+#!/system/bin/sh
+# Built-in Ubuntu Base installer. A separate native PRoot owns the Linux login.
+set -eu
+usage() {
+    printf '%s\n' 'Usage: proot-distro install ubuntu | login ubuntu | list' >&2
+    exit 2
+}
+die() { printf '%s\n' "$*" >&2; exit 1; }
+storage=${SHEVERY_DISTRO_STORAGE:?Restart built-in Termux to enable Ubuntu}
+root="$storage/ubuntu"
+case "${1:-}" in
+    list)
+        [ "$#" -eq 1 ] || usage
+        if [ -x "$root/bin/bash" ]; then echo 'ubuntu (installed)'; else echo 'ubuntu (available)'; fi
+        ;;
+    install)
+        [ "$#" -eq 2 ] && [ "$2" = ubuntu ] || usage
+        case "${SHEVERY_DISTRO_ARCH:-}" in
+            aarch64) arch=arm64; hash=a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2 ;;
+            arm) arch=armhf; hash=4fcee4d278f1c5232e085a021a85e4c6cef3853557a88d98ff380b5e5d5841bb ;;
+            x86_64) arch=amd64; hash=e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86 ;;
+            *) die 'Ubuntu Base 24.04 is unavailable for this ABI.' ;;
+        esac
+        if [ -x "$root/bin/bash" ]; then echo 'Ubuntu is already installed.'; exit 0; fi
+        [ ! -e "$root" ] && [ ! -L "$root" ] || die 'Incomplete Ubuntu directory exists; back it up or remove it before reinstalling.'
+        for command in curl tar sha256sum mktemp mv; do
+            command -v "$command" >/dev/null 2>&1 || die 'Install dependencies: pkg install curl tar coreutils'
+        done
+        umask 077
+        mkdir -p "$storage"
+        stage=$(mktemp -d "$storage/.install.XXXXXXXX")
+        trap 'rm -rf -- "$stage"' EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM HUP
+        archive="$stage/rootfs.tar.gz"
+        image="ubuntu-base-24.04.5-base-$arch.tar.gz"
+        echo "Downloading Ubuntu Base 24.04 LTS ($arch)..."
+        curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 \
+            --connect-timeout 20 --max-time 600 --output "$archive" \
+            "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/$image"
+        printf '%s  %s\n' "$hash" "$archive" | sha256sum --check --status || die 'Ubuntu rootfs checksum mismatch.'
+        mkdir "$stage/root"
+        umask 022
+        echo 'Extracting verified Ubuntu rootfs...'
+        tar --extract --gzip --file "$archive" --directory "$stage/root" \
+            --no-same-owner --no-same-permissions --exclude='./dev/*' --exclude='dev/*'
+        [ -x "$stage/root/bin/bash" ] && [ -f "$stage/root/etc/os-release" ] || die 'Invalid Ubuntu rootfs.'
+        mkdir -p "$stage/root/dev" "$stage/root/proc" "$stage/root/sys" "$stage/root/root" "$stage/root/tmp"
+        chmod 1777 "$stage/root/tmp"
+        # Android does not expose a Linux resolv.conf. The guest uses public DNS
+        # by default; the owner may edit this file after installation.
+        rm -f "$stage/root/etc/resolv.conf"
+        printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$stage/root/etc/resolv.conf"
+        # PRoot fakes UID 0; Android cannot change to the guest's _apt UID.
+        printf 'APT::Sandbox::User "root";\n' > "$stage/root/etc/apt/apt.conf.d/99-shevery-proot"
+        mv -T -n -- "$stage/root" "$root"
+        [ ! -e "$stage/root" ] || die 'Another Ubuntu installation already exists.'
+        echo 'Ubuntu installed. Run: proot-distro login ubuntu'
+        ;;
+    login)
+        [ "$#" -eq 2 ] && [ "$2" = ubuntu ] || usage
+        [ -x "$root/bin/bash" ] || die 'Ubuntu is not installed. Run: proot-distro install ubuntu'
+        [ -x "${SHEVERY_DISTRO_BINARY:-}" ] || die 'Ubuntu launcher unavailable; restart built-in Termux.'
+        unset LD_LIBRARY_PATH LD_PRELOAD
+        exec "$SHEVERY_DISTRO_BINARY" login
+        ;;
+    *) usage ;;
+esac

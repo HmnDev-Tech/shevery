@@ -1,6 +1,6 @@
 package moe.shizuku.manager.comput
 
-internal enum class ComputMode { ADB, TERMUX }
+internal enum class ComputMode { ADB }
 
 internal data class ComputState(
     val mode: ComputMode = ComputMode.ADB,
@@ -27,7 +27,6 @@ internal fun shellCommand(mode: ComputMode, input: String): String {
     require(input.isNotBlank() && input.length <= 16384 && '\u0000' !in input) {
         "Expected a command of 1–16384 characters without NUL."
     }
-    if (mode == ComputMode.TERMUX) return input
     val command = input.trimStart()
     if (!Regex("^adb(\\s|$)").containsMatchIn(command)) return input
     val shell = Regex("^adb[ \\t]+shell[ \\t]+").find(command)

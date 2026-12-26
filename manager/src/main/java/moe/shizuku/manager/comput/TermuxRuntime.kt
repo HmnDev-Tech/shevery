@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URL
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.zip.ZipFile
 
 private const val GUEST = "/data/data/com.termux"
@@ -51,6 +52,7 @@ internal class TermuxRuntime(private val context: Context) {
                 check(dir.mkdirs() || dir.isDirectory) { "mkdir: $dir" }
             }
             installRish()
+            installLauncher("comput_distro", "proot-distro")
             if (usr.isDirectory) {
                 check(File(root, "arch").readText() == arch) { "Termux ABI changed: $arch" }
                 return@withLock
@@ -93,16 +95,20 @@ internal class TermuxRuntime(private val context: Context) {
 
     // Keep the client outside the apt-managed prefix. Refresh on every new session.
     private fun installRish() {
+        installLauncher("comput_rish", "rish")
+        // Obsolete loader from the previous PRoot/app_process implementation.
+        File(rishDir, "rish_shizuku.dex").delete()
+    }
+
+    private fun installLauncher(asset: String, name: String) {
         check(rishDir.mkdirs() || rishDir.isDirectory)
-        val temporary = File.createTempFile("rish-", ".tmp", rishDir)
+        val temporary = File.createTempFile("launcher-", ".tmp", rishDir)
         try {
             temporary.outputStream().use { output ->
                 Os.chmod(temporary.path, 320) // 0500
-                context.assets.open("comput_rish").use { it.copyTo(output) }
+                context.assets.open(asset).use { it.copyTo(output) }
             }
-            Os.rename(temporary.path, File(rishDir, "rish").path)
-            // Obsolete loader from the previous PRoot/app_process implementation.
-            File(rishDir, "rish_shizuku.dex").delete()
+            Os.rename(temporary.path, File(rishDir, name).path)
         } finally {
             temporary.delete()
         }
@@ -152,7 +158,10 @@ internal class TermuxRuntime(private val context: Context) {
     fun session(client: TerminalSessionClient, autoRish: Boolean, rishSocket: String): TerminalSession {
         val shell = "$PREFIX/bin/bash"
         // Map the complete app tree, including apt's cache outside PREFIX.
+        val launcher = File(native, "libcomput-distro.so")
+        val distroRoot = File(root, "files/home/.shevery-distros/ubuntu")
         val args = arrayOf(
+            launcher.path, "supervise", distroRoot.path,
             proot.path, "--kill-on-exit", "-b", "$root:$GUEST",
             "-b", "$root/files/usr/bin:/bin!", "-b", "$root/files/usr/bin:/usr/bin",
             "-w", HOME, shell
@@ -161,6 +170,10 @@ internal class TermuxRuntime(private val context: Context) {
             "PROOT_LOADER=$native/libproot-loader.so", "PROOT_TMP_DIR=$temp",
             "LD_LIBRARY_PATH=$native:$PREFIX/lib", "HOME=$HOME", "PREFIX=$PREFIX",
             "SHELL=$shell", "TMPDIR=$PREFIX/tmp", "PATH=$rishDir:$PREFIX/bin:/system/bin",
+            "SHEVERY_DISTRO_SOCKET=shevery-distro-${UUID.randomUUID()}",
+            "SHEVERY_DISTRO_STORAGE=$HOME/.shevery-distros",
+            "SHEVERY_DISTRO_ARCH=${bootstrap(proot).first}",
+            "SHEVERY_DISTRO_BINARY=${launcher.path}",
             "SHEVERY_RISH_SOCKET=$rishSocket",
             "SHEVERY_RISH_BINARY=$native/libcomput-rish.so",
             "TERM=xterm-256color", "LANG=C.UTF-8", "ANDROID_DATA=/data", "ANDROID_ROOT=/system",
@@ -168,6 +181,6 @@ internal class TermuxRuntime(private val context: Context) {
             "TERMUX_APP_PACKAGE_MANAGER=apt", "TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable",
             "SSL_CERT_FILE=$PREFIX/etc/tls/cert.pem", "SSL_CERT_DIR=$PREFIX/etc/tls/certs"
         )
-        return TerminalSession(proot.path, root.path, args, env, 5000, client)
+        return TerminalSession(launcher.path, root.path, args, env, 5000, client)
     }
 }

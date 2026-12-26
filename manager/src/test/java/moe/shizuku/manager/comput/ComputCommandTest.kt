@@ -20,14 +20,7 @@ class ComputCommandTest {
         }
     }
 
-    @Test fun termuxReceivesOriginalScriptIncludingQuotesAndNewlines() {
-        for (script in listOf("pkg update && pkg upgrade -y", "pkg install -y hello\nhello",
-            "apt download hello", "adb shell id", "echo 'a,b'")) {
-            assertEquals(script, shellCommand(ComputMode.TERMUX, script))
-        }
-    }
-
-    @Test fun rejectsInvalidInputInBothModes() {
+    @Test fun rejectsInvalidInput() {
         for (mode in ComputMode.entries) {
             for (script in listOf("   ", "id\u0000pwd", "x".repeat(16385))) {
                 assertThrows(IllegalArgumentException::class.java) { shellCommand(mode, script) }
