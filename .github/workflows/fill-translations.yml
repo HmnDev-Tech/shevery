@@ -1,0 +1,67 @@
+name: Fill missing translations
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '**/src/main/res/values*/**.xml'
+      - '.github/localization/**'
+      - '.github/workflows/fill-translations.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * *'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: fill-translations-dev
+  cancel-in-progress: false
+
+jobs:
+  translate:
+    # Scheduled workflows execute on the default branch, but always target dev.
+    if: github.event_name == 'schedule' || github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+      - name: Check for an existing translation PR
+        id: pending
+        run: |
+          count=$(gh pr list --base dev --state open --limit 100 --json headRefName --jq '[.[] | select(.headRefName | startswith("automation/translations-"))] | length')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - name: Test translation logic
+        run: python3 -m unittest discover -s .github/localization -p 'test_*.py' -v
+      - name: Fill missing resources
+        if: steps.pending.outputs.count == '0'
+        env:
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+        run: |
+          python3 .github/localization/fill.py --check
+          python3 .github/localization/fill.py --limit 1000
+          python3 .github/localization/fill.py --check
+          git diff --check
+      - name: Create review pull request
+        if: steps.pending.outputs.count == '0'
+        run: |
+          git add -- ':(glob)**/src/main/res/values-*/**.xml'
+          if git diff --cached --quiet; then
+            echo "No translations to submit."
+            exit 0
+          fi
+          git diff --cached --check
+          branch="automation/translations-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -m "chore(i18n): fill missing translations"
+          git push origin "$branch"
+          gh pr create --base dev --head "$branch" \
+            --title "chore(i18n): fill missing translations" \
+            --body "Machine-generated missing/empty localized resources only. Existing nonempty translations and language directories are unchanged. Review terminology, grammar, plural forms and formatting before merging. The next batch will be proposed after this PR is merged."
