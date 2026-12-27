@@ -544,4 +544,30 @@
     <string name="modules_privilege_root">Wyrttruma (UID 0)</string>
     <string name="modules_privilege_warning">Selle gewealdu þam ānum þe þū trīewst. Brūcend-wise mæg gān inn tō Shevery app rīmum. Wyrttruma bitt cwicne wyrttruman þegnunge and gifeð fulle tōgang tō tōte. ADB bitt cwicne shell þegnunge. Nān selfwillege gegild gebyrð. Awending plugin wyrcnesse gecynd edniwað his run-tīd and afirð his wyrcende gāras.</string>
     <string name="modules_axmanager_plugin">AxManager plugin</string>
+
+    <string name="comput_guide">Rǣdinglēaf</string>
+    <string name="comput_shell">ADB / sh</string>
+    <string name="comput_bottom">Ġā tō nīwostum ūtgangum</string>
+    <string name="comput_empty_history">Hǣlas þē þū hér wyrcst scīnuþ on þissum rǣde.</string>
+    <string name="comput_empty_macros">Ǣrrest sett hǣl, þā open Macros tō gehealdenne hine.</string>
+    <string name="comput_copy_code">Writ niman</string>
+    <string name="comput_guide_overview">Open Comput → Termux wiðūtan ōðres forðhōpes settunge. Pakcan and hāmscīnu wuniað in Shevery. Onginn Shevery þurh ADB and wrītan rish tō brūcenne UID 2000 in þǣm ilcan ende, oððe ālȳf selflic gǣng in Lab. Wrīg exit tō gecyrrenne tō Bash and pkg.</string>
+    <string name="comput_guide_service">Cunnian þone bend</string>
+    <string name="comput_guide_connect">Onginn þone þēnung on þǣm Hām tab. Cyse ADB / sh in Comput and wyrhta þiss hǣl tō geseonne hwylc brūcend drīfeþ þone scīnbord.</string>
+    <string name="comput_guide_try">Lǣs þæt hlæfdǣles stede</string>
+    <string name="comput_guide_run">Hrīn þæt rǣd tō fyllanne þæt hǣlfeld. Cunnian þæt word and þrȳcc þone earm tō wyrcanne hit. Sēoc for stede on þǣm wæstme.</string>
+    <string name="comput_guide_read">Cnāwan þone ūtgang</string>
+    <string name="comput_guide_output">Brūc þone brǣdedan tācen ofer þǣm ūtgang tō fyllanne þone scēawere. Sēoc scīrað þā līnā and bēacenēð mǣtan. Þrȳcc Bæc tō gecyrrenne. Ūtganges ǣrend 0 gelīce tacnað sped.</string>
+    <string name="comput_guide_limits">Ǣlc hǣl ongineþ nīwe scīnbord. Wyrc gelīce gǣngas tōgædere mid &amp;&amp;. Sēoc hǣl ǣr þǣm þē hīe wyrcen mid hēan mihtum.</string>
+    <string name="comput_guide_install">Open innlic Termux</string>
+    <string name="comput_guide_open">Hrīn Termux in Comput and bīd þæt forma settnung. Nīwiað þā hǣlgetalu.</string>
+    <string name="comput_guide_access">Brūc Shevery scīnbordes mihta</string>
+    <string name="comput_guide_properties">Onginn Shevery þurh ADB, þonne gǣr rish. Cunnian þone UID and gān ūt tō gecyrrenne tō Termux.</string>
+    <string name="comput_guide_packages">Sette cunnunge hǣlgetalu</string>
+    <string name="comput_guide_permission">Wyrc þās hǣl in þǣm innlican ende. Þæt latoste hǣl wrīteþ grētinge.</string>
+    <string name="comput_guide_caution">Hǣlgetalu wyrcad mid þǣm Shevery app UID and mæġ niman his dēgelu scīnu. Wyrc āna gelīfe hǣl.</string>
+    <string name="comput_local">Termux</string>
+    <string name="comput_local_warning">Hǣl mæġ niman Shevery gife. Wyrc āna hǣl þē þū gelīfest.</string>
+    <string name="comput_local_restart">Nīwe setl</string>
+    <string name="comput_external">Ūterlic Termux</string>
 </resources>
