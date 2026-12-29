@@ -66,6 +66,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
         )
 
         if (isAdbCandidate) {
+            moe.shizuku.manager.service.WatchdogManager.clearUserStopRequest(context)
             val tcpPort = EnvironmentUtils.getAdbTcpPort()
             if (tcpPort > 0 && (EnvironmentUtils.isTV(context) || ShizukuSettings.isTcpMode())) {
                 ShizukuReceiverStarter.startAdb(context)

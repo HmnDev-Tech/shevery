@@ -82,7 +82,7 @@ class AppDetailActivity : AppActivity() {
             finish()
             return
         }
-        if (!Shizuku.pingBinder()) {
+        if (!Shizuku.pingBinder() && !moe.shizuku.manager.deviceowner.DeviceOwnerManager.isOwner(this)) {
             finish()
             return
         }
@@ -107,6 +107,7 @@ class AppDetailActivity : AppActivity() {
 
         setContent {
             val tick = permissionTick.intValue
+            val shizukuRunning = Shizuku.pingBinder()
             var granted by remember(tick) {
                 mutableStateOf(
                     try {
@@ -116,6 +117,35 @@ class AppDetailActivity : AppActivity() {
                     }
                 )
             }
+            val dhizukuSupported = remember(tick) {
+                !permissionsOnly && moe.shizuku.manager.dhizuku.DhizukuAuthManager.isLocalClient(this@AppDetailActivity, packageInfo)
+            }
+            val dhizukuGranted = remember(tick) {
+                dhizukuSupported && moe.shizuku.manager.dhizuku.DhizukuAuthManager.isGranted(this@AppDetailActivity, uid)
+            }
+            var confirmDhizuku by remember { mutableStateOf(false) }
+            fun changeDhizuku(allow: Boolean) {
+                AuthManager.executeWithAuth(
+                    activity = this@AppDetailActivity,
+                    action = SecuritySettings.ProtectedAction.DEVICE_OWNER,
+                    onSuccess = {
+                        val ctx = this@AppDetailActivity
+                        val sameInstall = readPackageInfo(pkgName, userId, 0)?.let {
+                            it.applicationInfo?.uid == uid && it.firstInstallTime == packageInfo.firstInstallTime
+                        } == true
+                        val ok = if (!sameInstall) false else if (allow) {
+                            moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(ctx, uid, pkgName, false)
+                        } else {
+                            moe.shizuku.manager.dhizuku.DhizukuAuthManager.revoke(ctx, uid)
+                            true
+                        }
+                        if (ok) setResult(RESULT_OK)
+                        else Toast.makeText(ctx, R.string.dhizuku_access_failed, Toast.LENGTH_SHORT).show()
+                        permissionTick.intValue++
+                    }
+                )
+            }
+
             val isOneTime = remember(tick) { !permissionsOnly && AuthorizationManager.isOneTime(uid) }
             var showAdbLimitedDialog by remember { mutableStateOf(false) }
 
@@ -306,25 +336,38 @@ class AppDetailActivity : AppActivity() {
                     if (!permissionsOnly) {
                         item {
                             SettingsGroup(title = stringResource(R.string.app_detail_privileges_title)) {
-                                SwitchSettingsRow(
-                                    icon = R.drawable.ic_security_24dp,
-                                    title = stringResource(R.string.app_detail_shizuku_access),
-                                    checked = granted,
-                                    onCheckedChange = { value -> applyGrant(value) },
-                                    summary = if (granted) {
-                                        stringResource(R.string.app_detail_state_allowed)
-                                    } else {
-                                        stringResource(R.string.app_detail_state_denied)
-                                    }
-                                )
-                                GroupDivider()
-                                SwitchSettingsRow(
-                                    icon = R.drawable.ic_schedule_24dp,
-                                    title = stringResource(R.string.app_detail_session_only),
-                                    checked = isOneTime,
-                                    onCheckedChange = { value -> setSessionOnly(value) },
-                                    summary = stringResource(R.string.app_detail_session_only_summary)
-                                )
+                                if (shizukuRunning) {
+                                    SwitchSettingsRow(
+                                        icon = R.drawable.ic_security_24dp,
+                                        title = stringResource(R.string.app_detail_shizuku_access),
+                                        checked = granted,
+                                        onCheckedChange = { value -> applyGrant(value) },
+                                        summary = if (granted) {
+                                            stringResource(R.string.app_detail_state_allowed)
+                                        } else {
+                                            stringResource(R.string.app_detail_state_denied)
+                                        }
+                                    )
+                                    GroupDivider()
+                                    SwitchSettingsRow(
+                                        icon = R.drawable.ic_schedule_24dp,
+                                        title = stringResource(R.string.app_detail_session_only),
+                                        checked = isOneTime,
+                                        onCheckedChange = { value -> setSessionOnly(value) },
+                                        summary = stringResource(R.string.app_detail_session_only_summary)
+                                    )
+                                }
+                                if (dhizukuSupported) {
+                                    if (shizukuRunning) GroupDivider()
+                                    SwitchSettingsRow(
+                                        icon = R.drawable.ic_device_owner_24dp,
+                                        title = stringResource(R.string.dhizuku_full_access),
+                                        checked = dhizukuGranted,
+                                        enabled = dhizukuGranted || moe.shizuku.manager.dhizuku.DhizukuAuthManager.isAvailable(this@AppDetailActivity),
+                                        summary = stringResource(if (moe.shizuku.manager.dhizuku.DhizukuAuthManager.isPaused(this@AppDetailActivity)) R.string.dhizuku_pause_title else R.string.dhizuku_full_access_summary),
+                                        onCheckedChange = { if (it) confirmDhizuku = true else changeDhizuku(false) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -348,7 +391,7 @@ class AppDetailActivity : AppActivity() {
                                         title = permLabel,
                                         summary = permission,
                                         checked = runtimePermissionStates[permission] == true,
-                                        enabled = !changingPermission && permission in runtimePermissionStates,
+                                        enabled = shizukuRunning && !changingPermission && permission in runtimePermissionStates,
                                         onCheckedChange = { value -> setRuntimePermission(permission, value) }
                                     )
                                 }
@@ -383,6 +426,23 @@ class AppDetailActivity : AppActivity() {
                     }
                 }
 
+                if (confirmDhizuku) {
+                    AlertDialog(
+                        onDismissRequest = { confirmDhizuku = false },
+                        title = { Text(stringResource(R.string.dhizuku_full_access)) },
+                        text = { Text(stringResource(R.string.dhizuku_full_access_warning)) },
+                        confirmButton = {
+                            Button(onClick = { confirmDhizuku = false; changeDhizuku(true) }) {
+                                Text(stringResource(R.string.grant_dialog_button_allow_always))
+                            }
+                        },
+                        dismissButton = {
+                            OutlinedButton(onClick = { confirmDhizuku = false }) {
+                                Text(stringResource(android.R.string.cancel))
+                            }
+                        }
+                    )
+                }
                 if (showAdbLimitedDialog) {
                     AlertDialog(
                         onDismissRequest = { showAdbLimitedDialog = false },

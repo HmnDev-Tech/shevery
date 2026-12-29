@@ -1465,7 +1465,7 @@ private fun HomeScreen(
                             isPrimaryUser = isPrimaryUser,
                             canStartWireless = canUseWirelessAdb && !changing,
                             grantedCount = grantedResource?.takeIf { it.status == Status.SUCCESS }?.data,
-                            canManageApps = hasDetails && adbPermission,
+                            canManageApps = (hasDetails && adbPermission) || DeviceOwnerManager.isOwner(androidx.compose.ui.platform.LocalContext.current),
                             onManageApps = onManageApps,
                             onOpenAccessibility = onOpenAccessibility,
                             onOpenDeviceOwner = onOpenDeviceOwner,

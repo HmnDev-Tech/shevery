@@ -41,6 +41,7 @@ fun DeviceOwnerContent(
     val context = LocalContext.current
     val activity = context as? FragmentActivity
     val scope = rememberCoroutineScope()
+    var bridgePaused by remember { mutableStateOf(moe.shizuku.manager.dhizuku.DhizukuAuthManager.isPaused(context)) }
     var isOwner by remember { mutableStateOf(DeviceOwnerManager.isOwner(context)) }
     var isDeviceOwnerActive by remember { mutableStateOf(DeviceOwnerManager.isDeviceOwner(context)) }
     var isProfileOwnerActive by remember { mutableStateOf(DeviceOwnerManager.isProfileOwner(context)) }
@@ -57,6 +58,7 @@ fun DeviceOwnerContent(
             isDeviceOwnerActive = DeviceOwnerManager.isDeviceOwner(context)
             isProfileOwnerActive = DeviceOwnerManager.isProfileOwner(context)
             isOwner = isDeviceOwnerActive || isProfileOwnerActive
+            bridgePaused = moe.shizuku.manager.dhizuku.DhizukuAuthManager.isPaused(context)
         }
         val received = Shizuku.OnBinderReceivedListener { refreshStatus() }
         val dead = Shizuku.OnBinderDeadListener { refreshStatus() }
@@ -203,6 +205,26 @@ fun DeviceOwnerContent(
                     title = stringResource(R.string.device_owner_transfer_title),
                     summary = stringResource(R.string.device_owner_transfer_summary),
                     onClick = onOpenTransfer
+                )
+            }
+
+            moe.shizuku.manager.ui.compose.SettingsGroup(title = stringResource(R.string.dhizuku_bridge_title)) {
+                moe.shizuku.manager.ui.compose.SwitchSettingsRow(
+                    icon = R.drawable.ic_device_owner_24dp,
+                    title = stringResource(R.string.dhizuku_pause_title),
+                    summary = stringResource(R.string.dhizuku_pause_summary),
+                    checked = bridgePaused,
+                    onCheckedChange = { paused ->
+                        fun applyPause() {
+                            moe.shizuku.manager.dhizuku.DhizukuAuthManager.setPaused(context, paused)
+                            bridgePaused = paused
+                        }
+                        if (activity != null) AuthManager.executeWithAuth(
+                            activity = activity,
+                            action = SecuritySettings.ProtectedAction.DEVICE_OWNER,
+                            onSuccess = { applyPause() }
+                        ) else applyPause()
+                    }
                 )
             }
 

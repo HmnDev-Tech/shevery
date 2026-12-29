@@ -60,6 +60,7 @@ object WatchdogManager {
     private const val MIN_RESTART_INTERVAL_MS = 15_000L
     private const val SUPERVISOR_RECOVERY_GRACE_MS = 8_000L
     private const val KEY_USER_STOP_REQUESTED = "watchdog_user_stop_requested"
+    private const val KEY_LAST_RUNNING_BOOT = "watchdog_last_running_boot"
 
     @Volatile
     var isStarterActive = false
@@ -103,13 +104,37 @@ object WatchdogManager {
         Shizuku.addBinderReceivedListenerSticky {
             expectingDeath = false
             setUserStopRequested(false)
+            val boot = bootCount(appContext)
+            if (boot >= 0) ShizukuSettings.getPreferences().edit().putInt(KEY_LAST_RUNNING_BOOT, boot).apply()
             ErrorProtectClient.syncWithServer()
         }
 
         Shizuku.addBinderDeadListener {
             onServiceDied(appContext)
         }
+
+        // A manager process killed by the ROM cannot observe the Binder death.
+        // Recover on recreation only if the server was seen running in this boot.
+        val boot = bootCount(appContext)
+        if (shouldRecoverOnRecreation(
+                boot, ShizukuSettings.getPreferences().getInt(KEY_LAST_RUNNING_BOOT, -1),
+                ModuleSettings.isWatchdogEnabled(), isUserStopRequested()
+            )) {
+            CoroutineScope(Dispatchers.IO).launch {
+                delay(SUPERVISOR_RECOVERY_GRACE_MS)
+                if (ModuleSettings.isWatchdogEnabled() && !isUserStopRequested() && !Shizuku.pingBinder()) {
+                    attemptRestart(appContext)
+                }
+            }
+        }
     }
+
+    private fun bootCount(context: Context): Int = runCatching {
+        android.provider.Settings.Global.getInt(context.contentResolver, "boot_count", -1)
+    }.getOrDefault(-1)
+
+    internal fun shouldRecoverOnRecreation(boot: Int, lastRunningBoot: Int, enabled: Boolean, stopped: Boolean): Boolean =
+        boot >= 0 && boot == lastRunningBoot && enabled && !stopped
 
     fun isEnabled(): Boolean = ErrorProtectClient.isEnabled()
 

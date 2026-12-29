@@ -59,6 +59,7 @@ class ShizukuApplication : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         application = this
         init(this)
+        rikka.shizuku.Shizuku.addBinderDeadListener { moe.shizuku.manager.authorization.AuthorizationManager.clearSessionGrants() }
         moe.shizuku.manager.service.WatchdogManager.init(this)
         moe.shizuku.manager.service.WatchdogManager.reconcileService(this)
         moe.shizuku.manager.service.SheveryNotificationManager.setup(this)

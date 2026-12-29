@@ -165,10 +165,14 @@ class RequestPermissionActivity : AppActivity() {
         val callerIsForwarder = callerPackage != null && isTrustedForwarder(callerPackage)
         val callerIsDhizuku = callerPackage == "com.rosan.dhizuku" &&
             (callerIsOwner || callerIsForwarder)
+        val directDhizuku = registered == null && requestToken == null &&
+            intent.action == "$packageName.action.REQUEST_DHIZUKU_PERMISSION"
+        val verifiedDirectCaller = directDhizuku && callerUid != null && callerPackage != null &&
+            runCatching { packageManager.getPackageUid(callerPackage, 0) == callerUid }.getOrDefault(false)
         val trustedCaller = callerUid != null && (
             callerUid == Process.myUid() || callerIsForwarder || callerIsDhizuku
         )
-        if (registered == null && (requestToken != null || !trustedCaller)) {
+        if (registered == null && (requestToken != null || (!trustedCaller && !directDhizuku))) {
             LOGGER.w("Permission request has no authenticated sender")
             finish()
             return
@@ -223,6 +227,42 @@ class RequestPermissionActivity : AppActivity() {
             }
         }
 
+        // A direct client may only request access for itself, not an identity in extras.
+        val unverifiedDirectRequest = directDhizuku && !trustedCaller && !verifiedDirectCaller
+        if (directDhizuku && !trustedCaller) {
+            if (verifiedDirectCaller) {
+                if (!DhizukuRequestIdentity.matchesVerifiedCaller(uid, callingPkg, callerUid, callerPackage)) {
+                    finish()
+                    return
+                }
+                uid = requireNotNull(callerUid)
+                callingPkg = requireNotNull(callerPackage)
+            } else {
+                // API clients on Android 14+ do not necessarily share launch identity.
+                // Treat the supplied UID as a proposed authorization target, never as
+                // an authenticated caller. Only explicit user consent can grant it;
+                // the Binder provider checks the actual calling UID on every operation.
+                if (callerUid != null || callerPackage != null || uid < Process.FIRST_APPLICATION_UID) {
+                    finish()
+                    return
+                }
+                val candidates = packageManager.getPackagesForUid(uid).orEmpty()
+                val target = DhizukuRequestIdentity.unverifiedTarget(callingPkg, candidates.toList())
+                if (target == null) {
+                    finish()
+                    return
+                }
+                val targetInfo = runCatching {
+                    packageManager.getPackageInfo(target, PackageManager.GET_PERMISSIONS)
+                }.getOrNull()
+                if (!DhizukuAuthManager.isClient(targetInfo)) {
+                    finish()
+                    return
+                }
+                callingPkg = target
+            }
+        }
+
         var dhizukuListener: IDhizukuRequestPermissionListener? = null
         val listenerKeys = listOf(
             DhizukuVariables.PARAM_CLIENT_REQUEST_PERMISSION_BINDER,
@@ -231,7 +271,7 @@ class RequestPermissionActivity : AppActivity() {
             "binder",
             "listener"
         )
-        val callbackBundles = if (registered == null && (callerIsDhizuku || callerUid == Process.myUid())) {
+        val callbackBundles = if (registered == null && (callerIsDhizuku || callerUid == Process.myUid() || directDhizuku)) {
             bundles
         } else emptyList()
         for (b in callbackBundles) {
@@ -286,17 +326,22 @@ class RequestPermissionActivity : AppActivity() {
             }
         }
 
-        val isDhizuku = registered == null && (dhizukuListener != null || callerIsDhizuku)
+        val isDhizuku = registered == null && (dhizukuListener != null || callerIsDhizuku || directDhizuku)
         val isOwner = DeviceOwnerManager.isOwner(this)
 
-        if (isDhizuku && !isOwner) {
+        if (isDhizuku && !DhizukuAuthManager.isAvailable(this)) {
             runCatching { dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED) }
             setResult(RESULT_CANCELED)
             finish()
             return
         }
 
-        if (isDhizuku && DhizukuAuthManager.isGranted(this, uid)) {
+        if (directDhizuku && !trustedCaller && dhizukuListener == null) {
+            finish()
+            return
+        }
+
+        if (isDhizuku && !unverifiedDirectRequest && DhizukuAuthManager.isGranted(this, uid)) {
             LOGGER.i("UID $uid already granted Dhizuku permission, confirming immediately")
             try {
                 dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_GRANTED)
@@ -309,7 +354,7 @@ class RequestPermissionActivity : AppActivity() {
         if (isDhizuku) {
             if (DeviceOwnerManager.isDeviceOwnerWhitelistEnabled()) {
                 val isGranted = DhizukuAuthManager.isGranted(this, uid)
-                if (!isGranted) {
+                if (!isGranted || unverifiedDirectRequest) {
                     LOGGER.i("Strict whitelist mode: denying Dhizuku request from UID $uid")
                     try {
                         dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED)
@@ -337,9 +382,9 @@ class RequestPermissionActivity : AppActivity() {
         }
 
         if (isDhizuku || isOwner) {
-            initUi(uid, pid, requestCode, ai, dhizukuListener, isDhizuku)
+            initUi(uid, pid, requestCode, ai, dhizukuListener, isDhizuku, unverifiedDirectRequest)
         } else if (Shizuku.pingBinder()) {
-            initUi(uid, pid, requestCode, ai, dhizukuListener, isDhizuku)
+            initUi(uid, pid, requestCode, ai, dhizukuListener, isDhizuku, unverifiedDirectRequest)
         } else {
             val listener = object : Shizuku.OnBinderReceivedListener {
                 override fun onBinderReceived() {
@@ -348,7 +393,7 @@ class RequestPermissionActivity : AppActivity() {
                     window?.decorView?.removeCallbacks(timeoutRunnable)
                     runOnUiThread {
                         if (!isFinishing && !isDestroyed) {
-                            initUi(uid, pid, requestCode, ai, dhizukuListener, isDhizuku)
+                            initUi(uid, pid, requestCode, ai, dhizukuListener, isDhizuku, unverifiedDirectRequest)
                         }
                     }
                 }
@@ -365,11 +410,14 @@ class RequestPermissionActivity : AppActivity() {
         requestCode: Int,
         ai: ApplicationInfo,
         dhizukuListener: IDhizukuRequestPermissionListener?,
-        isDhizuku: Boolean
+        isDhizuku: Boolean,
+        unverifiedDirectRequest: Boolean
     ) {
-        val isOwner = DeviceOwnerManager.isOwner(this)
 
         val pm = packageManager
+        val dhizukuInstallTime = if (isDhizuku) runCatching {
+            pm.getPackageInfo(ai.packageName, 0).firstInstallTime
+        }.getOrNull() else null
         val label = try {
             ai.loadLabel(pm).takeIf { !it.isNullOrBlank() } ?: (ai.packageName ?: "UID $uid")
         } catch (_: Exception) {
@@ -389,21 +437,15 @@ class RequestPermissionActivity : AppActivity() {
 
         setContent {
             ShizukuExpressiveTheme {
-                var secondsRemaining by remember { mutableIntStateOf(20) }
+                var secondsRemaining by remember { mutableIntStateOf(if (isDhizuku) 12 else 20) }
                 var isAuthenticating by remember { mutableStateOf(false) }
+                var completed by remember { mutableStateOf(false) }
 
                 fun denyPermission() {
+                    if (completed) return
+                    completed = true
                     if (isDhizuku) {
-                        DhizukuAuthManager.revoke(this@RequestPermissionActivity, uid)
-                        if (isOwner) {
-                            try {
-                                DeviceOwnerManager.setDelegatedScopes(
-                                    this@RequestPermissionActivity,
-                                    ai.packageName,
-                                    emptyList()
-                                )
-                            } catch (_: Throwable) {}
-                        }
+                        // Denying a new full-API request must not erase existing native scopes.
                         try {
                             dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED)
                         } catch (_: Throwable) {}
@@ -415,7 +457,7 @@ class RequestPermissionActivity : AppActivity() {
                 }
 
                 LaunchedEffect(isAuthenticating) {
-                    if (!isAuthenticating) {
+                    if (!isAuthenticating || isDhizuku) {
                         while (secondsRemaining > 0) {
                             delay(1000L)
                             secondsRemaining--
@@ -426,25 +468,18 @@ class RequestPermissionActivity : AppActivity() {
 
                 fun confirmPermission(onetime: Boolean) {
                     fun proceed() {
+                        if (completed || isFinishing || isDestroyed) return
+                        completed = true
                         if (isDhizuku) {
-                            val granted = DeviceOwnerManager.isOwner(this@RequestPermissionActivity) &&
+                            val currentInstallTime = runCatching { pm.getPackageInfo(ai.packageName, 0).firstInstallTime }.getOrNull()
+                            val granted = DhizukuAuthManager.isAvailable(this@RequestPermissionActivity) &&
+                                dhizukuInstallTime != null && dhizukuInstallTime == currentInstallTime &&
                                 DhizukuAuthManager.grant(this@RequestPermissionActivity, uid, ai.packageName, onetime)
                             if (!granted) {
                                 runCatching { dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED) }
                                 setResult(RESULT_CANCELED)
                                 finish()
                                 return
-                            }
-                            if (!onetime) {
-                                try {
-                                    DeviceOwnerManager.setDelegatedScopes(
-                                        this@RequestPermissionActivity,
-                                        ai.packageName,
-                                        DeviceOwnerManager.ALL_SCOPES.map { it.scopeName }
-                                    )
-                                } catch (e: Throwable) {
-                                    LOGGER.w(e, "Failed to delegate scopes")
-                                }
                             }
                             try {
                                 dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_GRANTED)
@@ -461,7 +496,8 @@ class RequestPermissionActivity : AppActivity() {
                         finish()
                     }
 
-                    if (SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.PERMISSIONS)) {
+                    if (SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.PERMISSIONS) ||
+                        (isDhizuku && SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.DEVICE_OWNER))) {
                         isAuthenticating = true
                         AuthManager.authenticate(
                             activity = this@RequestPermissionActivity,
@@ -595,7 +631,9 @@ class RequestPermissionActivity : AppActivity() {
                                     label,
                                     scopeDesc
                                 )
-                            ),
+                            ) + (if (isDhizuku) "\n\n" + stringResource(R.string.dhizuku_full_access_warning) else "") +
+                                (if (unverifiedDirectRequest) "\n\n" +
+                                    stringResource(R.string.dhizuku_unverified_request, ai.packageName) else ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,

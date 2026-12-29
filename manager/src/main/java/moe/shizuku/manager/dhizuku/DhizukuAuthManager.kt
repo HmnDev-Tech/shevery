@@ -10,19 +10,44 @@ object DhizukuAuthManager {
 
     private const val PREFS_NAME = "dhizuku_permissions"
     private const val LEGACY_GRANTED_UIDS = "granted_uids"
-    private const val INSTALL_GRANT_PREFIX = "installed_uid_"
+    private const val INSTALL_GRANT_PREFIX = "full_api_uid_"
+    private const val OLD_INSTALL_GRANT_PREFIX = "installed_uid_"
+    private const val KEY_PAUSED = "bridge_paused"
+
+    fun isPaused(context: Context): Boolean = preferences(context).getBoolean(KEY_PAUSED, false)
+
+    fun isAvailable(context: Context): Boolean =
+        DeviceOwnerManager.isOwner(context) && !isPaused(context)
+
+    @Synchronized
+    fun setPaused(context: Context, paused: Boolean) {
+        preferences(context).edit().putBoolean(KEY_PAUSED, paused).apply()
+        if (paused) sessionGrants.clear()
+    }
+
+    fun isClient(info: android.content.pm.PackageInfo?): Boolean =
+        info?.requestedPermissions.orEmpty().any {
+            it == "com.rosan.dhizuku.permission.API" || it == "com.rosan.dhizuku.permission.API_V2"
+        }
+
+    fun isLocalClient(context: Context, info: android.content.pm.PackageInfo): Boolean =
+        DeviceOwnerManager.isOwner(context) && info.applicationInfo?.uid?.let { uid ->
+            context.packageManager.getPackagesForUid(uid)?.contains(info.packageName) == true &&
+                (isClient(info) || isGranted(context, uid))
+        } == true
 
     private val sessionGrants = ConcurrentHashMap<Int, String>()
 
     @Synchronized
     fun grant(context: Context, uid: Int, packageName: String, onetime: Boolean): Boolean {
+        if (!isAvailable(context)) return false
         val packages = context.packageManager.getPackagesForUid(uid) ?: return false
         if (packageName !in packages) return false
         val identity = installedIdentity(context.packageManager, uid, packages) ?: return false
         if (onetime) {
             sessionGrants[uid] = identity
         } else {
-            preferences(context).edit().putString("$INSTALL_GRANT_PREFIX$uid", identity).apply()
+            preferences(context).edit().remove("$OLD_INSTALL_GRANT_PREFIX$uid").putString("$INSTALL_GRANT_PREFIX$uid", identity).apply()
             sessionGrants.remove(uid)
         }
         return true
@@ -38,7 +63,7 @@ object DhizukuAuthManager {
     @Synchronized
     fun revoke(context: Context, uid: Int) {
         sessionGrants.remove(uid)
-        preferences(context).edit().remove("$INSTALL_GRANT_PREFIX$uid").apply()
+        preferences(context).edit().remove("$INSTALL_GRANT_PREFIX$uid").remove("$OLD_INSTALL_GRANT_PREFIX$uid").apply()
     }
 
     fun isGranted(context: Context, uid: Int): Boolean {
@@ -46,12 +71,31 @@ object DhizukuAuthManager {
         val pm = context.packageManager
         val packages = pm.getPackagesForUid(uid) ?: return false
         val session = sessionGrants[uid]
-        val persistent = preferences(context).getString("$INSTALL_GRANT_PREFIX$uid", null)
-        if (session != null || persistent != null) {
-            val identity = installedIdentity(pm, uid, packages)
-            if (identity != null && (identity == session || identity == persistent)) return true
+        val prefs = preferences(context)
+        val persistent = prefs.getString("$INSTALL_GRANT_PREFIX$uid", null)
+        val legacy = prefs.getString("$OLD_INSTALL_GRANT_PREFIX$uid", null)
+        if (session == null && persistent == null && legacy == null) return false
+        val identity = installedIdentity(pm, uid, packages) ?: return false
+        if (identity == session || identity == persistent) return true
+        // Older builds persisted the same record for both native scoped delegation and
+        // unrestricted API grants. Preserve an unambiguous full grant only; fail closed
+        // for scoped grants and require explicit consent to use the full API again.
+        if (legacy == identity) {
+            val allScopes = DeviceOwnerManager.ALL_SCOPES.map { it.scopeName }.toSet()
+            return packages.any {
+                legacyGrantIsFull(DeviceOwnerManager.getDelegatedScopes(context, it).toSet(), allScopes)
+            }
         }
-        return packages.any { DeviceOwnerManager.getDelegatedScopes(context, it).isNotEmpty() }
+        return false
+    }
+
+    internal fun legacyGrantIsFull(scopes: Set<String>, allScopes: Set<String>): Boolean =
+        allScopes.isNotEmpty() && scopes == allScopes
+
+    @Synchronized
+    fun clearAll(context: Context) {
+        sessionGrants.clear()
+        preferences(context).edit().clear().apply()
     }
 
     private fun preferences(context: Context) =

@@ -89,6 +89,9 @@ jobs:
         run: >-
           ./gradlew :manager:testDebugUnitTest
           --tests moe.shizuku.manager.ShizukuManagerProviderRobolectricTest
+          --tests moe.shizuku.manager.authorization.DhizukuRequestIdentityTest
+          --tests moe.shizuku.manager.dhizuku.DhizukuGrantPolicyTest
+          --tests moe.shizuku.manager.service.WatchdogRecoveryPolicyTest
           --tests moe.shizuku.manager.legacy.ShellRequestHandlerActivityTest
           --tests moe.shizuku.manager.logs.LogReportTest
           --tests moe.shizuku.manager.BackupAndCredentialsRobolectricTest

@@ -41,6 +41,7 @@ class SheveryDeviceAdminReceiver : DeviceAdminReceiver() {
 
     override fun onDisabled(context: Context, intent: Intent) {
         super.onDisabled(context, intent)
+        moe.shizuku.manager.dhizuku.DhizukuAuthManager.clearAll(context)
         Log.w(TAG, "Shevery Device Admin disabled")
         LOGGER.w("Device Admin disabled")
     }
@@ -53,6 +54,7 @@ class SheveryDeviceAdminReceiver : DeviceAdminReceiver() {
 
     override fun onTransferOwnershipComplete(context: Context, bundle: PersistableBundle?) {
         super.onTransferOwnershipComplete(context, bundle)
+        moe.shizuku.manager.dhizuku.DhizukuAuthManager.clearAll(context)
         Log.i(TAG, "Ownership transfer complete")
         LOGGER.i("Ownership transfer complete")
     }

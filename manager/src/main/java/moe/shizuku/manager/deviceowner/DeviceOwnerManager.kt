@@ -307,6 +307,7 @@ object DeviceOwnerManager {
             val admin = getAdminComponent(context)
             ensureAdminActive(context, targetComponent)
             dpm.transferOwnership(admin, targetComponent, PersistableBundle())
+            moe.shizuku.manager.dhizuku.DhizukuAuthManager.clearAll(context)
             LOGGER.i("Transferred Device Ownership to ${targetComponent.flattenToString()}")
             true
         } catch (e: Exception) {
@@ -344,7 +345,9 @@ object DeviceOwnerManager {
                 LOGGER.w("removeActiveAdmin after clearOwner failed: ${e.message}")
             }
             LOGGER.i("Cleared Owner for ${context.packageName}, success=$ok")
-            ok || !isOwner(context)
+            val cleared = !isOwner(context)
+            if (cleared) moe.shizuku.manager.dhizuku.DhizukuAuthManager.clearAll(context)
+            cleared
         } catch (e: Exception) {
             Log.e(TAG, "Failed to clear owner", e)
             LOGGER.e(e, "clearOwner")

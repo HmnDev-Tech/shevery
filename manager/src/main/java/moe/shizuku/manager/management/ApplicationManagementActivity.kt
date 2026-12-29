@@ -114,7 +114,9 @@ private data class AppEntry(
     val isClient: Boolean = false,
     val isSheveryApi: Boolean = false,
     val isLegacyShizukuApi: Boolean = false,
-    val isSystemApp: Boolean = false
+    val isSystemApp: Boolean = false,
+    val isDhizukuClient: Boolean = false,
+    val dhizukuGranted: Boolean = false
 )
 
 class ApplicationManagementActivity : AppActivity() {
@@ -131,7 +133,10 @@ class ApplicationManagementActivity : AppActivity() {
 
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
         if (!isFinishing) {
-            finish()
+            if (moe.shizuku.manager.deviceowner.DeviceOwnerManager.isOwner(this)) {
+                permissionTick.intValue++
+                viewModel.load()
+            } else finish()
         }
     }
 
@@ -154,7 +159,7 @@ class ApplicationManagementActivity : AppActivity() {
             )
         }
 
-        if (!Shizuku.pingBinder()) {
+        if (!Shizuku.pingBinder() && !moe.shizuku.manager.deviceowner.DeviceOwnerManager.isOwner(this)) {
             finish()
             return
         }
@@ -216,11 +221,13 @@ class ApplicationManagementActivity : AppActivity() {
                     val isOneTime = AuthorizationManager.isOneTime(uid)
                     val isSheveryApi = AuthorizationManager.isSheveryClient(pkg)
                     val isLegacyShizukuApi = AuthorizationManager.isLegacyOnlyShizukuClient(pkg)
-                    val isClient = isSheveryApi || isLegacyShizukuApi
+                    val isDhizuku = moe.shizuku.manager.dhizuku.DhizukuAuthManager.isLocalClient(context, pkg)
+                    val dhizukuGranted = isDhizuku && moe.shizuku.manager.dhizuku.DhizukuAuthManager.isGranted(context, uid)
+                    val isClient = isSheveryApi || isLegacyShizukuApi || isDhizuku
                     val isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                    AppEntry(pkg, title, granted, isOneTime, isClient, isSheveryApi, isLegacyShizukuApi, isSystemApp)
+                    AppEntry(pkg, title, granted, isOneTime, isClient, isSheveryApi, isLegacyShizukuApi, isSystemApp, isDhizuku, dhizukuGranted)
                 }.sortedWith(
-                    compareByDescending<AppEntry> { it.granted }
+                    compareByDescending<AppEntry> { it.granted || it.dhizukuGranted }
                         .thenByDescending { it.isClient }
                         .thenBy { it.isSystemApp }
                         .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
@@ -310,7 +317,7 @@ class ApplicationManagementActivity : AppActivity() {
             }
 
             val totalCount = appEntries.size
-            val allowedCount = remember(appEntries) { appEntries.count { it.granted } }
+            val allowedCount = remember(appEntries) { appEntries.count { it.granted || it.dhizukuGranted } }
             val deniedCount = totalCount - allowedCount
 
             val filteredEntries = remember(appEntries, searchQuery, selectedFilter) {
@@ -318,8 +325,8 @@ class ApplicationManagementActivity : AppActivity() {
                 appEntries.filter { entry ->
                     val matchesFilter = when (selectedFilter) {
                         AppFilter.ALL -> true
-                        AppFilter.ALLOWED -> entry.granted
-                        AppFilter.DENIED -> !entry.granted
+                        AppFilter.ALLOWED -> entry.granted || entry.dhizukuGranted
+                        AppFilter.DENIED -> !entry.granted && !entry.dhizukuGranted
                     }
                     val matchesQuery = query.isEmpty() ||
                         entry.title.contains(query, ignoreCase = true) ||
@@ -350,6 +357,7 @@ class ApplicationManagementActivity : AppActivity() {
                             ) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.app_management_add_app)) },
+                                    enabled = Shizuku.pingBinder(),
                                     leadingIcon = {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_add_24),
@@ -363,6 +371,7 @@ class ApplicationManagementActivity : AppActivity() {
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.permission_manager_title)) },
+                                    enabled = Shizuku.pingBinder(),
                                     leadingIcon = {
                                         ShizukuIcon(R.drawable.ic_security_24dp, contentDescription = null)
                                     },
@@ -379,7 +388,7 @@ class ApplicationManagementActivity : AppActivity() {
                                         }
                                     }
                                 )
-                                if (packages.isNotEmpty()) {
+                                if (packages.isNotEmpty() && Shizuku.pingBinder()) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.app_management_select_all)) },
                                         onClick = {
@@ -1005,6 +1014,10 @@ class ApplicationManagementActivity : AppActivity() {
             val applicationInfo = packageInfo.applicationInfo ?: return@forEach
             val uid = applicationInfo.uid
             val packageName = packageInfo.packageName
+            // Bulk controls change Shizuku access only, not the owner bridge.
+            if (moe.shizuku.manager.dhizuku.DhizukuAuthManager.isClient(packageInfo) &&
+                !AuthorizationManager.isClientPackage(packageInfo) &&
+                !AuthorizationManager.isManualPackage(packageName)) return@forEach
             try {
                 if (granted) {
                     AuthorizationManager.grant(packageName, uid)
@@ -1191,6 +1204,9 @@ private fun AppPermissionRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (entry.isDhizukuClient) {
+                Text(stringResource(if (entry.dhizukuGranted) R.string.dhizuku_access_allowed else R.string.dhizuku_access_denied), style = MaterialTheme.typography.labelMedium)
+            }
             if (requiresRoot) {
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -1205,11 +1221,16 @@ private fun AppPermissionRow(
                 }
             }
         }
-        Box(modifier = Modifier.clearAndSetSemantics {}) {
-            ExpressiveSwitch(
-                checked = granted,
-                onCheckedChange = { toggle() }
-            )
+        if (Shizuku.pingBinder() && (!entry.isDhizukuClient || entry.isSheveryApi || entry.isLegacyShizukuApi)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (entry.isDhizukuClient) Text(stringResource(R.string.app_detail_shizuku_access), style = MaterialTheme.typography.labelSmall)
+                Box(modifier = Modifier.clearAndSetSemantics {}) {
+                    ExpressiveSwitch(
+                        checked = granted,
+                        onCheckedChange = { toggle() }
+                    )
+                }
+            }
         }
     }
 }

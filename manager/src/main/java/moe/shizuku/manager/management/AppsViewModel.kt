@@ -24,6 +24,7 @@ fun ComponentActivity.appsViewModel() = viewModels { AppsViewModel(this) }
 fun Fragment.appsViewModel() = activityViewModels { AppsViewModel(requireContext()) }
 
 class AppsViewModel(context: Context) : ViewModel() {
+    private val context = context.applicationContext
 
     private val _packages = MutableLiveData<Resource<List<PackageInfo>>>()
     val packages = _packages as LiveData<Resource<List<PackageInfo>>>
@@ -38,7 +39,11 @@ class AppsViewModel(context: Context) : ViewModel() {
                 var count = 0
                 for (pi in AuthorizationManager.getPackages()) {
                     list.add(pi)
-                    if (AuthorizationManager.granted(pi.packageName, pi.applicationInfo!!.uid)) count++
+                    val uid = pi.applicationInfo?.uid ?: continue
+                    val shizukuGranted = runCatching { AuthorizationManager.granted(pi.packageName, uid) }.getOrDefault(false)
+                    val dhizukuGranted = moe.shizuku.manager.dhizuku.DhizukuAuthManager.isLocalClient(context, pi) &&
+                        moe.shizuku.manager.dhizuku.DhizukuAuthManager.isGranted(context, uid)
+                    if (shizukuGranted || dhizukuGranted) count++
                 }
                 if (!onlyCount) _packages.postValue(Resource.success(list))
                 _grantedCount.postValue(Resource.success(count))

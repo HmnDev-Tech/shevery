@@ -140,6 +140,10 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     override suspend fun doWork(): Result {
         try {
+            if (moe.shizuku.manager.service.WatchdogManager.isUserStopRequested()) {
+                ShizukuReceiverStarter.updateNotification(applicationContext, ShizukuReceiverStarter.WorkerState.STOPPED)
+                return Result.success()
+            }
             if (Shizuku.pingBinder()) {
                 ShizukuStateMachine.update()
                 ShizukuReceiverStarter.updateNotification(
@@ -154,13 +158,17 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 ShizukuReceiverStarter.WorkerState.RUNNING
             )
 
-            // Gate ALL start paths (TCP fast-path, TV, mDNS) behind unlock.
+            // Gate discovery and re-arming behind unlock; reuse live TCP without touching settings.
             // Android tears down plain-TCP adb while the keyguard is up, so starting
             // behind the lockscreen (as the watchdog did) just loops. Waitfor
             // USER_PRESENT like the reference implementation, bounded so a locked
             // device falls through to backoff retries instead of wedging the worker.
             val keyguardManager = applicationContext.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-            if (keyguardManager?.isKeyguardLocked == true) {
+            val locked = keyguardManager?.isKeyguardLocked == true
+            val lockedTcpPort = if (locked && !EnvironmentUtils.isWifiRequired()) {
+                EnvironmentUtils.getLiveAdbTcpPort()
+            } else -1
+            if (locked && lockedTcpPort <= 0) {
                 Log.d(AppConstants.TAG, "AdbStartWorker: device locked -- waiting for USER_PRESENT before starting ADB")
                 val unlocked = withTimeoutOrNull(30_000L) {
                     suspendCancellableCoroutine<Boolean> { cont ->
@@ -210,7 +218,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
             val tcpPort = EnvironmentUtils.getAdbTcpPort()
             val useDirectTcp = !EnvironmentUtils.isWifiRequired()
-            var liveTcpPort = if (useDirectTcp) EnvironmentUtils.getLiveAdbTcpPort() else -1
+            var liveTcpPort = if (lockedTcpPort > 0) lockedTcpPort else if (useDirectTcp) EnvironmentUtils.getLiveAdbTcpPort() else -1
             val directTcpOnly = EnvironmentUtils.isTelevision() || Build.VERSION.SDK_INT < Build.VERSION_CODES.R
 
             if (liveTcpPort <= 0 && (!AdbArm.canArm(applicationContext) ||
@@ -235,7 +243,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
             }
 
             val port = if (directTcpOnly) {
-                if (tcpPort > 0) tcpPort else throw SecurityException("TCP ADB port must be configured")
+                if (liveTcpPort > 0) liveTcpPort else if (tcpPort > 0) tcpPort else throw SecurityException("TCP ADB port must be configured")
             } else if (liveTcpPort > 0) {
                 liveTcpPort
             } else {
@@ -354,12 +362,16 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 return Result.success()
             }
 
+            if (moe.shizuku.manager.service.WatchdogManager.isUserStopRequested()) {
+                ShizukuReceiverStarter.updateNotification(applicationContext, ShizukuReceiverStarter.WorkerState.STOPPED)
+                return Result.success()
+            }
             AdbStarter.start("127.0.0.1", port, applicationContext)
             if (!Starter.waitForBinder()) {
                 // waitForBinder can time out while the binder actually arrived;
                 // re-ping once before treating this as a failure.
                 if (Shizuku.pingBinder()) {
-                    reassertWifiFlagIfEnabled()
+                    if (!directTcpOnly && !locked) reassertWifiFlagIfEnabled()
                     ShizukuReceiverStarter.updateNotification(
                         applicationContext,
                         ShizukuReceiverStarter.WorkerState.STOPPED
@@ -368,7 +380,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 }
                 throw TimeoutException("Failed to receive binder within 30 seconds")
             }
-            reassertWifiFlagIfEnabled()
+            if (!directTcpOnly && !locked) reassertWifiFlagIfEnabled()
 
             ShizukuReceiverStarter.updateNotification(
                 applicationContext,

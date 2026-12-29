@@ -590,17 +590,8 @@ class DhizukuProvider : ContentProvider() {
         }
 
         override fun setDelegatedScopes(packageName: String?, scopes: Array<out String>?) {
-            enforceCallerAuthorized("setDelegatedScopes")
-            val ctx = context ?: return
-            if (!packageName.isNullOrEmpty() && scopes != null) {
-                enforcePackageBelongsToCaller(ctx, packageName)
-                val token = Binder.clearCallingIdentity()
-                try {
-                    DeviceOwnerManager.setDelegatedScopes(ctx, packageName, scopes.toList())
-                } finally {
-                    Binder.restoreCallingIdentity(token)
-                }
-            }
+            // Native delegation is managed by Shevery's owner UI, never by a client.
+            throw SecurityException("Delegated scopes can only be changed in Shevery")
         }
 
         override fun addLockTaskModeListener(listener: IDhizukuLockTaskModeListener?) {
@@ -720,7 +711,7 @@ class DhizukuProvider : ContentProvider() {
     private val binder = DhizukuBinder()
 
     private fun hasOwnerAuthorization(ctx: Context, uid: Int): Boolean =
-        DeviceOwnerManager.isOwner(ctx) && DhizukuAuthManager.isGranted(ctx, uid)
+        DhizukuAuthManager.isAvailable(ctx) && DhizukuAuthManager.isGranted(ctx, uid)
 
     override fun onCreate(): Boolean = true
 
@@ -743,7 +734,7 @@ class DhizukuProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val ctx = context
         if (DhizukuVariables.PROVIDER_METHOD_CLIENT == method) {
-            if (ctx == null || !DeviceOwnerManager.isOwner(ctx)) return null
+            if (ctx == null || !DhizukuAuthManager.isAvailable(ctx)) return null
             val bundle = Bundle()
             bundle.putBinder(DhizukuVariables.PARAM_DHIZUKU_BINDER, binder)
             bundle.putParcelable(DhizukuVariables.PARAM_COMPONENT, DeviceOwnerManager.getAdminComponent(ctx))
@@ -753,13 +744,13 @@ class DhizukuProvider : ContentProvider() {
             return bundle
         }
         if ("getBinder" == method) {
-            if (ctx == null || !DeviceOwnerManager.isOwner(ctx)) return null
+            if (ctx == null || !DhizukuAuthManager.isAvailable(ctx)) return null
             val bundle = Bundle()
             bundle.putBinder("binder", binder)
             return bundle
         }
         if ("get_owner_component" == method || "getOwnerComponent" == method) {
-            if (ctx != null && DeviceOwnerManager.isOwner(ctx)) {
+            if (ctx != null && DhizukuAuthManager.isAvailable(ctx)) {
                 val bundle = Bundle()
                 val ownerComponent = DeviceOwnerManager.getAdminComponent(ctx)
                 bundle.putParcelable("component", ownerComponent)

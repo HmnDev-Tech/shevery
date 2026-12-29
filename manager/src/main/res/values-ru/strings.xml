@@ -947,4 +947,15 @@
     <string name="lab_accessibility_quick_check_summary">Проверять закреплённые службы раз в 15 секунд вместо одной минуты, если включено удержание.</string>
     <string name="device_owner_activation_requirements">Для настройки Device Owner используйте устройство без аккаунтов, других пользователей или рабочего профиля. Заморозка приложений не удаляет их аккаунты.</string>
     <string name="device_owner_copy_error">Копировать ошибку</string>
+    <string name="dhizuku_full_access">Полный доступ Dhizuku</string>
+    <string name="dhizuku_full_access_summary">Не зависит от Shizuku и системных областей делегирования</string>
+    <string name="dhizuku_full_access_warning">Приложение получит полный доступ к мосту Device Owner, а не только к выбранным областям делегирования. Разрешайте доступ только доверенным приложениям.</string>
+    <string name="dhizuku_access_allowed">Dhizuku: разрешено</string>
+    <string name="dhizuku_access_denied">Dhizuku: не разрешено</string>
+    <string name="dhizuku_access_failed">Не удалось изменить доступ Dhizuku или делегирование</string>
+    <string name="dhizuku_native_scopes_summary">Выдайте только выбранные системные области делегирования Android. Сохранение отключит полный доступ к Dhizuku API.</string>
+    <string name="dhizuku_bridge_title">Совместимость Dhizuku</string>
+    <string name="dhizuku_pause_title">Приостановить мост Dhizuku</string>
+    <string name="dhizuku_pause_summary">Блокирует новые запросы к мосту без удаления Device Owner. Системное делегирование и политики не изменяются.</string>
+    <string name="dhizuku_unverified_request">Android не передал личность вызывающего приложения. Подтверждайте только если вы сами запросили доступ для %1$s. Иначе отклоните запрос и используйте Управление приложениями.</string>
 </resources>

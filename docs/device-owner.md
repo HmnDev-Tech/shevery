@@ -55,7 +55,7 @@ Once Device Owner or Profile Owner is active, open **Settings → Device Owner �
 
 ### Delegated Scopes
 
-You can grant or revoke any of the five standard Android `DevicePolicyManager` delegation scopes per application:
+You can grant or revoke supported Android `DevicePolicyManager` delegation scopes per application:
 
 | Scope Constant | Label | Description |
 |---|---|---|
@@ -70,13 +70,23 @@ You can grant or revoke any of the five standard Android `DevicePolicyManager` d
 Shevery exposes `DhizukuProvider` to serve apps that request `com.rosan.dhizuku.permission.API` or `com.rosan.dhizuku.permission.API_V2`:
 
 - Filter the app list between **Dhizuku apps only** and **All installed apps**.
-- Grant or revoke Dhizuku binder access (including one-time session grants).
+- Grant or revoke **Full Dhizuku access** separately from Shizuku access, either in App Delegation or in the app's detail page under Manage apps. Full access exposes the unrestricted Device Owner bridge; grant it only to trusted clients.
+- The granular scopes dialog grants native Android delegation only. Saving the scope selection revokes the unrestricted API grant. Native scopes do not themselves authorize the Dhizuku Binder. For older installs, ambiguous scoped grants are not migrated to full access; reauthorize explicitly if necessary.
+- Standard client permission requests can now display the consent dialog directly. On Android versions that withhold launch identity, the dialog identifies the installed target and warns that the caller could not be verified; no automatic grant is made. Strict whitelist mode still denies unapproved requests.
+- To suspend new Dhizuku calls without removing ownership, enable **Pause Dhizuku bridge** in Device Owner settings. One-time grants expire; persistent grants are retained. This does not clear Android user restrictions, native delegation scopes, or undo operations already performed by clients. HyperOS Dual Apps compatibility depends on the ROM.
+
 - **Strict Whitelist Mode**: Toggle at the top of the App Delegation screen to restrict Device Owner operations exclusively to explicitly authorized packages.
 - If a third-party app checks that `com.rosan.dhizuku` is installed by package name, install the **Dhizuku Compatibility Stub** under **Settings → Application → Compatibility Stubs** (see [Stealth Edition & Compatibility Stubs](stealth-and-stubs.md)).
 
 ---
 
 ## Transferring Ownership
+
+### From original Dhizuku to Shevery
+
+On Android 9+, install Shevery alongside the original Dhizuku and use Dhizuku's ownership-transfer UI to select Shevery's device admin receiver. Confirm Shevery has become the owner before uninstalling the original app. Only then install the Dhizuku Compatibility Stub: it uses the same package name as the original app and has a different signing identity. This transfer avoids the initial provisioning flow that requires removing accounts. Reauthorize clients after the transfer.
+
+### From Shevery to another app
 
 To transfer Device Owner or Profile Owner status to another app (e.g., Dhizuku, Test DPC, Amarok, Hail):
 

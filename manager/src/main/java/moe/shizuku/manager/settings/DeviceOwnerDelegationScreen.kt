@@ -65,6 +65,7 @@ fun DeviceOwnerDelegationScreen(
     var loading by remember { mutableStateOf(true) }
     var apps by remember { mutableStateOf<List<DeviceOwnerManager.DelegatedAppInfo>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
+    var fullAccessApp by remember { mutableStateOf<DeviceOwnerManager.DelegatedAppInfo?>(null) }
     var configuringApp by remember { mutableStateOf<DeviceOwnerManager.DelegatedAppInfo?>(null) }
     var dhizukuOnly by remember { mutableStateOf(true) }
     var whitelistMode by remember { mutableStateOf(DeviceOwnerManager.isDeviceOwnerWhitelistEnabled()) }
@@ -343,26 +344,7 @@ fun DeviceOwnerDelegationScreen(
                                                     .clip(RoundedCornerShape(6.dp))
                                                     .background(MaterialTheme.colorScheme.tertiaryContainer)
                                                     .clickable {
-                                                        val newScopes = if (app.scopes.isEmpty()) {
-                                                            DeviceOwnerManager.ALL_SCOPES.map { it.scopeName }
-                                                        } else {
-                                                            app.scopes
-                                                        }
-                                                        DeviceOwnerManager.setDelegatedScopes(context, app.packageName, newScopes)
-                                                        moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, app.packageName, onetime = false)
-                                                        apps = apps.map {
-                                                            if (it.packageName == app.packageName) it.copy(
-                                                                scopes = newScopes,
-                                                                isDhizukuGranted = true,
-                                                                isOneTime = false
-                                                            )
-                                                            else it
-                                                        }
-                                                        Toast.makeText(
-                                                            context,
-                                                            R.string.app_management_made_permanent,
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
+                                                        fullAccessApp = app
                                                     },
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -384,8 +366,8 @@ fun DeviceOwnerDelegationScreen(
                                     Text(
                                         text = when {
                                             isOneTime -> stringResource(R.string.app_management_onetime_badge)
+                                            app.isDhizukuGranted -> stringResource(R.string.dhizuku_access_allowed)
                                             app.scopes.isNotEmpty() -> "${app.scopes.size} ${stringResource(R.string.device_owner_delegation_scopes_count)}"
-                                            app.isDhizukuGranted -> stringResource(R.string.device_owner_delegation_updated)
                                             else -> stringResource(R.string.device_owner_delegation_none)
                                         },
                                         style = MaterialTheme.typography.labelSmall,
@@ -398,49 +380,21 @@ fun DeviceOwnerDelegationScreen(
 
                                 // Quick toggle checkbox
                                 Checkbox(
-                                    checked = isDelegated,
+                                    checked = app.isDhizukuGranted,
+                                    enabled = app.isDhizukuGranted || moe.shizuku.manager.dhizuku.DhizukuAuthManager.isAvailable(context),
                                     onCheckedChange = { checked ->
-                                        fun applyQuickToggle() {
-                                            val newScopes = if (checked) {
-                                                DeviceOwnerManager.ALL_SCOPES.map { it.scopeName }
-                                            } else {
-                                                emptyList()
+                                        if (checked) {
+                                            fullAccessApp = app
+                                        } else {
+                                            fun revokeFull() {
+                                                moe.shizuku.manager.dhizuku.DhizukuAuthManager.revoke(context, app.uid)
+                                                refreshTick++
                                             }
-                                            val ok = DeviceOwnerManager.setDelegatedScopes(
-                                                context,
-                                                app.packageName,
-                                                newScopes
-                                            )
-                                            if (ok) {
-                                                if (checked) {
-                                                    moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, app.packageName, onetime = false)
-                                                } else {
-                                                    moe.shizuku.manager.dhizuku.DhizukuAuthManager.revoke(context, app.uid)
-                                                }
-                                                apps = apps.map {
-                                                    if (it.packageName == app.packageName) it.copy(
-                                                        scopes = newScopes,
-                                                        isDhizukuGranted = checked,
-                                                        isOneTime = false
-                                                    )
-                                                    else it
-                                                }
-                                                Toast.makeText(
-                                                    context,
-                                                    if (checked) R.string.device_owner_delegation_updated else R.string.device_owner_delegation_revoked,
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                        }
-
-                                        if (activity != null) {
-                                            AuthManager.executeWithAuth(
+                                            if (activity != null) AuthManager.executeWithAuth(
                                                 activity = activity,
                                                 action = SecuritySettings.ProtectedAction.DEVICE_OWNER,
-                                                onSuccess = { applyQuickToggle() }
-                                            )
-                                        } else {
-                                            applyQuickToggle()
+                                                onSuccess = { revokeFull() }
+                                            ) else revokeFull()
                                         }
                                     }
                                 )
@@ -465,6 +419,32 @@ fun DeviceOwnerDelegationScreen(
         }
     }
 
+    fullAccessApp?.let { app ->
+        AlertDialog(
+            onDismissRequest = { fullAccessApp = null },
+            title = { Text(stringResource(R.string.dhizuku_full_access)) },
+            text = { Text(app.label + "\n\n" + stringResource(R.string.dhizuku_full_access_warning)) },
+            confirmButton = {
+                Button(onClick = {
+                    fullAccessApp = null
+                    fun grantFull() {
+                        val ok = moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, app.packageName, false)
+                        if (!ok) Toast.makeText(context, R.string.dhizuku_access_failed, Toast.LENGTH_SHORT).show()
+                        refreshTick++
+                    }
+                    if (activity != null) AuthManager.executeWithAuth(
+                        activity = activity,
+                        action = SecuritySettings.ProtectedAction.DEVICE_OWNER,
+                        onSuccess = { grantFull() }
+                    ) else grantFull()
+                }) { Text(stringResource(R.string.grant_dialog_button_allow_always)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { fullAccessApp = null }) { Text(stringResource(android.R.string.cancel)) }
+            }
+        )
+    }
+
     configuringApp?.let { app ->
         GranularScopesDialog(
             app = app,
@@ -477,15 +457,12 @@ fun DeviceOwnerDelegationScreen(
                         updatedScopes
                     )
                     if (ok) {
-                        if (updatedScopes.isNotEmpty()) {
-                            moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(context, app.uid, app.packageName, onetime = false)
-                        } else {
-                            moe.shizuku.manager.dhizuku.DhizukuAuthManager.revoke(context, app.uid)
-                        }
+                        // Selecting scoped native delegation explicitly turns off unrestricted Dhizuku.
+                        moe.shizuku.manager.dhizuku.DhizukuAuthManager.revoke(context, app.uid)
                         apps = apps.map {
                             if (it.packageName == app.packageName) it.copy(
                                 scopes = updatedScopes,
-                                isDhizukuGranted = updatedScopes.isNotEmpty(),
+                                isDhizukuGranted = false,
                                 isOneTime = false
                             )
                             else it
@@ -496,6 +473,9 @@ fun DeviceOwnerDelegationScreen(
                             Toast.LENGTH_SHORT
                         ).show()
                         configuringApp = null
+                        refreshTick++
+                    } else {
+                        Toast.makeText(context, R.string.dhizuku_access_failed, Toast.LENGTH_SHORT).show()
                     }
                 }
 
@@ -544,7 +524,7 @@ private fun GranularScopesDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = stringResource(R.string.device_owner_delegation_dialog_desc),
+                    text = stringResource(R.string.dhizuku_native_scopes_summary),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 12.dp)

@@ -147,6 +147,7 @@ object AuthorizationManager {
         val pmFlags = PackageManager.GET_META_DATA or PackageManager.GET_PERMISSIONS
         val flagsLong = pmFlags.toLong()
         val manualPackages = getManualPackages()
+        val serverRunning = Shizuku.pingBinder()
 
         fun addPackage(pi: PackageInfo?) {
             val appInfo = pi?.applicationInfo ?: return
@@ -157,7 +158,9 @@ object AuthorizationManager {
             val uid = appInfo.uid
 
             // Include Shizuku/Shevery API client packages, manually added packages, or packages with permission flags
-            val isClient = isClientPackage(pi)
+            val isDhizukuClient = moe.shizuku.manager.dhizuku.DhizukuAuthManager.isLocalClient(moe.shizuku.manager.application, pi)
+            if (!serverRunning && !isDhizukuClient) return
+            val isClient = isClientPackage(pi) || isDhizukuClient
             val isManual = manualPackages.contains(pkg)
             val isSession = isOneTime(uid)
             val hasFlags = if (isClient || isManual || isSession) true else runCatching {
@@ -201,14 +204,14 @@ object AuthorizationManager {
         // 3. Discover installed client packages (Shevery API and Legacy Shizuku API) locally without extra Binder calls
         runCatching {
             localPm?.getInstalledPackages(pmFlags)?.forEach { pi ->
-                if (isClientPackage(pi)) {
+                if (isClientPackage(pi) || moe.shizuku.manager.dhizuku.DhizukuAuthManager.isLocalClient(moe.shizuku.manager.application, pi)) {
                     addPackage(pi)
                 }
             }
         }
 
         // 4. Query server getApplications(-1) for multi-user or flagged entries
-        if (!Shizuku.isPreV11() && !(Shizuku.getVersion() == 11 && Shizuku.getServerPatchVersion() < 3)) {
+        if (serverRunning && !Shizuku.isPreV11() && !(Shizuku.getVersion() == 11 && Shizuku.getServerPatchVersion() < 3)) {
             try {
                 for (pi in getApplications(-1)) {
                     addPackage(pi)
@@ -224,6 +227,8 @@ object AuthorizationManager {
     // Tracks UIDs granted for this session only (one-time)
     private val sessionGrantedUids = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
 
+    fun clearSessionGrants() = sessionGrantedUids.clear()
+
     fun isOneTime(uid: Int): Boolean {
         return sessionGrantedUids.contains(uid)
     }
@@ -237,6 +242,7 @@ object AuthorizationManager {
     }
 
     fun granted(packageName: String, uid: Int): Boolean {
+        if (!Shizuku.pingBinder()) return false
         if (sessionGrantedUids.contains(uid)) return true
         return if (Shizuku.isPreV11()) {
             val userId = uid / 100000
