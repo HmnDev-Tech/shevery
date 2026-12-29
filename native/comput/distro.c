@@ -112,7 +112,7 @@ static pid_t launch_login(int fd, const char *root, const char *proot, int liste
         for (int i = 0; i < 3; i++) close(fds[i]);
         // The guest sees a clean Linux environment; host loader variables are
         // retained only by PRoot itself. Never expose Shevery's rish socket.
-        char *const args[] = {(char *)proot, "--kill-on-exit", "-0", "-r", (char *)root,
+        char *const args[] = {(char *)proot, "--kill-on-exit", "--link2symlink", "-0", "-r", (char *)root,
             "-b", "/dev", "-b", "/proc", "-b", "/sys", "-w", "/root",
             "/usr/bin/env", "-i", "HOME=/root", "USER=root", "LOGNAME=root",
             "SHELL=/bin/bash", "LANG=C.UTF-8", "TERM=xterm-256color",

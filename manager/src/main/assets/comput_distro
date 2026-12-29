@@ -23,7 +23,7 @@ case "${1:-}" in
         esac
         if [ -x "$root/bin/bash" ]; then echo 'Ubuntu is already installed.'; exit 0; fi
         [ ! -e "$root" ] && [ ! -L "$root" ] || die 'Incomplete Ubuntu directory exists; back it up or remove it before reinstalling.'
-        for command in curl tar sha256sum mktemp mv; do
+        for command in curl tar sha256sum mktemp mv cp; do
             command -v "$command" >/dev/null 2>&1 || die 'Install dependencies: pkg install curl tar coreutils'
         done
         umask 077
@@ -42,8 +42,20 @@ case "${1:-}" in
         mkdir "$stage/root"
         umask 022
         echo 'Extracting verified Ubuntu rootfs...'
+        # All three pinned Noble images contain exactly these two hardlink
+        # aliases. Android may reject link(2) even within private storage.
+        # Extract their regular targets and copy the aliases instead. Unlike
+        # PRoot's absolute emulated links, these survive the atomic stage rename.
         tar --extract --gzip --file "$archive" --directory "$stage/root" \
-            --no-same-owner --no-same-permissions --exclude='./dev/*' --exclude='dev/*'
+            --no-same-owner --no-same-permissions --exclude='./dev/*' --exclude='dev/*' \
+            --exclude='usr/bin/perl5.38.2' --exclude='./usr/bin/perl5.38.2' \
+            --exclude='usr/bin/uncompress' --exclude='./usr/bin/uncompress'
+        for source in perl gunzip; do
+            [ -f "$stage/root/usr/bin/$source" ] && [ ! -L "$stage/root/usr/bin/$source" ] \
+                || die 'Invalid Ubuntu hardlink target.'
+        done
+        cp --preserve=mode,timestamps -- "$stage/root/usr/bin/perl" "$stage/root/usr/bin/perl5.38.2"
+        cp --preserve=mode,timestamps -- "$stage/root/usr/bin/gunzip" "$stage/root/usr/bin/uncompress"
         [ -x "$stage/root/bin/bash" ] && [ -f "$stage/root/etc/os-release" ] || die 'Invalid Ubuntu rootfs.'
         mkdir -p "$stage/root/dev" "$stage/root/proc" "$stage/root/sys" "$stage/root/root" "$stage/root/tmp"
         chmod 1777 "$stage/root/tmp"

@@ -25,11 +25,16 @@ class InstallerTests(unittest.TestCase):
         self.env = dict(os.environ, SHEVERY_DISTRO_STORAGE=str(self.storage),
                         SHEVERY_DISTRO_ARCH='aarch64', PATH=f'{self.tools}:{os.environ["PATH"]}')
         root = self.base / 'fixture'
-        for folder in ['bin', 'etc/apt/apt.conf.d', 'dev', 'proc', 'sys', 'tmp', 'root']:
+        for folder in ['bin', 'usr/bin', 'etc/apt/apt.conf.d', 'dev', 'proc', 'sys', 'tmp', 'root']:
             (root / folder).mkdir(parents=True, exist_ok=True)
         (root / 'bin/bash').write_text('#!/bin/sh\n')
         (root / 'bin/bash').chmod(0o755)
         (root / 'etc/os-release').write_text('ID=ubuntu\n')
+        for source, alias in [('perl', 'perl5.38.2'), ('gunzip', 'uncompress')]:
+            original = root / 'usr/bin' / source
+            original.write_text('#!/bin/sh\n# ' + source + '\n')
+            original.chmod(0o755)
+            os.link(original, root / 'usr/bin' / alias)
         image = self.base / 'fixture.tar.gz'
         with tarfile.open(image, 'w:gz') as tar:
             tar.add(root, arcname='.')
@@ -61,6 +66,12 @@ exit 1
         self.assertEqual('ID=ubuntu\n', (self.storage / 'ubuntu/etc/os-release').read_text())
         self.assertIn('already installed', self.run_cli('install', 'ubuntu').stdout)
         self.assertEqual(['ubuntu'], [p.name for p in self.storage.iterdir()])
+        for source, alias in [('perl', 'perl5.38.2'), ('gunzip', 'uncompress')]:
+            original = self.storage / 'ubuntu/usr/bin' / source
+            copy = original.with_name(alias)
+            self.assertEqual(original.read_bytes(), copy.read_bytes())
+            self.assertTrue(os.access(copy, os.X_OK))
+            self.assertNotEqual(original.stat().st_ino, copy.stat().st_ino)
 
     def test_checksum_failure_leaves_no_install(self):
         self.env['CHECKSUM_EXIT'] = '1'
@@ -117,6 +128,7 @@ exit 23
                                env=env, text=True, capture_output=True, timeout=10, start_new_session=True)
             self.assertEqual(23, p.returncode, p.stderr)
             self.assertIn('/bin/bash', p.stdout)
+            self.assertIn('--link2symlink', p.stdout)
             self.assertIn(str(d), p.stdout)
 
 
