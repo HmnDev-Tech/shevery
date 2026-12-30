@@ -4,14 +4,11 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
-import android.content.SharedPreferences
 import android.content.pm.ResolveInfo
 import android.content.pm.ServiceInfo
 import android.provider.Settings
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkObject
-import io.mockk.unmockkAll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import moe.shizuku.manager.ShizukuSettings
@@ -31,7 +28,6 @@ import org.robolectric.annotation.Config
 class AccessibilityManagerRobolectricTest {
 
     private lateinit var baseContext: Context
-    private lateinit var prefs: SharedPreferences
     private lateinit var systemManager: android.view.accessibility.AccessibilityManager
     private lateinit var context: Context
 
@@ -43,11 +39,10 @@ class AccessibilityManagerRobolectricTest {
     fun setUp() {
         AccessibilityManager.resetRebindState()
         baseContext = RuntimeEnvironment.getApplication()
-        prefs = baseContext.getSharedPreferences("accessibility_test_prefs", Context.MODE_PRIVATE)
+        val prefs = baseContext.getSharedPreferences("accessibility_test_prefs", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
 
-        mockkObject(ShizukuSettings)
-        every { ShizukuSettings.getPreferences() } returns prefs
+        ShizukuSettings.setPreferencesForTesting(prefs)
 
         systemManager = mockk(relaxed = true)
         every { systemManager.installedAccessibilityServiceList } returns listOf(
@@ -66,7 +61,7 @@ class AccessibilityManagerRobolectricTest {
     @After
     fun tearDown() {
         AccessibilityManager.resetRebindState()
-        unmockkAll()
+        ShizukuSettings.setPreferencesForTesting(null)
     }
 
     @Test
