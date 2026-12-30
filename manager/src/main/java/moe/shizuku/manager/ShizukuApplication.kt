@@ -60,11 +60,13 @@ class ShizukuApplication : Application(), SingletonImageLoader.Factory {
         application = this
         init(this)
         rikka.shizuku.Shizuku.addBinderDeadListener { moe.shizuku.manager.authorization.AuthorizationManager.clearSessionGrants() }
+        moe.shizuku.manager.settings.NetworkFirewallManager.init(this)
         moe.shizuku.manager.service.WatchdogManager.init(this)
         moe.shizuku.manager.service.WatchdogManager.reconcileService(this)
         moe.shizuku.manager.service.SheveryNotificationManager.setup(this)
         moe.shizuku.manager.service.StartupNotificationManager.setup(this)
         moe.shizuku.manager.worker.AdbNetworkObserver.register(this)
+        moe.shizuku.manager.adb.LegacyAdbAdvertisement.init(this)
         moe.shizuku.manager.module.update.SheveryAutoUpdateWorker.maybeSchedule(this)
         registerActivityLifecycleCallbacks(moe.shizuku.manager.security.AuthManager)
     }

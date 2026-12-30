@@ -58,6 +58,14 @@ class UsbDebuggingHideActivity : AppActivity() {
                 targets = UsbDebuggingHideManager.targetPackages()
             }
 
+            val sortedApps = remember(apps, targets) {
+                apps.sortedWith(
+                    compareByDescending<HideTargetApp> { it.packageName in targets }
+                        .thenBy { it.label.lowercase() }
+                        .thenBy { it.packageName }
+                )
+            }
+
             ShizukuExpressiveTheme {
                 ShakeGuideHost(GuideTopic.USB_DEBUGGING)
                 ShizukuLazyScaffold(
@@ -97,7 +105,7 @@ class UsbDebuggingHideActivity : AppActivity() {
                     item {
                         SettingsGroup(title = stringResource(R.string.usb_debugging_hide_apps)) {}
                     }
-                    items(apps, key = { it.packageName }) { app ->
+                    items(sortedApps, key = { it.packageName }) { app ->
                         SwitchSettingsRow(
                             icon = R.drawable.ic_system_icon,
                             title = app.label,
@@ -122,6 +130,5 @@ class UsbDebuggingHideActivity : AppActivity() {
             .filter { it.packageName != packageName }
             .filter { packageManager.getLaunchIntentForPackage(it.packageName) != null }
             .map { HideTargetApp(it.packageName, it.loadLabel(packageManager).toString()) }
-            .sortedBy { it.label.lowercase() }
             .toList()
 }

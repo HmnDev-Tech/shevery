@@ -32,6 +32,7 @@ object AdbStarter {
         force: Boolean = false,
         listener: ((ByteArray) -> Unit)? = null,
         log: ((String) -> Unit)? = null,
+        reuseLegacyPort: Boolean = false,
     ) {
         var entered = false
         var tcpMode = false
@@ -39,10 +40,9 @@ object AdbStarter {
             entered = true
             ShizukuStateMachine.onStartRequested()
             val key = AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shevery")
-            tcpMode = ShizukuSettings.isTcpMode()
+            tcpMode = !reuseLegacyPort && ShizukuSettings.isTcpMode()
             var targetPort = if (tcpMode) TCP_MODE_PORT else port
-            val isTargetAlreadyLive = EnvironmentUtils.isAdbPortLive(targetPort)
-            if (tcpMode && port != targetPort && !isTargetAlreadyLive) {
+            if (tcpMode && port != targetPort && !EnvironmentUtils.isAdbPortLive(targetPort)) {
                 if (ShizukuSettings.isTcpPortRandomized()) {
                     targetPort = ShizukuSettings.randomTcpPort()
                     ShizukuSettings.setTcpModePort(targetPort)

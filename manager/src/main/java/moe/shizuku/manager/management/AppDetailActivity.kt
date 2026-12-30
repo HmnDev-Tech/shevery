@@ -46,6 +46,7 @@ import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppActivity
 import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.dhizuku.DhizukuAuthManager
 import moe.shizuku.manager.guide.GuideTopic
 import moe.shizuku.manager.guide.ShakeGuideHost
 import moe.shizuku.manager.security.AuthManager
@@ -118,10 +119,10 @@ class AppDetailActivity : AppActivity() {
                 )
             }
             val dhizukuSupported = remember(tick) {
-                !permissionsOnly && moe.shizuku.manager.dhizuku.DhizukuAuthManager.isLocalClient(this@AppDetailActivity, packageInfo)
+                !permissionsOnly && DhizukuAuthManager.isLocalClient(this@AppDetailActivity, packageInfo)
             }
             val dhizukuGranted = remember(tick) {
-                dhizukuSupported && moe.shizuku.manager.dhizuku.DhizukuAuthManager.isGranted(this@AppDetailActivity, uid)
+                dhizukuSupported && DhizukuAuthManager.isGranted(this@AppDetailActivity, uid)
             }
             var confirmDhizuku by remember { mutableStateOf(false) }
             fun changeDhizuku(allow: Boolean) {
@@ -134,9 +135,9 @@ class AppDetailActivity : AppActivity() {
                             it.applicationInfo?.uid == uid && it.firstInstallTime == packageInfo.firstInstallTime
                         } == true
                         val ok = if (!sameInstall) false else if (allow) {
-                            moe.shizuku.manager.dhizuku.DhizukuAuthManager.grant(ctx, uid, pkgName, false)
+                            DhizukuAuthManager.grant(ctx, uid, pkgName, false)
                         } else {
-                            moe.shizuku.manager.dhizuku.DhizukuAuthManager.revoke(ctx, uid)
+                            DhizukuAuthManager.revoke(ctx, uid)
                             true
                         }
                         if (ok) setResult(RESULT_OK)
@@ -363,8 +364,8 @@ class AppDetailActivity : AppActivity() {
                                         icon = R.drawable.ic_device_owner_24dp,
                                         title = stringResource(R.string.dhizuku_full_access),
                                         checked = dhizukuGranted,
-                                        enabled = dhizukuGranted || moe.shizuku.manager.dhizuku.DhizukuAuthManager.isAvailable(this@AppDetailActivity),
-                                        summary = stringResource(if (moe.shizuku.manager.dhizuku.DhizukuAuthManager.isPaused(this@AppDetailActivity)) R.string.dhizuku_pause_title else R.string.dhizuku_full_access_summary),
+                                        enabled = dhizukuGranted || DhizukuAuthManager.isAvailable(this@AppDetailActivity),
+                                        summary = stringResource(if (DhizukuAuthManager.isPaused(this@AppDetailActivity)) R.string.dhizuku_pause_title else R.string.dhizuku_full_access_summary),
                                         onCheckedChange = { if (it) confirmDhizuku = true else changeDhizuku(false) }
                                     )
                                 }
@@ -389,7 +390,11 @@ class AppDetailActivity : AppActivity() {
                                     SwitchSettingsRow(
                                         icon = null,
                                         title = permLabel,
-                                        summary = permission,
+                                        summary = if (DhizukuAuthManager.isClientPermission(permission)) {
+                                            stringResource(R.string.dhizuku_android_permission_summary, permission)
+                                        } else {
+                                            permission
+                                        },
                                         checked = runtimePermissionStates[permission] == true,
                                         enabled = shizukuRunning && !changingPermission && permission in runtimePermissionStates,
                                         onCheckedChange = { value -> setRuntimePermission(permission, value) }

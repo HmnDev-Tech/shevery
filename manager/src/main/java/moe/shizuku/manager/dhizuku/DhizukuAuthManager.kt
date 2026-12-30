@@ -26,9 +26,10 @@ object DhizukuAuthManager {
     }
 
     fun isClient(info: android.content.pm.PackageInfo?): Boolean =
-        info?.requestedPermissions.orEmpty().any {
-            it == "com.rosan.dhizuku.permission.API" || it == "com.rosan.dhizuku.permission.API_V2"
-        }
+        info?.requestedPermissions.orEmpty().any(::isClientPermission)
+
+    internal fun isClientPermission(permission: String): Boolean =
+        permission == "com.rosan.dhizuku.permission.API" || permission == "com.rosan.dhizuku.permission.API_V2"
 
     fun isLocalClient(context: Context, info: android.content.pm.PackageInfo): Boolean =
         DeviceOwnerManager.isOwner(context) && info.applicationInfo?.uid?.let { uid ->

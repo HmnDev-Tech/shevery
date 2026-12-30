@@ -407,6 +407,7 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="network_firewall_unsupported">The platform firewall commands require Android 11 or newer.</string>
     <string name="network_firewall_server_required">Start Shevery with Shizuku before changing firewall rules.</string>
     <string name="network_firewall_apps">Apps</string>
+    <string name="network_firewall_block_unconfirmed">Block saved. Android has yet to confirm it.</string>
     <string name="network_firewall_change_failed">Could not apply the firewall rule. Check that Shevery is running with Shizuku permission.</string>
     <string name="network_firewall_auto_on_install_title">Auto-firewall app on install (Experimental)</string>
     <string name="network_firewall_auto_on_install_summary">Automatically block network access for newly installed apps</string>
@@ -865,7 +866,7 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="stub_dhizuku_summary">Declares com.rosan.dhizuku package and Dhizuku API permission, providing compatibility for applications hardcoded to Dhizuku.</string>
     <string name="stub_dhizuku_title">Dhizuku Compatibility Stub</string>
     <string name="stub_installed_success">%1$s installed successfully via %2$s</string>
-    <string name="stub_shizuku_summary">Declares moe.shizuku.privileged.api package and Shizuku permissions, forwarding authorization and binder requests to Shevery.</string>
+    <string name="stub_shizuku_summary">Only needed by apps that require the legacy Shizuku package. The stub forwards authorization and Binder requests to Shevery.</string>
     <string name="stub_shizuku_title">Shizuku Compatibility Stub</string>
     <string name="stub_status_installed">Installed</string>
     <string name="stub_status_not_installed">Not Installed</string>
@@ -1062,7 +1063,8 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="modules_privilege_warning">Only grant privileges to code you trust. User mode can access Shevery app data. Root requires an active root service and grants full device access. ADB requires an active shell service. No automatic fallback occurs. Changing a plugin execution identity recreates its runtime and removes its working data.</string>
     <string name="modules_axmanager_plugin">AxManager plugin</string>
     <string name="dhizuku_full_access">Full Dhizuku access</string>
-    <string name="dhizuku_full_access_summary">Independent of Shizuku and native delegation scopes</string>
+    <string name="dhizuku_full_access_summary">Android permissions and delegation scopes are managed separately</string>
+    <string name="dhizuku_android_permission_summary">%1$s\nThis Android compatibility permission is separate from Full Dhizuku access.</string>
     <string name="dhizuku_full_access_warning">This app receives unrestricted access to the Device Owner bridge, not just selected delegation scopes. Only allow apps you trust.</string>
     <string name="dhizuku_access_allowed">Dhizuku: allowed</string>
     <string name="dhizuku_access_denied">Dhizuku: not allowed</string>
@@ -1072,4 +1074,7 @@ Wi-Fi is required for the first restart because Shevery must connect to the curr
     <string name="dhizuku_pause_title">Pause Dhizuku bridge</string>
     <string name="dhizuku_pause_summary">Block new bridge requests without removing Device Owner. Native delegations and system policies remain unchanged.</string>
     <string name="dhizuku_unverified_request">Android did not share the requesting app identity. Confirm only if you just requested access for %1$s. Otherwise deny and use Manage apps.</string>
+    <string name="settings_tcp_advertise">Advertise TCP ADB over mDNS</string>
+    <string name="settings_tcp_advertise_summary">Announce active Legacy ADB on the local Wi-Fi or Ethernet network.</string>
+    <string name="settings_tcp_advertise_active">Visible on the local network as %1$s._adb._tcp</string>
 </resources>

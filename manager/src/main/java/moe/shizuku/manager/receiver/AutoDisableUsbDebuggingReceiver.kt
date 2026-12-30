@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbArm
+import moe.shizuku.manager.settings.DeveloperOptionsHideManager
+import moe.shizuku.manager.settings.DeveloperOptionsHideService
 import moe.shizuku.manager.settings.UsbDebuggingHideManager
 import moe.shizuku.manager.settings.UsbDebuggingHideService
 
@@ -17,6 +19,8 @@ class AutoDisableUsbDebuggingReceiver : BroadcastReceiver() {
         ShizukuSettings.initialize(context)
         UsbDebuggingHideManager.restore(context)
         UsbDebuggingHideService.refresh(context)
+        DeveloperOptionsHideManager.restore(context)
+        DeveloperOptionsHideService.refresh(context)
         if (!ShizukuSettings.getAutoDisableUsbDebugging()) return
 
         val bootReceiver = ComponentName(context.packageName, BootCompleteReceiver::class.java.name)

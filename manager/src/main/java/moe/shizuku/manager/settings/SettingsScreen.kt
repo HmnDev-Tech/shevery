@@ -55,6 +55,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -98,6 +99,7 @@ import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.stealth.StealthApkGenerator
 import moe.shizuku.manager.module.update.AppUpdateSettingsGroup
 import moe.shizuku.manager.receiver.BootCompleteReceiver
+import moe.shizuku.manager.adb.LegacyAdbAdvertisement
 import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.service.WatchdogManager
@@ -1399,9 +1401,11 @@ private fun LazyListScope.applicationSectionContent(
     }
     item(key = "tcp") {
         val tcpModeSupported = EnvironmentUtils.isTcpModeSupported()
+        val showAdvertisement = tcpModeSupported && Build.VERSION.SDK_INT >= 33
+        val tcpSettingsCount = if (showAdvertisement) 4 else 3
         ExpressiveSegmentedSection(title = stringResource(R.string.settings_application_tcp)) {
             ExpressiveSegmentedToggle(
-                index = 0, count = 3,
+                index = 0, count = tcpSettingsCount,
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.settings_tcp_mode),
                 summary = stringResource(
@@ -1412,7 +1416,7 @@ private fun LazyListScope.applicationSectionContent(
                 onCheckedChange = onTcpModeChange
             )
             ExpressiveSegmentedItem(
-                index = 1, count = 3,
+                index = 1, count = tcpSettingsCount,
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.settings_tcp_port_title),
                 summary = stringResource(R.string.settings_tcp_port_summary, tcpModePort),
@@ -1420,7 +1424,7 @@ private fun LazyListScope.applicationSectionContent(
                 onClick = onOpenTcpPortDialog
             )
             ExpressiveSegmentedToggle(
-                index = 2, count = 3,
+                index = 2, count = tcpSettingsCount,
                 icon = R.drawable.ic_baseline_link_24,
                 title = stringResource(R.string.settings_tcp_port_randomize_title),
                 summary = stringResource(R.string.settings_tcp_port_randomize_summary),
@@ -1428,6 +1432,40 @@ private fun LazyListScope.applicationSectionContent(
                 enabled = tcpModeSupported,
                 onCheckedChange = onTcpPortRandomizeChange
             )
+            if (showAdvertisement) {
+                val context = LocalContext.current
+                var advertise by remember { mutableStateOf(LegacyAdbAdvertisement.isEnabled()) }
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    LegacyAdbAdvertisement.setEnabled(granted)
+                    advertise = granted
+                }
+                val name by LegacyAdbAdvertisement.serviceName.collectAsState()
+                ExpressiveSegmentedToggle(
+                    index = 3, count = tcpSettingsCount,
+                    icon = R.drawable.ic_baseline_link_24,
+                    title = stringResource(R.string.settings_tcp_advertise),
+                    summary = if (name == null) {
+                        stringResource(R.string.settings_tcp_advertise_summary)
+                    } else {
+                        stringResource(R.string.settings_tcp_advertise_active, name.orEmpty())
+                    },
+                    checked = advertise,
+                    enabled = tcpMode || advertise,
+                    onCheckedChange = {
+                        if (it && Build.VERSION.SDK_INT >= 37 && context.checkSelfPermission(
+                                LegacyAdbAdvertisement.LOCAL_NETWORK_PERMISSION
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            permissionLauncher.launch(LegacyAdbAdvertisement.LOCAL_NETWORK_PERMISSION)
+                        } else {
+                            LegacyAdbAdvertisement.setEnabled(it)
+                            advertise = it
+                        }
+                    }
+                )
+            }
         }
     }
     item(key = "compatibility") {

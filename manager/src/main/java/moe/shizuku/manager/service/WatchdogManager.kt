@@ -122,9 +122,7 @@ object WatchdogManager {
             )) {
             CoroutineScope(Dispatchers.IO).launch {
                 delay(SUPERVISOR_RECOVERY_GRACE_MS)
-                if (ModuleSettings.isWatchdogEnabled() && !isUserStopRequested() && !Shizuku.pingBinder()) {
-                    attemptRestart(appContext)
-                }
+                if (shouldRestartAfterGrace()) attemptRestart(appContext)
             }
         }
     }
@@ -174,13 +172,23 @@ object WatchdogManager {
             // Give the detached native starter supervisor (5s respawn delay)
             // time to recover shizuku_server before triggering a full client restart.
             delay(SUPERVISOR_RECOVERY_GRACE_MS)
-            if (Shizuku.pingBinder() || isStarterActive || isUserStopRequested()) {
-                logi("Watchdog: server already recovered by native supervisor")
-                return@launch
-            }
-            attemptRestart(appContext)
+            if (shouldRestartAfterGrace()) attemptRestart(appContext)
         }
     }
+
+    private fun shouldRestartAfterGrace(): Boolean = shouldRestartAfterGrace(
+        enabled = ModuleSettings.isWatchdogEnabled(),
+        stopped = isUserStopRequested(),
+        starterActive = isStarterActive,
+        binderAlive = Shizuku.pingBinder()
+    )
+
+    internal fun shouldRestartAfterGrace(
+        enabled: Boolean,
+        stopped: Boolean,
+        starterActive: Boolean,
+        binderAlive: Boolean
+    ): Boolean = enabled && !stopped && !starterActive && !binderAlive
 
     private fun consumeExpectedDeath(): Boolean {
         if (!expectingDeath) return false

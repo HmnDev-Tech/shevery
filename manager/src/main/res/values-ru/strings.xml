@@ -363,6 +363,7 @@
     <string name="network_firewall_unsupported">Для команд встроенного сетевого экрана требуется Android 11 или новее.</string>
     <string name="network_firewall_server_required">Запустите Shevery перед изменением правил сетевого экрана.</string>
     <string name="network_firewall_apps">Приложения</string>
+    <string name="network_firewall_block_unconfirmed">Блокировка сохранена. Android пока её не подтвердил.</string>
     <string name="network_firewall_change_failed">Не удалось применить правило сетевого экрана. Проверьте, запущен ли Shevery с правами Shizuku.</string>
     <string name="network_firewall_auto_on_install_title">Автоблокировка при установке (Эксперимент)</string>
     <string name="network_firewall_auto_on_install_summary">Автоматически блокировать доступ в сеть для вновь установленных приложений</string>
@@ -769,7 +770,7 @@
     <string name="stub_dhizuku_summary">Объявляет пакет com.rosan.dhizuku и разрешение Dhizuku API, обеспечивая совместимость для приложений, привязанных к Dhizuku.</string>
     <string name="stub_dhizuku_title">Заглушка совместимости Dhizuku</string>
     <string name="stub_installed_success">%1$s успешно установлена через %2$s</string>
-    <string name="stub_shizuku_summary">Объявляет пакет moe.shizuku.privileged.api и разрешения Shizuku, перенаправляя авторизацию и запросы binder в Shevery.</string>
+    <string name="stub_shizuku_summary">Нужна только приложениям, которые требуют устаревший пакет Shizuku. Заглушка перенаправляет запросы авторизации и Binder в Shevery.</string>
     <string name="stub_shizuku_title">Заглушка совместимости Shizuku</string>
     <string name="stub_status_installed">Установлена</string>
     <string name="stub_status_not_installed">Не установлена</string>
@@ -948,7 +949,8 @@
     <string name="device_owner_activation_requirements">Для настройки Device Owner используйте устройство без аккаунтов, других пользователей или рабочего профиля. Заморозка приложений не удаляет их аккаунты.</string>
     <string name="device_owner_copy_error">Копировать ошибку</string>
     <string name="dhizuku_full_access">Полный доступ Dhizuku</string>
-    <string name="dhizuku_full_access_summary">Не зависит от Shizuku и системных областей делегирования</string>
+    <string name="dhizuku_full_access_summary">Разрешения Android и области делегирования настраиваются отдельно</string>
+    <string name="dhizuku_android_permission_summary">%1$s\nЭто разрешение Android для совместимости настраивается отдельно от полного доступа Dhizuku.</string>
     <string name="dhizuku_full_access_warning">Приложение получит полный доступ к мосту Device Owner, а не только к выбранным областям делегирования. Разрешайте доступ только доверенным приложениям.</string>
     <string name="dhizuku_access_allowed">Dhizuku: разрешено</string>
     <string name="dhizuku_access_denied">Dhizuku: не разрешено</string>
@@ -958,4 +960,7 @@
     <string name="dhizuku_pause_title">Приостановить мост Dhizuku</string>
     <string name="dhizuku_pause_summary">Блокирует новые запросы к мосту без удаления Device Owner. Системное делегирование и политики не изменяются.</string>
     <string name="dhizuku_unverified_request">Android не передал личность вызывающего приложения. Подтверждайте только если вы сами запросили доступ для %1$s. Иначе отклоните запрос и используйте Управление приложениями.</string>
+    <string name="settings_tcp_advertise">Объявлять TCP ADB через mDNS</string>
+    <string name="settings_tcp_advertise_summary">Объявлять активный Legacy ADB в локальной сети Wi-Fi или Ethernet.</string>
+    <string name="settings_tcp_advertise_active">Имя в локальной сети — %1$s._adb._tcp</string>
 </resources>

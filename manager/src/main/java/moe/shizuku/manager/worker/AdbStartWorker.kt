@@ -44,6 +44,7 @@ import moe.shizuku.manager.AppConstants
 import rikka.shizuku.Shizuku
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -158,26 +159,34 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 ShizukuReceiverStarter.WorkerState.RUNNING
             )
 
-            // Gate discovery and re-arming behind unlock; reuse live TCP without touching settings.
-            // Android tears down plain-TCP adb while the keyguard is up, so starting
-            // behind the lockscreen (as the watchdog did) just loops. Waitfor
-            // USER_PRESENT like the reference implementation, bounded so a locked
-            // device falls through to backoff retries instead of wedging the worker.
+            // Reuse a configured Legacy ADB port while locked. Discovery or re-arming
+            // waits for unlock because some ROMs disable adbd behind the keyguard.
             val keyguardManager = applicationContext.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             val locked = keyguardManager?.isKeyguardLocked == true
             val lockedTcpPort = if (locked && !EnvironmentUtils.isWifiRequired()) {
-                EnvironmentUtils.getLiveAdbTcpPort()
+                selectLockedLegacyAdbPort(
+                    systemPort = EnvironmentUtils.getAdbTcpPort(),
+                    selectedPort = ShizukuSettings.getTcpModePort().takeIf { ShizukuSettings.isTcpMode() },
+                    isListening = EnvironmentUtils::isAdbPortLive
+                )
             } else -1
             if (locked && lockedTcpPort <= 0) {
                 Log.d(AppConstants.TAG, "AdbStartWorker: device locked -- waiting for USER_PRESENT before starting ADB")
                 val unlocked = withTimeoutOrNull(30_000L) {
                     suspendCancellableCoroutine<Boolean> { cont ->
+                        val resumed = AtomicBoolean(false)
+                        fun resumeUnlocked() {
+                            if (resumed.compareAndSet(false, true) && cont.isActive) {
+                                cont.resumeWith(kotlin.Result.success(true))
+                            }
+                        }
+
                         val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
                         val unlockReceiver = object : BroadcastReceiver() {
                             override fun onReceive(context: Context, intent: Intent) {
                                 if (intent.action == Intent.ACTION_USER_PRESENT) {
                                     runCatching { applicationContext.unregisterReceiver(this) }
-                                    if (cont.isActive) cont.resumeWith(kotlin.Result.success(true))
+                                    resumeUnlocked()
                                 }
                             }
                         }
@@ -192,7 +201,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
                         if (keyguardManager?.isKeyguardLocked == false) {
                             runCatching { applicationContext.unregisterReceiver(unlockReceiver) }
-                            if (cont.isActive) cont.resumeWith(kotlin.Result.success(true))
+                            resumeUnlocked()
                         }
                         cont.invokeOnCancellation {
                             runCatching { applicationContext.unregisterReceiver(unlockReceiver) }
@@ -366,7 +375,9 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 ShizukuReceiverStarter.updateNotification(applicationContext, ShizukuReceiverStarter.WorkerState.STOPPED)
                 return Result.success()
             }
-            AdbStarter.start("127.0.0.1", port, applicationContext)
+            AdbStarter.start(
+                "127.0.0.1", port, applicationContext, reuseLegacyPort = lockedTcpPort > 0
+            )
             if (!Starter.waitForBinder()) {
                 // waitForBinder can time out while the binder actually arrived;
                 // re-ping once before treating this as a failure.
@@ -550,3 +561,13 @@ class AdbStartWorker(context: Context, params: WorkerParameters) : CoroutineWork
         nm.notify(ShizukuReceiverStarter.NOTIFICATION_ID, notification)
     }
 }
+
+internal fun selectLockedLegacyAdbPort(
+    systemPort: Int,
+    selectedPort: Int?,
+    isListening: (Int) -> Boolean
+): Int = sequenceOf(systemPort, selectedPort)
+    .filterNotNull()
+    .filter { it in 1..65535 }
+    .distinct()
+    .firstOrNull(isListening) ?: -1

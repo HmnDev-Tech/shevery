@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,6 +62,8 @@ class NetworkFirewallActivity : AppActivity() {
             var refresh by remember { mutableStateOf(0) }
             var apps by remember { mutableStateOf(emptyList<FirewallApp>()) }
             var blocked by remember { mutableStateOf(emptySet<String>()) }
+            var savedBlocks by remember { mutableStateOf(emptySet<String>()) }
+            val ruleChanges by NetworkFirewallManager.ruleChanges.collectAsStateWithLifecycle()
             var autoFirewallOnInstall by remember {
                 mutableStateOf(NetworkFirewallManager.isAutoFirewallOnInstall())
             }
@@ -69,18 +73,19 @@ class NetworkFirewallActivity : AppActivity() {
                 autoFirewallOnInstall = NetworkFirewallManager.isAutoFirewallOnInstall()
                 refresh++
             }
-            androidx.compose.runtime.LaunchedEffect(refresh) {
-                val (installed, effectiveRules) = withContext(Dispatchers.IO) {
+            LaunchedEffect(refresh, ruleChanges) {
+                val (installed, effectiveRules, savedRules) = withContext(Dispatchers.IO) {
                     val installed = loadApps()
                     val rules = NetworkFirewallManager.effectiveBlockedPackages(
                         installed.map { it.packageName }.toSet()
                     )
-                    installed to rules
+                    Triple(installed, rules, NetworkFirewallManager.savedBlockedPackages())
                 }
                 apps = installed
                 blocked = effectiveRules
+                savedBlocks = savedRules
             }
-            val filteredApps = remember(apps, blocked, searchQuery) {
+            val filteredApps = remember(apps, savedBlocks, searchQuery) {
                 val query = searchQuery.trim()
                 val matching = if (query.isEmpty()) {
                     apps
@@ -91,7 +96,7 @@ class NetworkFirewallActivity : AppActivity() {
                     }
                 }
                 matching.sortedWith(
-                    compareByDescending<FirewallApp> { it.packageName in blocked }
+                    compareByDescending<FirewallApp> { it.packageName in savedBlocks }
                         .thenBy { it.isSystemUid }
                         .thenBy { it.label.lowercase() }
                 )
@@ -179,12 +184,13 @@ class NetworkFirewallActivity : AppActivity() {
                         SwitchSettingsRow(
                             icon = R.drawable.ic_security_24dp,
                             title = app.label,
-                            summary = if (app.isSystemUid) {
-                                "${app.packageName} · ${stringResource(R.string.network_firewall_system_uid_unsupported)}"
-                            } else {
-                                app.packageName
+                            summary = when {
+                                app.isSystemUid -> "${app.packageName} · ${stringResource(R.string.network_firewall_system_uid_unsupported)}"
+                                app.packageName in savedBlocks && app.packageName !in blocked ->
+                                    "${app.packageName} · ${stringResource(R.string.network_firewall_block_unconfirmed)}"
+                                else -> app.packageName
                             },
-                            checked = app.packageName in blocked,
+                            checked = app.packageName in savedBlocks,
                             enabled = supported && serverRunning && !app.isSystemUid && app.packageName !in changing,
                             onCheckedChange = { enabled ->
                                 changing = changing + app.packageName
@@ -193,9 +199,7 @@ class NetworkFirewallActivity : AppActivity() {
                                         NetworkFirewallManager.setBlocked(app.packageName, enabled)
                                     }
                                     changing = changing - app.packageName
-                                    if (applied) {
-                                        refresh++
-                                    } else {
+                                    if (!applied) {
                                         Toast.makeText(
                                             context,
                                             R.string.network_firewall_change_failed,

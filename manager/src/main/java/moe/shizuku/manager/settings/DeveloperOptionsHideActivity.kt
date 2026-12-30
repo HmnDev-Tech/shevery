@@ -83,6 +83,14 @@ class DeveloperOptionsHideActivity : AppActivity() {
                 }
             }
 
+            val sortedApps = remember(filteredApps, targets) {
+                filteredApps.sortedWith(
+                    compareByDescending<DevOptionsHideTargetApp> { it.packageName in targets }
+                        .thenBy { it.label.lowercase() }
+                        .thenBy { it.packageName }
+                )
+            }
+
             ShizukuExpressiveTheme {
                 ShakeGuideHost(GuideTopic.DEVELOPER_OPTIONS)
                 ShizukuLazyScaffold(
@@ -159,7 +167,7 @@ class DeveloperOptionsHideActivity : AppActivity() {
                             )
                         }
                     }
-                    items(filteredApps, key = { it.packageName }) { app ->
+                    items(sortedApps, key = { it.packageName }) { app ->
                         SwitchSettingsRow(
                             icon = R.drawable.ic_system_icon,
                             title = app.label,
@@ -184,6 +192,5 @@ class DeveloperOptionsHideActivity : AppActivity() {
             .filter { it.packageName != packageName }
             .filter { packageManager.getLaunchIntentForPackage(it.packageName) != null }
             .map { DevOptionsHideTargetApp(it.packageName, it.loadLabel(packageManager).toString()) }
-            .sortedBy { it.label.lowercase() }
             .toList()
 }

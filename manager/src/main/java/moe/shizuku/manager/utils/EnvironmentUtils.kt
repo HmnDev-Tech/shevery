@@ -87,15 +87,14 @@ object EnvironmentUtils {
     /**
      * Returns true if wireless debugging (mDNS) discovery is required to find
      * the ADB port. Returns false (use TCP directly) when:
-     * - A TCP port is configured AND we're in TCP mode, OR
+     * - TCP mode is selected, even if the system TCP property is unavailable, OR
      * - A TCP port is configured on a TV or on a device without wireless debugging
      */
     @JvmStatic
     fun isWifiRequired(): Boolean {
-        val hasTcpPort = getAdbTcpPort() > 0
-        val directTcp = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
-            isTelevision() || ShizukuSettings.isTcpMode()
-        return !(hasTcpPort && directTcp)
+        if (ShizukuSettings.isTcpMode()) return false
+        val legacyOnly = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || isTelevision()
+        return !legacyOnly || getAdbTcpPort() <= 0
     }
 
     @JvmStatic
