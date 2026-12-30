@@ -104,6 +104,7 @@ jobs:
           --tests moe.shizuku.manager.comput.EmbeddedRishTest
           --tests moe.shizuku.manager.module.ModuleSnapshotTest
           --tests moe.shizuku.manager.module.discovery.CatalogGitHubQuotaTest
+          --tests moe.shizuku.manager.accessibility.AccessibilityManagerRobolectricTest
 
       - name: Verify APK signature
         run: |

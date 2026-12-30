@@ -168,12 +168,14 @@ class AccessibilityDaemonService : Service() {
 
     private fun runCheck() {
         lastCheckAt = SystemClock.elapsedRealtime()
-        val restored = ErrorProtectClient.recoverPinnedAccessibility(this)
-        if (restored.isNotEmpty()) {
-            logi("Keep-alive restored accessibility services: $restored")
-            getSystemService(NotificationManager::class.java)?.notify(
-                NOTIFICATION_ID, buildNotification(getString(R.string.accessibility_daemon_restored, restored.size))
-            )
+        serviceScope.launch {
+            val restored = ErrorProtectClient.recoverPinnedAccessibilityAsync(this@AccessibilityDaemonService)
+            if (restored.isNotEmpty()) {
+                logi("Keep-alive restored accessibility services: $restored")
+                getSystemService(NotificationManager::class.java)?.notify(
+                    NOTIFICATION_ID, buildNotification(getString(R.string.accessibility_daemon_restored, restored.size))
+                )
+            }
         }
     }
 

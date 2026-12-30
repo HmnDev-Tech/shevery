@@ -38,6 +38,16 @@ object ErrorProtectClient {
         }
     }
 
+    internal suspend fun recoverPinnedAccessibilityAsync(context: Context): List<String> {
+        if (!AccessibilityKeepAliveStore.isKeepAliveEnabled()) return emptyList()
+        return try {
+            AccessibilityManager.restorePinnedServicesAsync(context)
+        } catch (e: RuntimeException) {
+            LOGGER.w(e, "ErrorProtect: accessibility recovery failed")
+            emptyList()
+        }
+    }
+
     fun isServerAvailable(): Boolean {
         return try {
             Shizuku.pingBinder()
