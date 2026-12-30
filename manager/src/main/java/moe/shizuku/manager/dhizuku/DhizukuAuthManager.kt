@@ -1,13 +1,16 @@
 package moe.shizuku.manager.dhizuku
 
+import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Process
+import android.util.Log
 import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import java.util.concurrent.ConcurrentHashMap
 
 object DhizukuAuthManager {
 
+    private const val LEGACY_RUNTIME_PERMISSION = "com.rosan.dhizuku.permission.API"
     private const val PREFS_NAME = "dhizuku_permissions"
     private const val LEGACY_GRANTED_UIDS = "granted_uids"
     private const val INSTALL_GRANT_PREFIX = "full_api_uid_"
@@ -29,7 +32,7 @@ object DhizukuAuthManager {
         info?.requestedPermissions.orEmpty().any(::isClientPermission)
 
     internal fun isClientPermission(permission: String): Boolean =
-        permission == "com.rosan.dhizuku.permission.API" || permission == "com.rosan.dhizuku.permission.API_V2"
+        permission == LEGACY_RUNTIME_PERMISSION || permission == "com.rosan.dhizuku.permission.API_V2"
 
     fun isLocalClient(context: Context, info: android.content.pm.PackageInfo): Boolean =
         DeviceOwnerManager.isOwner(context) && info.applicationInfo?.uid?.let { uid ->
@@ -50,6 +53,7 @@ object DhizukuAuthManager {
         } else {
             preferences(context).edit().remove("$OLD_INSTALL_GRANT_PREFIX$uid").putString("$INSTALL_GRANT_PREFIX$uid", identity).apply()
             sessionGrants.remove(uid)
+            projectLegacyPermission(context, uid, packages, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
         }
         return true
     }
@@ -63,8 +67,42 @@ object DhizukuAuthManager {
 
     @Synchronized
     fun revoke(context: Context, uid: Int) {
+        val prefs = preferences(context)
+        val persistent = prefs.getString("$INSTALL_GRANT_PREFIX$uid", null)
         sessionGrants.remove(uid)
-        preferences(context).edit().remove("$INSTALL_GRANT_PREFIX$uid").remove("$OLD_INSTALL_GRANT_PREFIX$uid").apply()
+        prefs.edit().remove("$INSTALL_GRANT_PREFIX$uid").remove("$OLD_INSTALL_GRANT_PREFIX$uid").apply()
+        if (persistent == null || !DeviceOwnerManager.isOwner(context)) return
+        val pm = context.packageManager
+        val packages = pm.getPackagesForUid(uid) ?: return
+        if (persistent != installedIdentity(pm, uid, packages)) return
+        projectLegacyPermission(context, uid, packages, DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED)
+    }
+
+    @Synchronized
+    internal fun restoreLegacyRuntimePermission(context: Context, uid: Int, packageName: String) {
+        val persistent = preferences(context).getString("$INSTALL_GRANT_PREFIX$uid", null) ?: return
+        val pm = context.packageManager
+        if (pm.checkPermission(LEGACY_RUNTIME_PERMISSION, packageName) == PackageManager.PERMISSION_GRANTED) return
+        if (!isAvailable(context)) return
+        val packages = pm.getPackagesForUid(uid) ?: return
+        if (packageName !in packages || persistent != installedIdentity(pm, uid, packages)) return
+        projectLegacyPermission(context, uid, packages, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+    }
+
+    private fun projectLegacyPermission(context: Context, uid: Int, packages: Array<String>, state: Int) {
+        // This projection is best effort. Bridge authorization uses the install-bound grant.
+        val pm = context.packageManager
+        for (packageName in packages) {
+            val info = try {
+                pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+            } catch (_: PackageManager.NameNotFoundException) {
+                continue
+            }
+            if (info.applicationInfo?.uid != uid || LEGACY_RUNTIME_PERMISSION !in info.requestedPermissions.orEmpty()) continue
+            if (!DeviceOwnerManager.setPermissionGrantState(context, packageName, LEGACY_RUNTIME_PERMISSION, state)) {
+                Log.w("DhizukuAuthManager", "Could not project legacy Dhizuku permission for $packageName (state $state)")
+            }
+        }
     }
 
     fun isGranted(context: Context, uid: Int): Boolean {

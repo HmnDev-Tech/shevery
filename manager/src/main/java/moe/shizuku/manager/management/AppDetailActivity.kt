@@ -106,6 +106,15 @@ class AppDetailActivity : AppActivity() {
             return
         }
 
+        if (!permissionsOnly && userId == UserHandleCompat.myUserId() && DhizukuAuthManager.isClient(packageInfo)) {
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) {
+                    DhizukuAuthManager.restoreLegacyRuntimePermission(this@AppDetailActivity, uid, pkgName)
+                }
+                permissionTick.intValue++
+            }
+        }
+
         setContent {
             val tick = permissionTick.intValue
             val shizukuRunning = Shizuku.pingBinder()

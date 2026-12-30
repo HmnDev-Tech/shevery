@@ -57,21 +57,9 @@ class DhizukuGrantPolicyTest {
         val sessionPackage = "test.dhizuku.session"
         val persistentUid = 10_251
         val sessionUid = 10_252
-        val permission = "com.rosan.dhizuku.permission.API"
         val pm = context.packageManager
-        for ((name, uid) in listOf(persistentPackage to persistentUid, sessionPackage to sessionUid)) {
-            shadowOf(pm).installPackage(PackageInfo().apply {
-                packageName = name
-                firstInstallTime = 123L
-                applicationInfo = ApplicationInfo().apply {
-                    packageName = name
-                    this.uid = uid
-                }
-                requestedPermissions = arrayOf(permission)
-                requestedPermissionsFlags = intArrayOf(PackageInfo.REQUESTED_PERMISSION_GRANTED)
-            })
-            shadowOf(pm).setPackagesForUid(uid, name)
-        }
+        installClient(pm, persistentPackage, persistentUid, runtimeGranted = true)
+        installClient(pm, sessionPackage, sessionUid)
 
         val scopes = listOf(DevicePolicyManager.DELEGATION_PACKAGE_ACCESS)
         dpm.setDelegatedScopes(admin, sessionPackage, scopes)
@@ -95,6 +83,8 @@ class DhizukuGrantPolicyTest {
 
         assertTrue(DhizukuAuthManager.grant(context, persistentUid, persistentPackage, onetime = false))
         assertTrue(DhizukuAuthManager.grant(context, sessionUid, sessionPackage, onetime = true))
+        assertEquals(DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED, dpm.getPermissionGrantState(admin, persistentPackage, permission))
+        assertEquals(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT, dpm.getPermissionGrantState(admin, sessionPackage, permission))
         assertTrue(binder.isPermissionGranted())
         ShadowBinder.setCallingUid(persistentUid)
         assertTrue(binder.isPermissionGranted())
@@ -115,6 +105,82 @@ class DhizukuGrantPolicyTest {
         ShadowBinder.setCallingUid(persistentUid)
         DhizukuAuthManager.revoke(context, persistentUid)
         assertFalse(binder.isPermissionGranted())
-        assertEquals(PackageManager.PERMISSION_GRANTED, pm.checkPermission(permission, persistentPackage))
+        assertEquals(DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED, dpm.getPermissionGrantState(admin, persistentPackage, permission))
+        assertTrue(dpm.setPermissionGrantState(admin, persistentPackage, permission, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED))
+        assertFalse(binder.isPermissionGranted())
     }
+
+    @Test fun restoresLegacyPermissionForExistingPersistentConsent() {
+        val context = RuntimeEnvironment.getApplication()
+        val dpm = DeviceOwnerManager.getDpm(context)
+        val admin = DeviceOwnerManager.getAdminComponent(context)
+        assertTrue(shadowOf(dpm).setDeviceOwner(admin))
+        val name = "test.dhizuku.upgrade"
+        val uid = 10_253
+        installClient(context.packageManager, name, uid)
+        context.getSharedPreferences("dhizuku_permissions", 0).edit()
+            .putString("full_api_uid_$uid", "$name:123").apply()
+
+        assertTrue(DhizukuAuthManager.isGranted(context, uid))
+        assertEquals(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT, dpm.getPermissionGrantState(admin, name, permission))
+        DhizukuAuthManager.restoreLegacyRuntimePermission(context, uid, name)
+        assertEquals(DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED, dpm.getPermissionGrantState(admin, name, permission))
+    }
+
+    @Test fun obsoleteConsentCannotChangeReplacementInstallPermission() {
+        val context = RuntimeEnvironment.getApplication()
+        val dpm = DeviceOwnerManager.getDpm(context)
+        val admin = DeviceOwnerManager.getAdminComponent(context)
+        assertTrue(shadowOf(dpm).setDeviceOwner(admin))
+        val name = "test.dhizuku.reinstalled"
+        val uid = 10_254
+        installClient(context.packageManager, name, uid)
+        context.getSharedPreferences("dhizuku_permissions", 0).edit()
+            .putString("full_api_uid_$uid", "$name:100").apply()
+
+        DhizukuAuthManager.restoreLegacyRuntimePermission(context, uid, name)
+        assertFalse(DhizukuAuthManager.isGranted(context, uid))
+        assertEquals(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT, dpm.getPermissionGrantState(admin, name, permission))
+        DhizukuAuthManager.revoke(context, uid)
+        assertEquals(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT, dpm.getPermissionGrantState(admin, name, permission))
+    }
+
+    @Test fun v2OnlyClientSkipsLegacyPermissionProjection() {
+        val context = RuntimeEnvironment.getApplication()
+        val dpm = DeviceOwnerManager.getDpm(context)
+        val admin = DeviceOwnerManager.getAdminComponent(context)
+        assertTrue(shadowOf(dpm).setDeviceOwner(admin))
+        val name = "test.dhizuku.v2"
+        val uid = 10_255
+        installClient(context.packageManager, name, uid, requested = "${permission}_V2")
+
+        assertTrue(DhizukuAuthManager.grant(context, uid, name, onetime = false))
+        assertTrue(DhizukuAuthManager.isGranted(context, uid))
+        assertEquals(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT, dpm.getPermissionGrantState(admin, name, permission))
+        DhizukuAuthManager.revoke(context, uid)
+        assertFalse(DhizukuAuthManager.isGranted(context, uid))
+        assertEquals(DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT, dpm.getPermissionGrantState(admin, name, permission))
+    }
+
+    private fun installClient(
+        pm: PackageManager,
+        name: String,
+        uid: Int,
+        requested: String = permission,
+        runtimeGranted: Boolean = false,
+    ) {
+        shadowOf(pm).installPackage(PackageInfo().apply {
+            packageName = name
+            firstInstallTime = 123L
+            applicationInfo = ApplicationInfo().apply {
+                packageName = name
+                this.uid = uid
+            }
+            requestedPermissions = arrayOf(requested)
+            requestedPermissionsFlags = intArrayOf(if (runtimeGranted) PackageInfo.REQUESTED_PERMISSION_GRANTED else 0)
+        })
+        shadowOf(pm).setPackagesForUid(uid, name)
+    }
+
+    private val permission = "com.rosan.dhizuku.permission.API"
 }
